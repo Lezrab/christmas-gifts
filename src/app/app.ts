@@ -1,6 +1,7 @@
 import { Component, DOCUMENT, inject } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Router, RouterOutlet } from '@angular/router';
 import { Toast } from './services/toast';
+import { Auth } from './services/auth';
 import { environment } from '../environments/environment';
 import { resolveTheme } from './theme';
 
@@ -12,7 +13,19 @@ import { resolveTheme } from './theme';
 })
 export class App {
   protected readonly toastSvc = inject(Toast);
+  protected readonly auth = inject(Auth);
+  private readonly router = inject(Router);
   protected readonly theme = resolveTheme(environment.theme);
+
+  async signOut() {
+    await this.auth.signOut();
+    this.router.navigate(['/login']);
+  }
+
+  goToLogin() {
+    this.auth.setGuest(false);
+    this.router.navigate(['/login']);
+  }
 
   // Flocons générés une seule fois : position, taille et vitesse aléatoires
   protected readonly snowflakes = Array.from({ length: 40 }, () => ({

@@ -1,0 +1,32 @@
+<div class="auth-page">
+  <div class="auth-card wide">
+    <h1>Qui es-tu ?</h1>
+    <p class="auth-subtitle">
+      Choisis le profil qui correspond à ton compte. Tu ne verras pas les cadeaux achetés pour toi,
+      pour garder la surprise 🤫
+    </p>
+
+    @if (isLoading()) {
+      <div class="spinner"></div>
+    } @else if (profiles().length === 0) {
+      <p class="auth-info">
+        Aucun profil libre pour le moment. Demande à l'admin de créer le tien, puis reviens ici.
+      </p>
+    } @else {
+      <div class="profile-choices">
+        @for (member of profiles(); track member.id) {
+          <button class="profile-choice" [disabled]="isClaiming()" (click)="choose(member)">
+            @if (member.avatar_url) {
+              <img [src]="member.avatar_url" alt="">
+            } @else {
+              <span class="profile-choice-initial">{{ member.name.charAt(0) }}</span>
+            }
+            <span class="name">{{ member.name }}</span>
+          </button>
+        }
+      </div>
+    }
+
+    <button class="btn-link" (click)="signOut()">Se déconnecter</button>
+  </div>
+</div>

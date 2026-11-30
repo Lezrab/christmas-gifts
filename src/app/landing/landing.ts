@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Member } from '../models/member/member';
 import { Toast } from '../services/toast';
+import { Auth } from '../services/auth';
 
 @Component({
   selector: 'app-landing',
@@ -22,6 +23,7 @@ export class LandingComponent implements OnInit {
   // Objet tampon pour la création/modification
   selectedMember: Partial<Member> = { id: '', name: '', avatar_url: '' };
   private toastSvc = inject(Toast);
+  protected auth = inject(Auth);
 
   // Palette d'avatars par défaut
   private avatarColors = [
@@ -42,6 +44,32 @@ export class LandingComponent implements OnInit {
 
   async ngOnInit() {
     await this.fetchMembers();
+  }
+
+  isMe(member: Member): boolean {
+    return !!member.id && this.auth.myProfile()?.id === member.id;
+  }
+
+  // L'admin peut tout modifier, les autres seulement leur propre profil
+  canEditMember(member: Member): boolean {
+    return this.auth.isAdmin() || this.isMe(member);
+  }
+
+  async unlinkAccount() {
+    const id = this.selectedMember.id;
+    if (!id) return;
+    if (!confirm(`Dissocier le compte du profil ${this.selectedMember.name} ?`)) return;
+
+    const error = await this.supabaseSvc.unlinkProfile(id);
+    if (error) {
+      console.error(error);
+      this.toastSvc.show('Erreur lors de la dissociation', 'error');
+      return;
+    }
+    this.selectedMember.user_id = null;
+    this.toastSvc.show('Compte dissocié : le profil est de nouveau libre');
+    await this.fetchMembers();
+    await this.auth.refresh();
   }
 
   async fetchMembers() {
@@ -148,6 +176,9 @@ export class LandingComponent implements OnInit {
         });
         if (error) throw error;
         this.toastSvc.show('Profil mis à jour');
+        if (this.selectedMember.id === this.auth.myProfile()?.id) {
+          await this.auth.refresh(); // Met à jour le nom affiché dans la barre du haut
+        }
       } else {
         await this.supabaseSvc.addProfile(name, this.selectedMember.avatar_url);
         this.toastSvc.show('Profil ajouté');

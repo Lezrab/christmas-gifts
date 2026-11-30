@@ -11,4 +11,5 @@ export interface Member {
   sizes?: MemberSizes | null;
   notes?: string | null; // Précisions libres (allergies, couleurs préférées...)
   deleted_at?: string | null;
+  user_id?: string | null; // Compte associé à ce profil (null = profil libre)
 }

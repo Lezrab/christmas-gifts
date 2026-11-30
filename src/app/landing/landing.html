@@ -2,8 +2,16 @@
   <header>
     <h1>Idées Cadeaux</h1>
     <p>Sélectionnez un profil pour voir sa liste</p>
-    <button class="btn-trash" (click)="openTrash()">🗑️ Corbeille</button>
+    @if (auth.isAdmin()) {
+      <button class="btn-trash" (click)="openTrash()">🗑️ Corbeille</button>
+    }
   </header>
+
+  @if (!auth.isLoggedIn()) {
+    <p class="mode-banner">
+      👀 Mode visiteur : tu peux consulter les listes. Connecte-toi pour ajouter des idées et réserver des cadeaux.
+    </p>
+  }
 
   @if (isLoading()) {
     <div class="loader-container">
@@ -14,12 +22,16 @@
     <div class="grid-container">
       @for (member of familyMembers(); track member.id) {
         <div class="card profile" (click)="goToMember(member.id)">
-          <button class="edit-btn" aria-label="Modifier le profil" (click)="editMember($event, member)">
-            &#8942;
-          </button>
-          <button class="delete-btn" aria-label="Supprimer le profil" (click)="deleteMember($event, member.id)">
-            &times;
-          </button>
+          @if (canEditMember(member)) {
+            <button class="edit-btn" aria-label="Modifier le profil" (click)="editMember($event, member)">
+              &#8942;
+            </button>
+          }
+          @if (auth.isAdmin()) {
+            <button class="delete-btn" aria-label="Supprimer le profil" (click)="deleteMember($event, member.id)">
+              &times;
+            </button>
+          }
 
           <div class="avatar-container">
             @if (member.avatar_url) {
@@ -29,14 +41,19 @@
             }
           </div>
 
-          <span class="name">{{ member.name }}</span>
+          <span class="name">{{ member.name }}{{ isMe(member) ? ' (moi)' : '' }}</span>
+          @if (auth.isAdmin()) {
+            <span class="account-status">{{ member.user_id ? '🔗 Compte associé' : 'Aucun compte' }}</span>
+          }
         </div>
       }
 
-      <div class="card add-card" (click)="openAddModal()">
-        <div class="icon-plus">+</div>
-        <span class="name">Ajouter</span>
-      </div>
+      @if (auth.isAdmin()) {
+        <div class="card add-card" (click)="openAddModal()">
+          <div class="icon-plus">+</div>
+          <span class="name">Ajouter</span>
+        </div>
+      }
     </div>
   }
 </div>
@@ -56,6 +73,17 @@
         <input type="file" (change)="onFileSelected($event)" accept="image/*">
       </div>
     </div>
+
+    @if (auth.isAdmin() && selectedMember.id) {
+      <div class="form-group">
+        <label>Compte associé</label>
+        @if (selectedMember.user_id) {
+          <button class="btn-cancel" (click)="unlinkAccount()">Dissocier le compte</button>
+        } @else {
+          <span class="account-status">Aucun compte : le profil peut être choisi à l'inscription</span>
+        }
+      </div>
+    }
 
     <div class="modal-actions">
       <button class="btn-cancel" (click)="closeModal()">Annuler</button>

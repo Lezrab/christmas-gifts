@@ -1,12 +1,13 @@
 import { Component, computed, ElementRef, inject, OnInit, signal, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { Supabase } from '../services/supabase';
+import { EditableGiftFields, Supabase } from '../services/supabase';
 import { Gift } from '../models/gift/gift';
 import { GiftComment } from '../models/gift-comment/gift-comment';
 import { FormsModule } from '@angular/forms';
 import { environment } from '../../environments/environment';
 import { Title } from '@angular/platform-browser';
 import { Toast } from '../services/toast';
+import { Auth } from '../services/auth';
 import { MemberSizes, SizeCategory } from '../models/member/member';
 
 @Component({
@@ -27,7 +28,19 @@ export class MemberListComponent implements OnInit {
   @ViewChild('trashModal') trashModal!: ElementRef<HTMLDialogElement>;
   private titleService = inject(Title);
   private toastSvc = inject(Toast);
+  protected auth = inject(Auth);
   isUploading = signal(false);
+
+  // Droits sur cette liste
+  private currentMemberId = signal('');
+  readonly canEdit = this.auth.canEdit;
+  readonly isOwnList = computed(
+    () => !!this.currentMemberId() && this.auth.myProfile()?.id === this.currentMemberId(),
+  );
+  // Infos acheté / réservé / commentaires : jamais pour un visiteur ni sur sa propre liste
+  readonly showStatus = computed(() => this.canEdit() && !this.isOwnList());
+  // Tailles & précisions : modifiables par le propriétaire du profil ou l'admin
+  readonly canEditInfos = computed(() => this.isOwnList() || this.auth.isAdmin());
 
   // Infos du profil (tailles + précisions) affichées en haut de la liste
   readonly sizeCategories: { key: SizeCategory; label: string; options: string[] }[] = [
@@ -55,7 +68,6 @@ export class MemberListComponent implements OnInit {
 
   // Fil de commentaires du cadeau affiché dans la modale de détails
   comments = signal<GiftComment[]>([]);
-  commentAuthor = this.getSavedCommentAuthor();
   newCommentContent = '';
 
   // Objet tampon pour le nouveau cadeau (ou celui en cours de modification)
@@ -114,6 +126,7 @@ export class MemberListComponent implements OnInit {
   async ngOnInit() {
     // Récupère l'ID passé dans l'URL (/list/ID)
     this.memberId = this.route.snapshot.paramMap.get('id') ?? '';
+    this.currentMemberId.set(this.memberId);
 
     if (this.memberId) {
       await this.loadMemberData();
@@ -136,6 +149,18 @@ export class MemberListComponent implements OnInit {
 
       // On récupère les cadeaux liés à ce membre
       const data = await this.supabaseSvc.getGiftsByMember(this.memberId);
+
+      // Infos acheté / réservé : la base ne les renvoie qu'aux personnes autorisées
+      if (this.showStatus()) {
+        const statuses = await this.supabaseSvc.getGiftStatuses(this.memberId);
+        const byId = new Map(statuses.map((s) => [s.gift_id, s]));
+        for (const gift of data) {
+          const status = byId.get(gift.id!);
+          gift.is_purchased = status?.is_purchased ?? false;
+          gift.reserved_by = status?.reserved_by ?? null;
+        }
+      }
+
       this.gifts.set(this.sortGifts(data));
     } catch (err) {
       console.error(err);
@@ -224,7 +249,9 @@ export class MemberListComponent implements OnInit {
     this.comments.set([]);
     this.newCommentContent = '';
     this.detailsModal.nativeElement.showModal();
-    this.loadComments(gift.id!);
+    if (this.showStatus()) {
+      this.loadComments(gift.id!);
+    }
   }
 
   closeDetailsModal() {
@@ -247,7 +274,7 @@ export class MemberListComponent implements OnInit {
 
   async addComment() {
     const gift = this.selectedGift();
-    const author = this.commentAuthor.trim();
+    const author = this.auth.displayName();
     const content = this.newCommentContent.trim();
     if (!gift?.id || !author || !content) return;
 
@@ -255,14 +282,15 @@ export class MemberListComponent implements OnInit {
       const created = await this.supabaseSvc.addComment({ gift_id: gift.id, author, content });
       this.comments.update((current) => [...current, created]);
       this.newCommentContent = '';
-      // On mémorise le prénom pour les prochains commentaires
-      try {
-        localStorage.setItem('commentAuthor', author);
-      } catch {}
     } catch (err) {
       console.error(err);
       this.toastSvc.show("Erreur lors de l'ajout du commentaire", 'error');
     }
+  }
+
+  canDeleteComment(comment: GiftComment): boolean {
+    const userId = this.auth.session()?.user.id;
+    return this.auth.isAdmin() || (!!userId && comment.user_id === userId);
   }
 
   async deleteComment(id: string) {
@@ -287,14 +315,21 @@ export class MemberListComponent implements OnInit {
   async saveGift() {
     if (!this.newGift.title) return;
 
-    const giftData = { ...this.newGift };
+    // Uniquement les champs modifiables (jamais acheté / réservé, protégés côté base)
+    const giftData: EditableGiftFields = {
+      title: this.newGift.title,
+      comment: this.newGift.comment,
+      url: this.newGift.url,
+      price: this.newGift.price,
+      image_url: this.newGift.image_url,
+      is_important: this.newGift.is_important ?? false,
+      image_from_link_preview: this.newGift.image_from_link_preview ?? false,
+    };
     const isUpdate = !!this.newGift.id;
 
     // On ajoute l'URL seulement si elle passe le test
-    if (this.isValidUrl(this.newGift.url)) {
-      giftData.url = this.newGift.url;
-    } else {
-      giftData.url = ''; // Ou on laisse undefined selon ta structure BDD
+    if (!this.isValidUrl(this.newGift.url)) {
+      giftData.url = '';
       if (giftData.image_from_link_preview) {
         giftData.image_url = '';
       }
@@ -306,9 +341,7 @@ export class MemberListComponent implements OnInit {
         await this.supabaseSvc.updateGift(this.newGift.id, giftData);
       } else {
         // AJOUT
-        // On s'assure que member_id est présent pour le nouvel objet
-        const newObject = { ...giftData, member_id: this.memberId };
-        await this.supabaseSvc.addGift(newObject);
+        await this.supabaseSvc.addGift({ ...giftData, member_id: this.memberId });
       }
       this.closeGiftModal();
       await this.loadMemberData(); // Rafraîchit la liste dans tous les cas
@@ -443,7 +476,7 @@ export class MemberListComponent implements OnInit {
     event.stopPropagation();
     if (!gift.id) return;
 
-    const name = prompt("Ton prénom, pour indiquer que tu t'en occupes ?");
+    const name = this.auth.displayName();
     if (!name) return;
 
     const { error } = await this.supabaseSvc.reserveGift(gift.id, name);
@@ -569,14 +602,6 @@ export class MemberListComponent implements OnInit {
       console.error("Échec de l'upload immédiat :", err);
       this.isUploading.set(false);
       this.toastSvc.show("Erreur lors de l'envoi de l'image.", 'error');
-    }
-  }
-
-  private getSavedCommentAuthor(): string {
-    try {
-      return localStorage.getItem('commentAuthor') ?? '';
-    } catch {
-      return '';
     }
   }
 

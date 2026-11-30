@@ -327,3 +327,10 @@
   box-shadow: none;
   transform: none;
 }
+
+/* Statut du compte associé (visible par l'admin) */
+.account-status {
+  margin-top: 6px;
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}

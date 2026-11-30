@@ -4,4 +4,5 @@ export interface GiftComment {
   gift_id: string; // Clé étrangère vers le cadeau
   author: string; // Prénom de la personne qui commente
   content: string; // Texte du commentaire
+  user_id?: string | null; // Compte de l'auteur (rempli par la DB)
 }

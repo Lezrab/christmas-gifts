@@ -6,14 +6,26 @@
     <h1>{{ getListTitle(memberName()) }}</h1>
     <div class="header-actions">
       <button class="btn-icon-text" (click)="printList()">🖨️ Imprimer</button>
-      <button class="btn-icon-text" (click)="openTrash()">🗑️ Corbeille</button>
+      @if (canEdit()) {
+        <button class="btn-icon-text" (click)="openTrash()">🗑️ Corbeille</button>
+      }
     </div>
   </header>
+
+  @if (!auth.isLoggedIn()) {
+    <p class="mode-banner">
+      👀 Mode visiteur : connecte-toi pour ajouter des idées et voir ce qui a déjà été réservé ou acheté.
+    </p>
+  } @else if (isOwnList()) {
+    <p class="mode-banner">
+      🤫 C'est ta liste : les réservations, achats et commentaires sont cachés pour garder la surprise.
+    </p>
+  }
 
   <section class="profile-notes">
     <div class="profile-notes-header">
       <h2>📏 Infos utiles</h2>
-      @if (!isEditingInfos()) {
+      @if (!isEditingInfos() && canEditInfos()) {
         <button class="btn-icon-text" (click)="startEditingInfos()">
           {{ hasInfos() ? '✏️ Modifier' : '➕ Ajouter' }}
         </button>
@@ -61,7 +73,11 @@
       }
     } @else {
       <p class="no-comments">
-        Pas encore d'infos. Ajoute tes tailles (vêtements, chaussures, chaussettes...) pour aider ceux qui voudraient t'offrir une surprise !
+        @if (canEditInfos()) {
+          Pas encore d'infos. Ajoute tes tailles (vêtements, chaussures, chaussettes...) pour aider ceux qui voudraient t'offrir une surprise !
+        } @else {
+          Pas encore d'infos de tailles pour {{ memberName() }}.
+        }
       </p>
     }
   </section>
@@ -88,15 +104,19 @@
   </div>
 
   <div class="gift-grid">
-    <div class="gift-card add-gift-card" (click)="openGiftModal()">
-      <div class="icon-plus">+</div>
-      <span class="add-text">Ajouter une idée</span>
-    </div>
+    @if (canEdit()) {
+      <div class="gift-card add-gift-card" (click)="openGiftModal()">
+        <div class="icon-plus">+</div>
+        <span class="add-text">Ajouter une idée</span>
+      </div>
+    }
 
     @if (gifts().length === 0) {
       <div class="empty-state">
         <p>Pas encore d'idée cadeau pour {{ memberName() }}.</p>
-        <p class="empty-state-sub">Clique sur « Ajouter une idée » pour commencer la liste.</p>
+        @if (canEdit()) {
+          <p class="empty-state-sub">Clique sur « Ajouter une idée » pour commencer la liste.</p>
+        }
       </div>
     } @else if (filteredGifts().length === 0) {
       <div class="empty-state">
@@ -112,17 +132,21 @@
         [class.important]="gift.is_important"
         [class.purchased]="gift.is_purchased">
 
-        <button
-          type="button"
-          class="favorite-toggle"
-          [class.active]="gift.is_important"
-          [attr.aria-pressed]="gift.is_important"
-          aria-label="Marquer comme favori"
-          (click)="toggleImportant($event, gift)">
-          {{ gift.is_important ? '⭐' : '☆' }}
-        </button>
+        @if (canEdit()) {
+          <button
+            type="button"
+            class="favorite-toggle"
+            [class.active]="gift.is_important"
+            [attr.aria-pressed]="gift.is_important"
+            aria-label="Marquer comme favori"
+            (click)="toggleImportant($event, gift)">
+            {{ gift.is_important ? '⭐' : '☆' }}
+          </button>
+        } @else if (gift.is_important) {
+          <span class="favorite-toggle active" aria-label="Favori">⭐</span>
+        }
 
-        @if (gift.reserved_by) {
+        @if (showStatus() && gift.reserved_by) {
           <div class="badges-wrapper">
             <div class="badge reserved-badge">
               <span>🎁</span> Réservé
@@ -141,19 +165,23 @@
           }
         </div>
 
-        <button
-          type="button"
-          class="found-toggle"
-          [class.active]="gift.is_purchased"
-          [attr.aria-pressed]="gift.is_purchased"
-          (click)="togglePurchased($event, gift)">
-          {{ gift.is_purchased ? '✓ Acheté' : 'Marquer comme acheté' }}
-        </button>
+        @if (showStatus()) {
+          <button
+            type="button"
+            class="found-toggle"
+            [class.active]="gift.is_purchased"
+            [attr.aria-pressed]="gift.is_purchased"
+            (click)="togglePurchased($event, gift)">
+            {{ gift.is_purchased ? '✓ Acheté' : 'Marquer comme acheté' }}
+          </button>
+        }
 
-        <div class="card-actions" (click)="$event.stopPropagation()">
-          <button class="edit-btn" aria-label="Modifier le cadeau" (click)="openGiftUpdateModal(gift)">&#8942;</button>
-          <button class="delete-btn" aria-label="Supprimer le cadeau" (click)="deleteGift($event, gift.id!)">&times;</button>
-        </div>
+        @if (canEdit()) {
+          <div class="card-actions" (click)="$event.stopPropagation()">
+            <button class="edit-btn" aria-label="Modifier le cadeau" (click)="openGiftUpdateModal(gift)">&#8942;</button>
+            <button class="delete-btn" aria-label="Supprimer le cadeau" (click)="deleteGift($event, gift.id!)">&times;</button>
+          </div>
+        }
 
         <div class="gift-info">
           @if (gift.price) {
@@ -275,6 +303,7 @@
         <p class="comment-text">{{ formatDateFr(gift.created_at) }}</p>
       </div>
 
+      @if (showStatus()) {
       <div class="detail-item full-width">
         <label>Réservation</label>
         @if (gift.reserved_by) {
@@ -298,23 +327,25 @@
                   <strong>{{ comment.author }}</strong> · {{ formatCommentDate(comment.created_at) }}
                 </div>
                 <p class="comment-content">{{ comment.content }}</p>
-                <button class="comment-delete" aria-label="Supprimer le commentaire" (click)="deleteComment(comment.id!)">&times;</button>
+                @if (canDeleteComment(comment)) {
+                  <button class="comment-delete" aria-label="Supprimer le commentaire" (click)="deleteComment(comment.id!)">&times;</button>
+                }
               </div>
             }
           </div>
         }
 
         <div class="form-group comment-form">
-          <input type="text" [(ngModel)]="commentAuthor" placeholder="Ton prénom">
           <textarea [(ngModel)]="newCommentContent" rows="2" placeholder="Écrire un commentaire..."></textarea>
           <button
             class="btn-save"
-            [disabled]="!commentAuthor.trim() || !newCommentContent.trim()"
+            [disabled]="!newCommentContent.trim()"
             (click)="addComment()">
             Envoyer
           </button>
         </div>
       </div>
+      }
 
       <div class="modal-actions">
         @if (gift.url) {
@@ -340,7 +371,9 @@
           <span class="name">{{ gift.title }}</span>
           <div class="trash-actions">
             <button class="btn-save" (click)="restoreGift(gift.id!)">Restaurer</button>
-            <button class="btn-cancel" (click)="permanentlyDeleteGift(gift.id!)">Supprimer déf.</button>
+            @if (auth.isAdmin()) {
+              <button class="btn-cancel" (click)="permanentlyDeleteGift(gift.id!)">Supprimer déf.</button>
+            }
           </div>
         </div>
       }

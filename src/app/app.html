@@ -44,6 +44,21 @@
   }
 }
 
+@if (auth.isLoggedIn()) {
+  <div class="user-bar">
+    <span>👤 <strong>{{ auth.displayName() }}</strong></span>
+    @if (auth.isAdmin()) {
+      <span class="admin-chip">admin</span>
+    }
+    <button (click)="signOut()">Se déconnecter</button>
+  </div>
+} @else if (auth.isGuest()) {
+  <div class="user-bar">
+    <span>👀 Mode visiteur</span>
+    <button (click)="goToLogin()">Se connecter</button>
+  </div>
+}
+
 <router-outlet />
 
 <div class="toast-container">
