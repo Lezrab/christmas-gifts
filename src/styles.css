@@ -66,6 +66,179 @@ body.theme-halloween {
   --title-emoji: '🎃';
 }
 
+/* --- Nouvel An / Épiphanie (1er → 6 janvier) --- */
+body.theme-newyear {
+  --color-bg: #eef0f6; /* nuit étoilée claire */
+  --color-ink: #1f2440;
+  --color-muted: #545a78;
+  --color-line: #d8dbe8;
+
+  --color-accent: #b8892c; /* or champagne */
+  --color-accent-dark: #8e6a1f;
+  --color-accent-soft: #f5ead2;
+  --color-teal: #2c3a6b; /* bleu nuit */
+  --color-teal-dark: #222d55;
+  --color-teal-soft: #dde1ef;
+  --color-mustard: #d4a72c;
+
+  --bunting-1: #d4a72c;
+  --bunting-2: #2c3a6b;
+  --bunting-3: #c0c4d6;
+
+  background-image:
+    radial-gradient(circle at 20% 0%, rgba(212, 167, 44, 0.12), transparent 45%),
+    radial-gradient(circle at 80% 100%, rgba(44, 58, 107, 0.1), transparent 45%);
+  background-attachment: fixed;
+  --title-emoji: '🥂';
+}
+
+/* --- Saint-Valentin (1er → 14 février) --- */
+body.theme-valentine {
+  --color-bg: #fbeff2;
+  --color-ink: #3a2229;
+  --color-muted: #7a5a63;
+  --color-line: #f0d6dd;
+
+  --color-accent: #d0344f; /* rouge passion */
+  --color-accent-dark: #a6253c;
+  --color-accent-soft: #fbdce2;
+  --color-teal: #9c3d6a; /* framboise */
+  --color-teal-dark: #7f3056;
+  --color-teal-soft: #f3dbe7;
+  --color-mustard: #e58fa5;
+
+  background-image:
+    radial-gradient(circle at 15% 0%, rgba(208, 52, 79, 0.1), transparent 45%),
+    radial-gradient(circle at 85% 100%, rgba(156, 61, 106, 0.1), transparent 45%);
+  background-attachment: fixed;
+  --title-emoji: '💝';
+}
+
+/* --- Pâques (2 semaines avant → lundi de Pâques) --- */
+body.theme-easter {
+  --color-bg: #f5f7ec; /* prairie printanière */
+  --color-ink: #2f3424;
+  --color-muted: #646b55;
+  --color-line: #e2e7d0;
+
+  --color-accent: #c86b9b; /* rose dragée */
+  --color-accent-dark: #a2527c;
+  --color-accent-soft: #f6dfeb;
+  --color-teal: #5e8a4a; /* vert tendre */
+  --color-teal-dark: #4b723b;
+  --color-teal-soft: #e0ecd7;
+  --color-mustard: #e3b93c;
+
+  --bunting-1: #f2b8d2;
+  --bunting-2: #b8dca5;
+  --bunting-3: #f6dc85;
+
+  background-image:
+    radial-gradient(circle at 20% 0%, rgba(200, 107, 155, 0.1), transparent 45%),
+    radial-gradient(circle at 80% 100%, rgba(94, 138, 74, 0.1), transparent 45%);
+  background-attachment: fixed;
+  padding-top: 12px;
+  --title-emoji: '🐣';
+}
+
+/* --- Fête des mères (10 jours avant → jour J) --- */
+body.theme-mothersday {
+  --color-bg: #f7f0f6;
+  --color-ink: #33283a;
+  --color-muted: #6c5f73;
+  --color-line: #eadcea;
+
+  --color-accent: #c2507a; /* pivoine */
+  --color-accent-dark: #9e3e62;
+  --color-accent-soft: #f6dbe5;
+  --color-teal: #7d5ba6; /* lilas */
+  --color-teal-dark: #664a88;
+  --color-teal-soft: #e7dff2;
+  --color-mustard: #e0a84a;
+
+  background-image:
+    radial-gradient(circle at 20% 0%, rgba(194, 80, 122, 0.1), transparent 45%),
+    radial-gradient(circle at 80% 100%, rgba(125, 91, 166, 0.1), transparent 45%);
+  background-attachment: fixed;
+  --title-emoji: '💐';
+}
+
+/* --- Fête des pères (10 jours avant → jour J) --- */
+body.theme-fathersday {
+  --color-bg: #edf1f5;
+  --color-ink: #1e2a38;
+  --color-muted: #53606f;
+  --color-line: #d5dde6;
+
+  --color-accent: #2f6fb0; /* bleu chemise */
+  --color-accent-dark: #245789;
+  --color-accent-soft: #d9e6f4;
+  --color-teal: #3d4f63; /* ardoise */
+  --color-teal-dark: #2f3e4f;
+  --color-teal-soft: #dbe2ea;
+  --color-mustard: #d39b2a;
+
+  --bunting-1: #2f6fb0;
+  --bunting-2: #d39b2a;
+  --bunting-3: #3d4f63;
+
+  background-image:
+    radial-gradient(circle at 20% 0%, rgba(47, 111, 176, 0.1), transparent 45%),
+    radial-gradient(circle at 80% 100%, rgba(61, 79, 99, 0.08), transparent 45%);
+  background-attachment: fixed;
+  padding-top: 12px;
+  --title-emoji: '👔';
+}
+
+/* --- Été (juillet → août) --- */
+body.theme-summer {
+  --color-bg: #eef7f6; /* lagon */
+  --color-ink: #1d3436;
+  --color-muted: #4f6a6c;
+  --color-line: #d2e6e4;
+
+  --color-accent: #e8664a; /* corail */
+  --color-accent-dark: #c24f36;
+  --color-accent-soft: #fbe0d8;
+  --color-teal: #1f8a8a; /* turquoise */
+  --color-teal-dark: #187070;
+  --color-teal-soft: #d4eeec;
+  --color-mustard: #f0b429;
+
+  background-image:
+    radial-gradient(circle at 90% 0%, rgba(240, 180, 41, 0.18), transparent 40%),
+    radial-gradient(circle at 10% 100%, rgba(31, 138, 138, 0.12), transparent 45%);
+  background-attachment: fixed;
+  --title-emoji: '🌴';
+}
+
+/* --- Anniversaire (liste d'un profil dont l'anniversaire approche) --- */
+body.theme-birthday {
+  --color-bg: #f6f1fa;
+  --color-ink: #2c2438;
+  --color-muted: #625a70;
+  --color-line: #e5dcef;
+
+  --color-accent: #e0457b; /* rose bonbon */
+  --color-accent-dark: #b9325f;
+  --color-accent-soft: #fbdde8;
+  --color-teal: #5a4fcf; /* violet fête */
+  --color-teal-dark: #473eaa;
+  --color-teal-soft: #e2dff7;
+  --color-mustard: #f2b632;
+
+  --bunting-1: #e0457b;
+  --bunting-2: #f2b632;
+  --bunting-3: #5a4fcf;
+
+  background-image:
+    radial-gradient(circle at 20% 0%, rgba(224, 69, 123, 0.1), transparent 45%),
+    radial-gradient(circle at 80% 100%, rgba(90, 79, 207, 0.1), transparent 45%);
+  background-attachment: fixed;
+  padding-top: 12px;
+  --title-emoji: '🎂';
+}
+
 /* --- Commun aux thèmes saisonniers --- */
 body[class*='theme-'] .landing-container h1::before,
 body[class*='theme-'] .landing-container h1::after {
@@ -146,6 +319,16 @@ textarea {
   color: var(--color-muted);
   cursor: pointer;
   transition: all 0.2s;
+}
+
+.user-bar-link {
+  color: var(--color-teal-dark);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.user-bar-link:hover {
+  text-decoration: underline;
 }
 
 .user-bar button:hover {
@@ -381,6 +564,72 @@ textarea {
   font-family: var(--font-title);
   font-size: 36px;
   font-weight: 700;
+}
+
+.btn-link.btn-forgot {
+  align-self: flex-end;
+  padding: 0;
+  font-size: 0.8rem;
+}
+
+/* =========================================================
+   Mon compte
+   ========================================================= */
+
+.account-card {
+  text-align: left;
+}
+
+.account-card h1,
+.account-card > .auth-subtitle {
+  text-align: center;
+}
+
+.account-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-line);
+}
+
+.account-section h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.account-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.identity-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.identity-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+}
+
+.identity-list li small {
+  display: block;
+  color: var(--color-muted);
+}
+
+.auth-page .form-group input[type='date'] {
+  font-family: var(--font-body);
 }
 
 @media print {

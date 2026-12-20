@@ -1,7 +1,9 @@
 import { Component, computed, ElementRef, inject, OnInit, signal, ViewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { EditableGiftFields, Supabase } from '../services/supabase';
-import { Gift } from '../models/gift/gift';
+import { Gift, ReceivedGift } from '../models/gift/gift';
+import { ThemeService } from '../services/theme';
+import { isBirthdaySoon } from '../theme';
 import { GiftComment } from '../models/gift-comment/gift-comment';
 import { FormsModule } from '@angular/forms';
 import { environment } from '../../environments/environment';
@@ -29,7 +31,14 @@ export class MemberListComponent implements OnInit {
   private titleService = inject(Title);
   private toastSvc = inject(Toast);
   protected auth = inject(Auth);
+  private themeSvc = inject(ThemeService);
   isUploading = signal(false);
+
+  // Anniversaire du profil dans les 7 jours : bannière + thème Anniversaire
+  birthdaySoon = signal(false);
+
+  // Sur sa propre liste : cadeaux achetés pour soi, révélés après Noël / l'anniversaire
+  receivedGifts = signal<(Gift & { received: ReceivedGift })[]>([]);
 
   // Droits sur cette liste
   private currentMemberId = signal('');
@@ -147,8 +156,29 @@ export class MemberListComponent implements OnInit {
       this.memberNotes.set(profile?.notes ?? '');
       this.titleService.setTitle(this.getListTitle(this.memberName()));
 
+      this.birthdaySoon.set(isBirthdaySoon(profile?.birthday));
+      this.themeSvc.setOverride(this.birthdaySoon() ? 'birthday' : null);
+
       // On récupère les cadeaux liés à ce membre
-      const data = await this.supabaseSvc.getGiftsByMember(this.memberId);
+      let data = await this.supabaseSvc.getGiftsByMember(this.memberId);
+
+      // Sa propre liste : les cadeaux révélés partent dans la section « Reçus »
+      if (this.isOwnList()) {
+        const received = await this.supabaseSvc.getReceivedGifts(this.memberId).catch((err) => {
+          console.error(err); // Migration SQL pas encore passée : on garde la liste telle quelle
+          return [] as ReceivedGift[];
+        });
+        const byId = new Map(received.map((r) => [r.gift_id, r]));
+        this.receivedGifts.set(
+          data
+            .filter((g) => byId.has(g.id!))
+            .map((g) => ({ ...g, is_purchased: true, received: byId.get(g.id!)! }))
+            .sort((a, b) => b.received.purchased_at.localeCompare(a.received.purchased_at)),
+        );
+        data = data.filter((g) => !byId.has(g.id!));
+      } else {
+        this.receivedGifts.set([]);
+      }
 
       // Infos acheté / réservé : la base ne les renvoie qu'aux personnes autorisées
       if (this.showStatus()) {
@@ -423,13 +453,32 @@ export class MemberListComponent implements OnInit {
     event.stopPropagation();
     if (!gift.id) return;
 
-    const nextValue = !gift.is_purchased;
-    const { error } = await this.supabaseSvc.setGiftPurchased(gift.id, nextValue);
+    await this.setPurchased(gift.id, !gift.is_purchased, true);
+  }
+
+  // withUndo : affiche un toast « Annuler » pour rattraper un clic accidentel
+  private async setPurchased(giftId: string, value: boolean, withUndo: boolean) {
+    const { error } = await this.supabaseSvc.setGiftPurchased(giftId, value);
     if (error) {
       this.toastSvc.show('Erreur lors de la mise à jour', 'error');
       return;
     }
-    this.patchGiftLocally(gift.id, { is_purchased: nextValue });
+    this.patchGiftLocally(giftId, { is_purchased: value });
+
+    if (withUndo) {
+      this.toastSvc.show(value ? 'Marqué comme acheté' : 'Plus marqué comme acheté', 'success', {
+        label: 'Annuler',
+        run: () => this.setPurchased(giftId, !value, false),
+      });
+    }
+  }
+
+  formatShortDate(dateString: string): string {
+    return new Intl.DateTimeFormat('fr-FR', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(new Date(dateString));
   }
 
   async toggleImportant(event: Event, gift: Gift) {
@@ -608,5 +657,6 @@ export class MemberListComponent implements OnInit {
   ngOnDestroy() {
     // Remet le titre d'origine de ton app
     this.titleService.setTitle('Idées Cadeaux');
+    this.themeSvc.setOverride(null); // Retour au thème de la date
   }
 }

@@ -24,6 +24,22 @@ export const loginGuard: CanActivateFn = async () => {
   return auth.isLoggedIn() ? router.parseUrl('/') : true;
 };
 
+// Mon compte : il suffit d'être connecté
+export const accountGuard: CanActivateFn = async () => {
+  const auth = inject(Auth);
+  const router = inject(Router);
+  await auth.ready();
+  return auth.isLoggedIn() ? true : router.parseUrl('/login');
+};
+
+// Pages d'administration (historique) : la base vérifie aussi les droits
+export const adminGuard: CanActivateFn = async () => {
+  const auth = inject(Auth);
+  const router = inject(Router);
+  await auth.ready();
+  return auth.isAdmin() ? true : router.parseUrl('/');
+};
+
 // Choix du profil : seulement pour un compte connecté pas encore associé
 export const chooseProfileGuard: CanActivateFn = async () => {
   const auth = inject(Auth);

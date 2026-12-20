@@ -1,0 +1,49 @@
+<div class="history-container">
+  <header class="history-header">
+    <button class="btn-save" (click)="goBack()"><span>←</span> Retour</button>
+    <h1>📜 Historique</h1>
+  </header>
+
+  <p class="mode-banner">
+    Toutes les actions sur les cadeaux, avec le compte qui les a faites.
+    Les actions sur ta propre liste sont masquées pour garder la surprise 🤫
+  </p>
+
+  <div class="history-filters">
+    <select [ngModel]="memberFilter()" (ngModelChange)="memberFilter.set($event)" aria-label="Filtrer par liste">
+      <option value="">Toutes les listes</option>
+      @for (member of members(); track member) {
+        <option [value]="member">{{ member }}</option>
+      }
+    </select>
+    <select [ngModel]="actionFilter()" (ngModelChange)="actionFilter.set($event)" aria-label="Filtrer par action">
+      <option value="">Toutes les actions</option>
+      @for (action of actions; track action) {
+        <option [value]="action">{{ actionLabels[action] }}</option>
+      }
+    </select>
+  </div>
+
+  @if (isLoading()) {
+    <div class="spinner"></div>
+  } @else if (filteredEvents().length === 0) {
+    <p class="history-empty">Aucune action enregistrée pour le moment.</p>
+  } @else {
+    <ul class="history-list">
+      @for (event of filteredEvents(); track event.id) {
+        <li class="history-item" [attr.data-action]="event.action">
+          <time [attr.datetime]="event.created_at">{{ formatDate(event.created_at) }}</time>
+          <p>
+            <strong>{{ event.actor_name ?? '?' }}</strong>
+            {{ actionLabels[event.action] ?? event.action }}
+            « {{ event.gift_title ?? 'cadeau inconnu' }} »
+            @if (event.member_name) {
+              dans la liste de
+              <button class="btn-link" (click)="openList(event)">{{ event.member_name }}</button>
+            }
+          </p>
+        </li>
+      }
+    </ul>
+  }
+</div>

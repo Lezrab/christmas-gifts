@@ -889,3 +889,35 @@ input[type="file"] {
   border-radius: 50%;
   animation: spin 1s linear infinite;
 }
+
+/* --- Cadeaux reçus (sa propre liste, après Noël / l'anniversaire) --- */
+.received-section {
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 2px dashed var(--color-line);
+}
+
+.received-section h2 {
+  margin: 0 0 4px;
+}
+
+.received-hint {
+  margin: 0 0 16px;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.gift-card.received {
+  border-top: 4px solid var(--color-mustard);
+}
+
+.received-meta {
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.birthday-banner {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-dark);
+  font-weight: 700;
+}

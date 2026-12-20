@@ -25,6 +25,25 @@
         📬 Un mail de confirmation a été envoyé à <strong>{{ email }}</strong>.
         Clique sur le lien qu'il contient pour activer ton compte.
       </p>
+    } @else if (mode() === 'forgot') {
+      @if (resetSent()) {
+        <p class="auth-info">
+          📬 Si un compte existe pour <strong>{{ email }}</strong>, un mail vient d'être envoyé.
+          Clique sur le lien qu'il contient pour choisir un nouveau mot de passe.
+        </p>
+      } @else {
+        <form class="auth-form" (ngSubmit)="submit()">
+          <p class="auth-subtitle">Indique ton email : tu recevras un lien pour choisir un nouveau mot de passe.</p>
+          <div class="form-group">
+            <label for="reset-email">Email</label>
+            <input id="reset-email" name="email" type="email" autocomplete="email" [(ngModel)]="email" required>
+          </div>
+          <button class="btn-save" type="submit" [disabled]="isLoading() || !email">
+            {{ isLoading() ? '...' : 'Envoyer le lien' }}
+          </button>
+        </form>
+      }
+      <button class="btn-link" type="button" (click)="setMode('signin')">← Retour à la connexion</button>
     } @else {
       <form class="auth-form" (ngSubmit)="submit()">
         <div class="form-group">
@@ -41,6 +60,9 @@
             [attr.autocomplete]="mode() === 'signin' ? 'current-password' : 'new-password'"
             [(ngModel)]="password"
             required>
+          @if (mode() === 'signin') {
+            <button class="btn-link btn-forgot" type="button" (click)="setMode('forgot')">Mot de passe oublié ?</button>
+          }
         </div>
 
         @if (mode() === 'signup') {
