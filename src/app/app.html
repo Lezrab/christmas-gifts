@@ -76,7 +76,13 @@
 
 @if (auth.isLoggedIn()) {
   <div class="user-bar">
-    <span>👤 <strong>{{ auth.displayName() }}</strong></span>
+    @if (auth.myProfile(); as profile) {
+      <a [routerLink]="['/list', profile.id]" class="user-bar-name" title="Voir ma liste">
+        👤 <strong>{{ auth.displayName() }}</strong>
+      </a>
+    } @else {
+      <span>👤 <strong>{{ auth.displayName() }}</strong></span>
+    }
     @if (auth.isAdmin()) {
       <span class="admin-chip">admin</span>
       <a routerLink="/history" class="user-bar-link">📜 Historique</a>

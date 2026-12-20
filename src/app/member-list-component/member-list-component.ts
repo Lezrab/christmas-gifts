@@ -1,4 +1,14 @@
-import { Component, computed, ElementRef, inject, OnInit, signal, ViewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  OnInit,
+  signal,
+  ViewChild,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { EditableGiftFields, Supabase } from '../services/supabase';
 import { Gift, ReceivedGift } from '../models/gift/gift';
@@ -32,6 +42,7 @@ export class MemberListComponent implements OnInit {
   private toastSvc = inject(Toast);
   protected auth = inject(Auth);
   private themeSvc = inject(ThemeService);
+  private destroyRef = inject(DestroyRef);
   isUploading = signal(false);
 
   // Anniversaire du profil dans les 7 jours : bannière + thème Anniversaire
@@ -132,14 +143,19 @@ export class MemberListComponent implements OnInit {
     private supabaseSvc: Supabase,
   ) {}
 
-  async ngOnInit() {
-    // Récupère l'ID passé dans l'URL (/list/ID)
-    this.memberId = this.route.snapshot.paramMap.get('id') ?? '';
-    this.currentMemberId.set(this.memberId);
+  ngOnInit() {
+    // Récupère l'ID passé dans l'URL (/list/ID). On s'abonne plutôt que lire le snapshot :
+    // en passant d'une liste à une autre (ex : clic sur son prénom), Angular réutilise le composant.
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      this.memberId = params.get('id') ?? '';
+      this.currentMemberId.set(this.memberId);
+      this.isEditingInfos.set(false);
+      this.resetFilters();
 
-    if (this.memberId) {
-      await this.loadMemberData();
-    }
+      if (this.memberId) {
+        this.loadMemberData();
+      }
+    });
   }
 
   getListTitle(name: string) {
