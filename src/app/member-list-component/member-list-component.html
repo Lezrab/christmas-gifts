@@ -12,6 +12,12 @@
     </div>
   </header>
 
+  @if (birthdaySoon()) {
+    <p class="mode-banner birthday-banner">
+      🎂 C'est bientôt l'anniversaire de {{ isOwnList() ? 'toi' : memberName() }} !
+    </p>
+  }
+
   @if (!auth.isLoggedIn()) {
     <p class="mode-banner">
       👀 Mode visiteur : connecte-toi pour ajouter des idées et voir ce qui a déjà été réservé ou acheté.
@@ -199,6 +205,39 @@
       </div>
     }
   </div>
+
+  @if (receivedGifts().length) {
+    <section class="received-section">
+      <h2>🎉 Cadeaux reçus</h2>
+      <p class="received-hint">
+        Ces idées t'ont été offertes : elles sont révélées une fois Noël ou ton anniversaire passé.
+      </p>
+      <div class="gift-grid">
+        @for (gift of receivedGifts(); track gift.id) {
+          <div class="gift-card received" (click)="openDetailsModal(gift)">
+            <div class="gift-image-preview">
+              @if (gift.image_url) {
+                <img [src]="gift.image_url" alt="Aperçu du cadeau">
+              } @else {
+                <div class="no-image-placeholder">
+                  <span>🎁</span>
+                </div>
+              }
+            </div>
+            <div class="gift-info">
+              <h3>{{ gift.title }}</h3>
+              <p class="received-meta">
+                @if (gift.received.offered_by) {
+                  Offert par <strong>{{ gift.received.offered_by }}</strong><br>
+                }
+                Révélé le {{ formatShortDate(gift.received.revealed_on) }}
+              </p>
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+  }
 </div>
 
 <dialog #giftModal class="modal" (click)="onBackdropClick($event)">

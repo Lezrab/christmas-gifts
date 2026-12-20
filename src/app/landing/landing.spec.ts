@@ -79,7 +79,7 @@ describe('Landing', () => {
 
     await component.saveProfile();
 
-    expect(supabaseMock.addProfile).toHaveBeenCalledWith('Charlie', '');
+    expect(supabaseMock.addProfile).toHaveBeenCalledWith('Charlie', '', undefined);
     expect(supabaseMock.getProfiles).toHaveBeenCalledTimes(2);
   });
 

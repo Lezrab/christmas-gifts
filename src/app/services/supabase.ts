@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import { environment } from '../../environments/environment';
-import { Gift } from '../models/gift/gift';
+import { Gift, GiftEvent, ReceivedGift } from '../models/gift/gift';
 import { GiftComment } from '../models/gift-comment/gift-comment';
 import { Member, MemberSizes } from '../models/member/member';
 
@@ -93,6 +93,22 @@ export class Supabase {
     return data || [];
   }
 
+  // Cadeaux de sa propre liste révélés après Noël / l'anniversaire (géré côté base)
+  async getReceivedGifts(memberId: string): Promise<ReceivedGift[]> {
+    const { data, error } = await this.supabase.rpc('get_received_gifts', {
+      p_member_id: memberId,
+    });
+    if (error) throw error;
+    return data || [];
+  }
+
+  // Historique des actions sur les cadeaux : réservé aux admins (vérifié côté base)
+  async getGiftEvents(limit = 200): Promise<GiftEvent[]> {
+    const { data, error } = await this.supabase.rpc('get_gift_events', { p_limit: limit });
+    if (error) throw error;
+    return data || [];
+  }
+
   // --- Profils ---
 
   async getProfiles() {
@@ -105,10 +121,10 @@ export class Supabase {
     return data || [];
   }
 
-  async addProfile(name: string, avatarUrl?: string) {
+  async addProfile(name: string, avatarUrl?: string, birthday?: string | null) {
     const { data, error } = await this.supabase
       .from('profiles')
-      .insert([{ name, avatar_url: avatarUrl || null }])
+      .insert([{ name, avatar_url: avatarUrl || null, birthday: birthday || null }])
       .select();
     if (error) throw error;
     return data;
@@ -154,6 +170,7 @@ export class Supabase {
       avatar_url?: string;
       sizes?: MemberSizes | null;
       notes?: string | null;
+      birthday?: string | null;
     },
   ) {
     const { data, error } = await this.supabase

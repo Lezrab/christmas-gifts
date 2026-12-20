@@ -1,5 +1,5 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { Session } from '@supabase/supabase-js';
+import { Session, UserIdentity } from '@supabase/supabase-js';
 import { Supabase } from './supabase';
 import { Member } from '../models/member/member';
 
@@ -109,6 +109,56 @@ export class Auth {
       options: { redirectTo: window.location.origin },
     });
     if (error) throw error;
+  }
+
+  // --- Mot de passe oublié ---
+
+  // Envoie le mail de réinitialisation (le lien ramène sur /reset-password)
+  async requestPasswordReset(email: string) {
+    const { error } = await this.sb.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    if (error) throw error;
+  }
+
+  // Lien du mail au format token_hash (template conseillé, fonctionne depuis n'importe quel appareil)
+  async verifyRecoveryToken(tokenHash: string) {
+    const { data, error } = await this.sb.auth.verifyOtp({
+      type: 'recovery',
+      token_hash: tokenHash,
+    });
+    if (error) throw error;
+    await this.loadUserContext(data.session);
+  }
+
+  // Définit (ou change) le mot de passe du compte connecté
+  async updatePassword(password: string) {
+    const { error } = await this.sb.auth.updateUser({ password });
+    if (error) throw error;
+  }
+
+  // --- Méthodes de connexion liées au compte (email, Google...) ---
+
+  async getIdentities(): Promise<UserIdentity[]> {
+    const { data, error } = await this.sb.auth.getUserIdentities();
+    if (error) throw error;
+    return data?.identities ?? [];
+  }
+
+  // Redirige vers Google puis revient sur /account avec le compte Google lié
+  // (nécessite « Manual linking » activé dans Supabase > Authentication > Sign In / Providers)
+  async linkGoogle() {
+    const { error } = await this.sb.auth.linkIdentity({
+      provider: 'google',
+      options: { redirectTo: `${window.location.origin}/account` },
+    });
+    if (error) throw error;
+  }
+
+  async unlinkIdentity(identity: UserIdentity) {
+    const { error } = await this.sb.auth.unlinkIdentity(identity);
+    if (error) throw error;
+    await this.sb.auth.refreshSession();
   }
 
   async signOut() {

@@ -173,6 +173,7 @@ export class LandingComponent implements OnInit {
         const { error } = await this.supabaseSvc.updateProfile(this.selectedMember.id, {
           name,
           avatar_url: this.selectedMember.avatar_url,
+          birthday: this.selectedMember.birthday || null,
         });
         if (error) throw error;
         this.toastSvc.show('Profil mis à jour');
@@ -180,7 +181,11 @@ export class LandingComponent implements OnInit {
           await this.auth.refresh(); // Met à jour le nom affiché dans la barre du haut
         }
       } else {
-        await this.supabaseSvc.addProfile(name, this.selectedMember.avatar_url);
+        await this.supabaseSvc.addProfile(
+          name,
+          this.selectedMember.avatar_url,
+          this.selectedMember.birthday,
+        );
         this.toastSvc.show('Profil ajouté');
       }
       await this.fetchMembers();
