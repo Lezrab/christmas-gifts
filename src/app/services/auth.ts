@@ -2,6 +2,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { Session, UserIdentity } from '@supabase/supabase-js';
 import { Supabase } from './supabase';
 import { Member } from '../models/member/member';
+import { ProfileGroup } from '../models/group/group';
 
 const GUEST_KEY = 'guestMode';
 
@@ -17,8 +18,19 @@ export class Auth {
   readonly isAdmin = signal(false);
   readonly isGuest = signal(this.readGuest());
 
+  // Groupes du profil connecté (Famille, Amis...)
+  readonly myMemberships = signal<ProfileGroup[]>([]);
+  readonly myGroupIds = computed(() => this.myMemberships().map((m) => m.group_id));
+  // Groupes dont on est admin (super-admin : voir isAdmin, qui vaut pour tous)
+  readonly adminGroupIds = computed(() =>
+    this.myMemberships()
+      .filter((m) => m.role === 'admin')
+      .map((m) => m.group_id),
+  );
+
   readonly isLoggedIn = computed(() => !!this.session());
-  // Mode éditeur : connecté ET associé à un profil (ou admin)
+  // Mode éditeur : connecté ET associé à un profil (ou admin).
+  // Les droits sur une liste précise se vérifient avec canActOn().
   readonly canEdit = computed(() => this.isLoggedIn() && (!!this.myProfile() || this.isAdmin()));
   readonly displayName = computed(
     () => this.myProfile()?.name ?? this.session()?.user.email ?? '',
@@ -59,6 +71,7 @@ export class Auth {
     if (!session) {
       this.myProfile.set(null);
       this.isAdmin.set(false);
+      this.myMemberships.set([]);
       return;
     }
 
@@ -70,11 +83,35 @@ export class Auth {
       ]);
       this.myProfile.set(profile);
       this.isAdmin.set(admin);
+      this.myMemberships.set(
+        profile ? await this.supabaseSvc.getMemberships(profile.id).catch(() => []) : [],
+      );
     } catch (err) {
       console.error(err);
       this.myProfile.set(null);
       this.isAdmin.set(false);
+      this.myMemberships.set([]);
     }
+  }
+
+  // Peut agir sur la liste d'un profil (idées, réservations, achats, commentaires) :
+  // super-admin, sa propre liste, ou un profil d'un de ses groupes. Vérifié aussi côté base.
+  canActOn(profileId: string, profileGroupIds: string[]): boolean {
+    if (!this.isLoggedIn()) return false;
+    if (this.isAdmin() || this.myProfile()?.id === profileId) return true;
+    const mine = this.myGroupIds();
+    return profileGroupIds.some((id) => mine.includes(id));
+  }
+
+  // Peut gérer un profil (nom, photo, anniversaire, groupes) : super-admin ou admin d'un de ses groupes
+  canManage(profileGroupIds: string[]): boolean {
+    if (this.isAdmin()) return true;
+    const adminOf = this.adminGroupIds();
+    return profileGroupIds.some((id) => adminOf.includes(id));
+  }
+
+  isGroupAdmin(groupId: string): boolean {
+    return this.isAdmin() || this.adminGroupIds().includes(groupId);
   }
 
   async refresh() {

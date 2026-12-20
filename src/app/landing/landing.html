@@ -3,13 +3,21 @@
     <h1>Idées Cadeaux</h1>
     <p>Sélectionnez un profil pour voir sa liste</p>
     @if (auth.isAdmin()) {
-      <button class="btn-trash" (click)="openTrash()">🗑️ Corbeille</button>
+      <div class="header-admin-actions">
+        <button class="btn-trash" (click)="openGroupsModal()">👥 Groupes</button>
+        <button class="btn-trash" (click)="openTrash()">🗑️ Corbeille</button>
+      </div>
     }
   </header>
 
   @if (!auth.isLoggedIn()) {
     <p class="mode-banner">
       👀 Mode visiteur : tu peux consulter les listes. Connecte-toi pour ajouter des idées et réserver des cadeaux.
+    </p>
+  } @else if (hasNoGroup()) {
+    <p class="mode-banner">
+      👋 Tu ne fais encore partie d'aucun groupe. Demande à l'admin de t'ajouter à ta famille ou à tes amis
+      pour voir leurs listes.
     </p>
   }
 
@@ -19,42 +27,50 @@
       <p>Chargement des profils...</p>
     </div>
   } @else {
-    <div class="grid-container">
-      @for (member of familyMembers(); track member.id) {
-        <div class="card profile" (click)="goToMember(member.id)">
-          @if (canEditMember(member)) {
-            <button class="edit-btn" aria-label="Modifier le profil" (click)="editMember($event, member)">
-              &#8942;
-            </button>
-          }
-          @if (auth.isAdmin()) {
-            <button class="delete-btn" aria-label="Supprimer le profil" (click)="deleteMember($event, member.id)">
-              &times;
-            </button>
+    @for (section of sections(); track section.id ?? section.name) {
+      <section class="profile-section">
+        @if (showSectionTitles() && section.name) {
+          <h2 class="section-title">{{ section.name }}</h2>
+        }
+
+        <div class="grid-container">
+          @for (member of section.members; track member.id) {
+            <div class="card profile" (click)="goToMember(member.id)">
+              @if (canEditMember(member)) {
+                <button class="edit-btn" aria-label="Modifier le profil" (click)="editMember($event, member)">
+                  &#8942;
+                </button>
+              }
+              @if (auth.isAdmin()) {
+                <button class="delete-btn" aria-label="Supprimer le profil" (click)="deleteMember($event, member.id)">
+                  &times;
+                </button>
+              }
+
+              <div class="avatar-container">
+                @if (member.avatar_url) {
+                  <img [src]="member.avatar_url" class="profile-img" alt="Avatar">
+                } @else {
+                  <div class="initial" [style.background-color]="getAvatarColor(member)">{{ member.name.charAt(0) }}</div>
+                }
+              </div>
+
+              <span class="name">{{ member.name }}{{ isMe(member) ? ' (moi)' : '' }}</span>
+              @if (auth.isAdmin()) {
+                <span class="account-status">{{ member.user_id ? '🔗 Compte associé' : 'Aucun compte' }}</span>
+              }
+            </div>
           }
 
-          <div class="avatar-container">
-            @if (member.avatar_url) {
-              <img [src]="member.avatar_url" class="profile-img" alt="Avatar">
-            } @else {
-              <div class="initial" [style.background-color]="getAvatarColor(member)">{{ member.name.charAt(0) }}</div>
-            }
-          </div>
-
-          <span class="name">{{ member.name }}{{ isMe(member) ? ' (moi)' : '' }}</span>
-          @if (auth.isAdmin()) {
-            <span class="account-status">{{ member.user_id ? '🔗 Compte associé' : 'Aucun compte' }}</span>
+          @if (section.canAdd) {
+            <div class="card add-card" (click)="openAddModal(section.id)">
+              <div class="icon-plus">+</div>
+              <span class="name">Ajouter</span>
+            </div>
           }
         </div>
-      }
-
-      @if (auth.isAdmin()) {
-        <div class="card add-card" (click)="openAddModal()">
-          <div class="icon-plus">+</div>
-          <span class="name">Ajouter</span>
-        </div>
-      }
-    </div>
+      </section>
+    }
   }
 </div>
 
@@ -79,6 +95,38 @@
       </div>
     </div>
 
+    @if (editableGroups().length) {
+      <div class="form-group">
+        <label>Groupes</label>
+        <div class="group-choices">
+          @for (group of editableGroups(); track group.id) {
+            <div class="group-choice">
+              @if (auth.isAdmin()) {
+                <span>{{ group.name }}</span>
+                <select [(ngModel)]="groupDraft[group.id]" [attr.aria-label]="'Rôle dans ' + group.name">
+                  <option value="none">—</option>
+                  <option value="member">Membre</option>
+                  <option value="admin">Admin du groupe</option>
+                </select>
+              } @else {
+                <label class="group-checkbox">
+                  <input
+                    type="checkbox"
+                    [checked]="groupDraft[group.id] !== 'none'"
+                    [disabled]="isGroupChoiceLocked(group.id)"
+                    (change)="toggleGroup(group.id, $any($event.target).checked)">
+                  {{ group.name }}
+                  @if (groupDraft[group.id] === 'admin') {
+                    <small>(admin)</small>
+                  }
+                </label>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    }
+
     @if (auth.isAdmin() && selectedMember.id) {
       <div class="form-group">
         <label>Compte associé</label>
@@ -95,6 +143,53 @@
       <button class="btn-save" (click)="saveProfile()" [disabled]="!selectedMember.name">
         {{ selectedMember.id ? 'Enregistrer' : 'Ajouter' }}
       </button>
+    </div>
+  </div>
+</dialog>
+
+<dialog #groupsModal class="modal" (click)="onBackdropClick($event)">
+  <div class="modal-content">
+    <h2>Groupes</h2>
+
+    @if (groups().length === 0) {
+      <p class="account-status">Aucun groupe pour le moment.</p>
+    } @else {
+      @for (group of groups(); track group.id) {
+        <div class="trash-item group-row">
+          <input
+            type="text"
+            [(ngModel)]="groupNameDrafts[group.id]"
+            (keydown.enter)="renameGroup(group)"
+            aria-label="Nom du groupe">
+          <span class="account-status">{{ memberCount(group.id) }} profil(s)</span>
+          <div class="trash-actions">
+            @if (groupNameDrafts[group.id]?.trim() && groupNameDrafts[group.id].trim() !== group.name) {
+              <button class="btn-save" (click)="renameGroup(group)">Renommer</button>
+            }
+            <button class="btn-cancel" (click)="deleteGroup(group)">Supprimer</button>
+          </div>
+        </div>
+      }
+    }
+
+    <div class="form-group new-group">
+      <label>Nouveau groupe</label>
+      <div class="group-row">
+        <input
+          type="text"
+          [(ngModel)]="newGroupName"
+          (keydown.enter)="createGroup()"
+          placeholder="Ex : Amis, Belle-famille...">
+        <button class="btn-save" [disabled]="!newGroupName.trim()" (click)="createGroup()">Créer</button>
+      </div>
+    </div>
+
+    <p class="account-status">
+      Pour ajouter quelqu'un à un groupe, modifie son profil (⋮) et coche ses groupes.
+    </p>
+
+    <div class="modal-actions">
+      <button class="btn-cancel" (click)="closeGroupsModal()">Fermer</button>
     </div>
   </div>
 </dialog>

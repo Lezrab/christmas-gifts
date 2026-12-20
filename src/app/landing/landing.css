@@ -334,3 +334,73 @@
   font-size: 0.8rem;
   color: var(--color-muted);
 }
+
+/* --- Groupes (Famille, Amis...) --- */
+.header-admin-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.profile-section + .profile-section {
+  margin-top: 50px;
+}
+
+.section-title {
+  margin: 30px 0 -10px;
+  text-align: left;
+  font-size: 1.4rem;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--color-line);
+}
+
+.group-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.group-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.group-choice select,
+.group-row input {
+  padding: 8px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  font-size: 15px;
+  font-family: var(--font-body);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.group-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.group-checkbox small {
+  color: var(--color-muted);
+}
+
+.group-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.group-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.new-group {
+  margin-top: 20px;
+}

@@ -53,14 +53,25 @@ export class MemberListComponent implements OnInit {
 
   // Droits sur cette liste
   private currentMemberId = signal('');
-  readonly canEdit = this.auth.canEdit;
+  // Groupes du profil affiché : déterminent qui peut agir sur la liste
+  private memberGroupIds = signal<string[]>([]);
   readonly isOwnList = computed(
     () => !!this.currentMemberId() && this.auth.myProfile()?.id === this.currentMemberId(),
   );
+  // Ajouter / modifier des idées, réserver, acheter : sa liste ou celles de ses groupes
+  readonly canEdit = computed(
+    () => this.auth.canEdit() && this.auth.canActOn(this.currentMemberId(), this.memberGroupIds()),
+  );
   // Infos acheté / réservé / commentaires : jamais pour un visiteur ni sur sa propre liste
   readonly showStatus = computed(() => this.canEdit() && !this.isOwnList());
-  // Tailles & précisions : modifiables par le propriétaire du profil ou l'admin
-  readonly canEditInfos = computed(() => this.isOwnList() || this.auth.isAdmin());
+  // Connecté mais hors des groupes de ce profil : lecture seule
+  readonly isOutsider = computed(
+    () => this.auth.isLoggedIn() && !!this.currentMemberId() && !this.canEdit(),
+  );
+  // Tailles & précisions : propriétaire du profil, admin de son groupe ou super-admin
+  readonly canEditInfos = computed(
+    () => this.isOwnList() || this.auth.canManage(this.memberGroupIds()),
+  );
 
   // Infos du profil (tailles + précisions) affichées en haut de la liste
   readonly sizeCategories: { key: SizeCategory; label: string; options: string[] }[] = [
@@ -165,8 +176,15 @@ export class MemberListComponent implements OnInit {
 
   async loadMemberData() {
     try {
-      // On récupère le profil pour avoir le nom
-      const profile = await this.supabaseSvc.getProfileById(this.memberId);
+      // On récupère le profil (nom) et ses groupes (droits) avant tout le reste
+      const [profile, memberships] = await Promise.all([
+        this.supabaseSvc.getProfileById(this.memberId),
+        this.supabaseSvc.getMemberships(this.memberId).catch((err) => {
+          console.error(err); // Migration des groupes pas encore passée
+          return [];
+        }),
+      ]);
+      this.memberGroupIds.set(memberships.map((m) => m.group_id));
       this.memberName.set(profile?.name || 'Inconnu');
       this.memberSizes.set(profile?.sizes ?? {});
       this.memberNotes.set(profile?.notes ?? '');

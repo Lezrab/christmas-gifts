@@ -4,6 +4,7 @@ import { environment } from '../../environments/environment';
 import { Gift, GiftEvent, ReceivedGift } from '../models/gift/gift';
 import { GiftComment } from '../models/gift-comment/gift-comment';
 import { Member, MemberSizes } from '../models/member/member';
+import { Group, GroupRole, ProfileGroup } from '../models/group/group';
 
 export type EditableGiftFields = Partial<
   Pick<
@@ -107,6 +108,83 @@ export class Supabase {
     const { data, error } = await this.supabase.rpc('get_gift_events', { p_limit: limit });
     if (error) throw error;
     return data || [];
+  }
+
+  // --- Groupes ---
+
+  async getGroups(): Promise<Group[]> {
+    const { data, error } = await this.supabase.from('groups').select('*').order('name');
+    if (error) throw error;
+    return data || [];
+  }
+
+  // Toutes les appartenances (ou celles d'un profil)
+  async getMemberships(profileId?: string): Promise<ProfileGroup[]> {
+    let query = this.supabase.from('profile_groups').select('profile_id, group_id, role');
+    if (profileId) query = query.eq('profile_id', profileId);
+    const { data, error } = await query;
+    if (error) throw error;
+    return data || [];
+  }
+
+  // Super-admin uniquement (vérifié côté base)
+  async createGroup(name: string) {
+    const { error } = await this.supabase.from('groups').insert([{ name }]);
+    if (error) throw error;
+  }
+
+  async renameGroup(id: string, name: string) {
+    const { error } = await this.supabase.from('groups').update({ name }).eq('id', id);
+    if (error) throw error;
+  }
+
+  async deleteGroup(id: string) {
+    const { error } = await this.supabase.from('groups').delete().eq('id', id);
+    if (error) throw error;
+  }
+
+  // Admin du groupe (rôle 'member') ou super-admin (tout rôle)
+  async addProfileToGroup(profileId: string, groupId: string, role: GroupRole = 'member') {
+    const { error } = await this.supabase
+      .from('profile_groups')
+      .insert([{ profile_id: profileId, group_id: groupId, role }]);
+    if (error) throw error;
+  }
+
+  async removeProfileFromGroup(profileId: string, groupId: string) {
+    const { error } = await this.supabase
+      .from('profile_groups')
+      .delete()
+      .eq('profile_id', profileId)
+      .eq('group_id', groupId);
+    if (error) throw error;
+  }
+
+  // Super-admin uniquement
+  async setGroupRole(profileId: string, groupId: string, role: GroupRole) {
+    const { error } = await this.supabase
+      .from('profile_groups')
+      .update({ role })
+      .eq('profile_id', profileId)
+      .eq('group_id', groupId);
+    if (error) throw error;
+  }
+
+  // Crée un profil directement dans un groupe (admin du groupe ou super-admin)
+  async createProfileInGroup(
+    name: string,
+    groupId: string | null,
+    avatarUrl?: string,
+    birthday?: string | null,
+  ): Promise<string> {
+    const { data, error } = await this.supabase.rpc('create_profile_in_group', {
+      p_name: name,
+      p_avatar_url: avatarUrl || null,
+      p_birthday: birthday || null,
+      p_group_id: groupId,
+    });
+    if (error) throw error;
+    return data as string;
   }
 
   // --- Profils ---

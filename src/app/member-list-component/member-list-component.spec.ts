@@ -5,6 +5,9 @@ import { of } from 'rxjs';
 import { MemberListComponent } from './member-list-component';
 import { Supabase } from '../services/supabase';
 import { Gift } from '../models/gift/gift';
+import { ProfileGroup } from '../models/group/group';
+import { Auth } from '../services/auth';
+import { Session } from '@supabase/supabase-js';
 
 // jsdom n'implémente pas showModal()/close() sur <dialog>
 if (!HTMLDialogElement.prototype.showModal) {
@@ -18,10 +21,27 @@ if (!HTMLDialogElement.prototype.close) {
   };
 }
 
+// Client Supabase minimal pour le service Auth (visiteur non connecté au départ)
+const fakeClient = {
+  auth: {
+    getSession: () => Promise.resolve({ data: { session: null } }),
+    onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+  },
+};
+
 describe('MemberListComponent', () => {
   let component: MemberListComponent;
   let fixture: ComponentFixture<MemberListComponent>;
+  let auth: Auth;
   let supabaseMock: Record<string, ReturnType<typeof vi.fn>>;
+
+  // Simule un compte connecté avec son profil et ses groupes
+  const logInAs = (profileId: string, name: string, groups: ProfileGroup[], admin = false) => {
+    auth.session.set({ user: { id: 'user-' + profileId } } as Session);
+    auth.myProfile.set({ id: profileId, name, avatar_url: '' });
+    auth.isAdmin.set(admin);
+    auth.myMemberships.set(groups);
+  };
 
   const gifts: Gift[] = [
     {
@@ -46,6 +66,12 @@ describe('MemberListComponent', () => {
 
   beforeEach(async () => {
     supabaseMock = {
+      client: fakeClient as any,
+      getMemberships: vi
+        .fn()
+        .mockResolvedValue([{ profile_id: 'member-1', group_id: 'fam', role: 'member' }]),
+      getGiftStatuses: vi.fn().mockResolvedValue([]),
+      getReceivedGifts: vi.fn().mockResolvedValue([]),
       getProfileById: vi.fn().mockResolvedValue({ id: 'member-1', name: 'Alice' }),
       getGiftsByMember: vi.fn().mockResolvedValue([...gifts]),
       addGift: vi.fn().mockResolvedValue(undefined),
@@ -74,6 +100,8 @@ describe('MemberListComponent', () => {
       ],
     }).compileComponents();
 
+    auth = TestBed.inject(Auth);
+    await auth.ready();
     fixture = TestBed.createComponent(MemberListComponent);
     component = fixture.componentInstance;
     await fixture.whenStable();
@@ -81,6 +109,42 @@ describe('MemberListComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  describe('droits selon les groupes', () => {
+    it('un visiteur ne peut rien modifier', () => {
+      expect(component.canEdit()).toBe(false);
+      expect(component.showStatus()).toBe(false);
+      expect(component.isOutsider()).toBe(false);
+    });
+
+    it("un membre du même groupe peut agir et voit les statuts", () => {
+      logInAs('bob', 'Bob', [{ profile_id: 'bob', group_id: 'fam', role: 'member' }]);
+
+      expect(component.canEdit()).toBe(true);
+      expect(component.showStatus()).toBe(true);
+      expect(component.canEditInfos()).toBe(false);
+    });
+
+    it("une personne d'un autre groupe est en lecture seule", () => {
+      logInAs('zoe', 'Zoé', [{ profile_id: 'zoe', group_id: 'amis', role: 'member' }]);
+
+      expect(component.canEdit()).toBe(false);
+      expect(component.isOutsider()).toBe(true);
+    });
+
+    it("un admin du groupe peut modifier les infos du profil", () => {
+      logInAs('bob', 'Bob', [{ profile_id: 'bob', group_id: 'fam', role: 'admin' }]);
+
+      expect(component.canEditInfos()).toBe(true);
+    });
+
+    it('le super-admin peut tout faire', () => {
+      logInAs('zoe', 'Zoé', [], true);
+
+      expect(component.canEdit()).toBe(true);
+      expect(component.canEditInfos()).toBe(true);
+    });
   });
 
   it('loads the member name and sorts gifts with favorites first', () => {
@@ -155,8 +219,8 @@ describe('MemberListComponent', () => {
     expect(supabaseMock['addGift']).not.toHaveBeenCalled();
   });
 
-  it('marks a gift as reserved and updates it locally', async () => {
-    vi.spyOn(window, 'prompt').mockReturnValue('Bob');
+  it('marks a gift as reserved under the connected name and updates it locally', async () => {
+    logInAs('bob', 'Bob', [{ profile_id: 'bob', group_id: 'fam', role: 'member' }]);
     const event = new Event('click');
 
     await component.reserveGift(event, gifts[0]);
@@ -165,8 +229,7 @@ describe('MemberListComponent', () => {
     expect(component.gifts().find((g) => g.id === 'g1')?.reserved_by).toBe('Bob');
   });
 
-  it('does not reserve a gift when the prompt is cancelled', async () => {
-    vi.spyOn(window, 'prompt').mockReturnValue(null);
+  it('does not reserve a gift without a connected account', async () => {
     const event = new Event('click');
 
     await component.reserveGift(event, gifts[0]);

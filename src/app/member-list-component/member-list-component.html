@@ -26,6 +26,10 @@
     <p class="mode-banner">
       🤫 C'est ta liste : les réservations, achats et commentaires sont cachés pour garder la surprise.
     </p>
+  } @else if (isOutsider()) {
+    <p class="mode-banner">
+      👀 {{ memberName() }} ne fait partie d'aucun de tes groupes : tu peux consulter sa liste, mais pas la modifier ni réserver.
+    </p>
   }
 
   <section class="profile-notes">
