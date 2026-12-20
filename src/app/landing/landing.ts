@@ -5,13 +5,14 @@ import { FormsModule } from '@angular/forms';
 import { Member } from '../models/member/member';
 import { Toast } from '../services/toast';
 import { Auth } from '../services/auth';
+import { BirthdayInputComponent } from '../birthday-input/birthday-input';
 
 @Component({
   selector: 'app-landing',
   standalone: true,
   templateUrl: './landing.html',
   styleUrl: './landing.css',
-  imports: [FormsModule],
+  imports: [FormsModule, BirthdayInputComponent],
 })
 export class LandingComponent implements OnInit {
   @ViewChild('profileModal') modal!: ElementRef<HTMLDialogElement>;

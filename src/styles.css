@@ -321,6 +321,22 @@ textarea {
   transition: all 0.2s;
 }
 
+.user-bar-name {
+  color: inherit;
+  text-decoration: none;
+  border-radius: 20px;
+  padding: 3px 8px;
+  transition: background 0.2s;
+}
+
+.user-bar-name:hover {
+  background: var(--color-teal-soft);
+}
+
+.user-bar-name:hover strong {
+  text-decoration: underline;
+}
+
 .user-bar-link {
   color: var(--color-teal-dark);
   text-decoration: none;

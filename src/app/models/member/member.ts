@@ -10,7 +10,7 @@ export interface Member {
   color?: string;
   sizes?: MemberSizes | null;
   notes?: string | null; // Précisions libres (allergies, couleurs préférées...)
-  birthday?: string | null; // Date d'anniversaire (AAAA-MM-JJ) : thème + révélation des cadeaux
+  birthday?: string | null; // Anniversaire '2000-MM-JJ' : seuls jour et mois comptent (année fictive)
   deleted_at?: string | null;
   user_id?: string | null; // Compte associé à ce profil (null = profil libre)
 }

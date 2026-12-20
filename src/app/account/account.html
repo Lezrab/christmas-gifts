@@ -73,8 +73,8 @@
         </p>
         <form class="auth-form" (ngSubmit)="saveBirthday()">
           <div class="form-group">
-            <label for="account-birthday">Date de naissance</label>
-            <input id="account-birthday" name="birthday" type="date" [(ngModel)]="birthday">
+            <label>Jour et mois</label>
+            <app-birthday-input [(value)]="birthday" />
           </div>
           <button class="btn-save" type="submit" [disabled]="isSavingBirthday()">
             {{ isSavingBirthday() ? '...' : 'Enregistrer' }}

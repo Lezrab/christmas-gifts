@@ -1,5 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 
 import { MemberListComponent } from './member-list-component';
 import { Supabase } from '../services/supabase';
@@ -65,7 +66,10 @@ describe('MemberListComponent', () => {
         { provide: Supabase, useValue: supabaseMock },
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { paramMap: convertToParamMap({ id: 'member-1' }) } },
+          useValue: {
+            snapshot: { paramMap: convertToParamMap({ id: 'member-1' }) },
+            paramMap: of(convertToParamMap({ id: 'member-1' })),
+          },
         },
       ],
     }).compileComponents();

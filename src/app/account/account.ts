@@ -5,12 +5,13 @@ import { UserIdentity } from '@supabase/supabase-js';
 import { Auth } from '../services/auth';
 import { Supabase } from '../services/supabase';
 import { Toast } from '../services/toast';
+import { BirthdayInputComponent } from '../birthday-input/birthday-input';
 
 @Component({
   selector: 'app-account',
   standalone: true,
   templateUrl: './account.html',
-  imports: [FormsModule],
+  imports: [FormsModule, BirthdayInputComponent],
 })
 export class AccountComponent implements OnInit {
   protected auth = inject(Auth);
@@ -25,7 +26,7 @@ export class AccountComponent implements OnInit {
 
   password = '';
   passwordConfirm = '';
-  birthday = '';
+  birthday: string | null | undefined = null;
 
   readonly providerLabels: Partial<Record<string, string>> = {
     email: '✉️ Email et mot de passe',
@@ -41,7 +42,7 @@ export class AccountComponent implements OnInit {
   }
 
   async ngOnInit() {
-    this.birthday = this.auth.myProfile()?.birthday ?? '';
+    this.birthday = this.auth.myProfile()?.birthday ?? null;
     await this.loadIdentities();
   }
 
