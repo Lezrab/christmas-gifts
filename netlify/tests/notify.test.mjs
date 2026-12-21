@@ -79,7 +79,8 @@ test('récapitulatif : un mail par abonné, avec ses listes et un texte échapp�
   assert.deepEqual(body.map((m) => m.to), [['a@example.test'], ['b@example.test']]);
   assert.equal(body[0].subject, 'Idées cadeaux : 5 nouveautés sur 2 listes');
   assert.equal(body[1].subject, 'Idées cadeaux : 1 nouveauté sur 1 liste');
-  assert.doesNotMatch(body[0].html, /<script>|<b>Vélo/);
+  assert.ok(body[0].html.includes('&lt;script&gt;x'));
+  for (const tag of ['<script', '<b>Vélo']) assert.ok(!body[0].html.includes(tag), tag);
   assert.equal(body[0].html.match(/<li /g).length, 5);
   assert.match(body[0].html, /https:\/\/site\.test\/list\/p1/);
   assert.match(body[0].html, /https:\/\/site\.test\/list\/p2/);

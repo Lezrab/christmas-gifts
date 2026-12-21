@@ -17,7 +17,7 @@ beforeEach(() => {
   });
   globalThis.fetch = async (url) => {
     calls.push(url);
-    if (url.startsWith('https://base.test')) {
+    if (new URL(url).hostname === 'base.test') {
       return account ? Response.json(account[url.split('/').at(-1)]) : new Response('', { status: 401 });
     }
     return Response.json({ title: 'Casque', image: 'https://img.test/a.jpg', autre: 'x' });
@@ -27,7 +27,7 @@ afterEach(() => (globalThis.fetch = realFetch));
 
 const get = (q = 'https://boutique.test/casque', headers = { authorization: 'Bearer jeton' }) =>
   linkPreview(new Request(`https://site.test/f?q=${encodeURIComponent(q)}`, { headers }));
-const previews = () => calls.filter((url) => url.includes('linkpreview.net')).length;
+const previews = () => calls.filter((url) => new URL(url).hostname === 'api.linkpreview.net').length;
 
 test('renvoie le titre et l’image à un compte associé à un profil', async () => {
   assert.deepEqual(await (await get()).json(), { title: 'Casque', image: 'https://img.test/a.jpg' });

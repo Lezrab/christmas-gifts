@@ -40,8 +40,7 @@ export default async (req) => {
   }
 
   // Clé nettoyée : espaces, retours à la ligne et guillemets collés par erreur dans Netlify
-  const rawKey = process.env.RESEND_API_KEY ?? '';
-  const apiKey = rawKey.trim().replace(/^["']+|["']+$/g, '').trim();
+  const apiKey = (process.env.RESEND_API_KEY ?? '').trim().replace(/^["']+|["']+$/g, '').trim();
 
   // Configuration manquante : on le dit clairement (visible dans net._http_response côté Supabase)
   const recipients = (process.env.ADMIN_EMAIL ?? '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -82,13 +81,8 @@ export default async (req) => {
     const reason = await res.text();
     console.error('Envoi du mail KO :', res.status, reason);
     if (res.status === 401 || res.status === 403) {
-      // Forme de la clé reçue, sans la révéler : pour comparer avec celle du tableau de bord Resend
-      console.error(
-        `[notify-claim v3] Clé lue : ${apiKey.length} caractères, ` +
-          `commence par « re_ » : ${apiKey.startsWith('re_') ? 'oui' : 'NON'}, ` +
-          `4 derniers caractères : …${apiKey.slice(-4)}, ` +
-          `nettoyage nécessaire (espaces/guillemets) : ${rawKey !== apiKey ? 'oui' : 'non'}`,
-      );
+      // Rien de la clé elle-même dans le journal
+      console.error('Resend refuse l’envoi : vérifier RESEND_API_KEY dans Netlify et le domaine de MAIL_FROM.');
     }
     await confirmMail(claim.mail_token, false, `Resend ${res.status} : ${reason}`);
     return new Response(`Resend ${res.status} : ${reason}`, { status: 502 });
