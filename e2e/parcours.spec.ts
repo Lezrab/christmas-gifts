@@ -64,6 +64,23 @@ test('passkey : on peut la retirer', async ({ page, openAs }) => {
   await expect(section.getByRole('listitem')).toHaveCount(0);
 });
 
+test('connexion : un bouton bloqué est grisé', async ({ page }) => {
+  await page.goto('/login');
+  const passkey = page.getByRole('button', { name: 'Utiliser ma passkey' });
+  test.skip(!(await page.evaluate(() => 'PublicKeyCredential' in window)), 'Navigateur sans passkeys');
+  const cursor = () => passkey.evaluate((button) => getComputedStyle(button).cursor);
+  expect(await cursor()).toBe('pointer');
+  await page.route('**/auth/v1/otp*', async (route) => {
+    await new Promise((done) => setTimeout(done, 1500));
+    await route.continue();
+  });
+  await page.getByLabel('Email').fill('lucie@example.test');
+  await page.getByRole('button', { name: 'Recevoir un code' }).click();
+  await expect(passkey).toBeDisabled();
+  expect(await cursor()).toBe('not-allowed');
+  await expect(page.getByLabel('Code reçu par mail')).toBeFocused();
+});
+
 test('connexion : « Précédent » ramène du code à l’adresse', async ({ page }) => {
   await page.goto('/login');
   for (const back of [() => page.goBack(), () => page.getByRole('button', { name: 'Changer d\'adresse' }).click()]) {

@@ -612,6 +612,7 @@ textarea {
 }
 
 .btn-save:disabled,
+.btn-google:disabled,
 .btn-cancel:disabled,
 .btn-year:disabled {
   background: var(--color-line);
@@ -815,8 +816,15 @@ textarea {
   transition: all 0.2s;
 }
 
-.btn-google:hover {
+.btn-google:hover:not(:disabled) {
   box-shadow: 0 4px 12px rgba(46, 52, 64, 0.12);
+}
+
+.btn-link:disabled {
+  color: var(--color-muted);
+  text-decoration: none;
+  cursor: not-allowed;
+  opacity: 0.8;
 }
 
 .auth-separator {
