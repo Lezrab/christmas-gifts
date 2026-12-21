@@ -7,6 +7,9 @@ on:
     branches: [master]
   pull_request:
 
+permissions:
+  contents: read # Les tests n'ont rien à écrire dans le dépôt
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
