@@ -36,6 +36,48 @@ test('connexion avec un code reçu par mail', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Hugo' })).toBeVisible();
 });
 
+test('passkey : ajoutée dans Mon compte, elle permet de se reconnecter', async ({ page, openAs }, { project }) => {
+  test.skip(project.name !== 'chrome', 'Lecteur d’empreinte simulé : Chrome seulement');
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true },
+  });
+  await openAs('membre', '/account');
+  await page.getByRole('button', { name: 'Ajouter une passkey' }).click();
+  await expect(page.getByText('Passkey ajoutée')).toBeVisible();
+  expect((await cdp.send('WebAuthn.getCredentials', { authenticatorId })).credentials).toHaveLength(1);
+
+  await page.getByRole('button', { name: 'Se déconnecter' }).click();
+  await page.getByRole('button', { name: 'Utiliser ma passkey' }).click();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('link', { name: 'Hugo' })).toBeVisible();
+});
+
+test('passkey : on peut la retirer', async ({ page, openAs }) => {
+  await openAs('membre', '/account');
+  const section = page.locator('section', { has: page.getByRole('heading', { name: 'Passkeys' }) });
+  test.skip(!(await page.evaluate(() => 'PublicKeyCredential' in window)), 'Navigateur sans passkeys');
+  page.on('dialog', (dialog) => dialog.accept());
+  await section.getByRole('button', { name: 'Retirer' }).click();
+  await expect(page.getByText('Passkey retirée')).toBeVisible();
+  await expect(section.getByRole('listitem')).toHaveCount(0);
+});
+
+test('connexion : « Précédent » ramène du code à l’adresse', async ({ page }) => {
+  await page.goto('/login');
+  for (const back of [() => page.goBack(), () => page.getByRole('button', { name: 'Changer d\'adresse' }).click()]) {
+    await page.getByLabel('Email').fill('lucie@example.test');
+    await page.getByRole('button', { name: 'Recevoir un code' }).click();
+    await expect(page.getByLabel('Code reçu par mail')).toBeFocused();
+    await page.getByRole('button', { name: 'Renvoyer un code' }).click(); // N'ajoute pas d'étape
+    await expect(page.getByRole('button', { name: 'Renvoyer un code' })).toBeEnabled();
+    await back();
+    await expect(page).toHaveURL('/login');
+    await expect(page.getByLabel('Email')).toHaveValue('lucie@example.test');
+  }
+});
+
 test('la politique de sécurité bloque un script ajouté à la page', async ({ page, errors }) => {
   await page.goto('/login');
   await page.evaluate(() => {

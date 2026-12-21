@@ -11,15 +11,18 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Auth } from '../services/auth';
 import { Toast } from '../services/toast';
+import { passkeyAvailable, passkeyError } from '../passkey';
 import { TURNSTILE_SITE_KEY, TurnstileComponent } from '../turnstile/turnstile';
 
-// Connexion et inscription : Google, ou un code reçu par mail (pas de mot de passe)
+// Connexion et inscription : Google, ou un code reçu par mail (pas de mot de passe).
+// Une passkey, ajoutée depuis « Mon compte », permet ensuite d'aller plus vite.
 @Component({
   selector: 'app-login',
   standalone: true,
   templateUrl: './login.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [FormsModule, TurnstileComponent],
+  host: { '(window:popstate)': 'codeStep.set(false)' },
 })
 export class LoginComponent {
   private auth = inject(Auth);
@@ -60,8 +63,14 @@ export class LoginComponent {
   // Aussi utile si le téléphone a rechargé la page pendant qu'on lisait le mail
   showCodeStep() {
     this.code = '';
+    // Une étape pour le navigateur : « Précédent » ramène à l'adresse, pas au site visité avant
+    if (!this.codeStep()) history.pushState(null, '');
     this.codeStep.set(true);
     setTimeout(() => this.codeInput()?.nativeElement.focus());
+  }
+
+  changeEmail() {
+    history.back(); // Voir popstate
   }
 
   async verifyCode() {
@@ -80,6 +89,26 @@ export class LoginComponent {
       this.toastSvc.show(this.translateError(err?.message), 'error');
     } finally {
       this.isLoading.set(false);
+    }
+  }
+
+  readonly hasPasskeys = passkeyAvailable();
+
+  async signInWithPasskey() {
+    if (this.captchaMissing()) return;
+    this.isLoading.set(true);
+    try {
+      await this.auth.signInWithPasskey(this.captchaToken());
+      await this.goToSite();
+    } catch (err) {
+      const message = passkeyError(err);
+      if (message) {
+        console.error(err);
+        this.toastSvc.show(message, 'error');
+      }
+    } finally {
+      this.isLoading.set(false);
+      this.captcha()?.reset(); // Un jeton ne sert qu'une fois
     }
   }
 

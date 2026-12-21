@@ -11,6 +11,7 @@
 //   SUPABASE_URL, SUPABASE_KEY : pour noter l'envoi dans l'historique
 
 import { confirmMail } from '../lib/confirm-mail.mjs';
+import { siteUrl } from '../lib/site-url.mjs';
 
 const escapeHtml = (value) =>
   String(value ?? '').replace(
@@ -18,7 +19,6 @@ const escapeHtml = (value) =>
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
 
-const siteUrl = () => process.env.URL ?? '';
 const listUrl = (memberId) => escapeHtml(`${siteUrl()}/list/${encodeURIComponent(memberId ?? '')}`);
 const plural = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
 

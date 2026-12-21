@@ -7,9 +7,10 @@
 //   RESEND_API_KEY  : clé d'API Resend (https://resend.com)
 //   ADMIN_EMAIL     : destinataire(s), séparés par des virgules
 //   MAIL_FROM       : expéditeur (optionnel, défaut : onboarding@resend.dev)
-//   URL             : fournie automatiquement par Netlify (adresse du site)
+//   SITE_URL        : adresse du site dans le mail (optionnel, voir lib/site-url.mjs)
 
 import { confirmMail } from '../lib/confirm-mail.mjs';
+import { siteUrl } from '../lib/site-url.mjs';
 
 const escapeHtml = (value) =>
   String(value ?? '').replace(
@@ -53,7 +54,6 @@ export default async (req) => {
     return new Response(`Variables Netlify manquantes : ${missing}`, { status: 500 });
   }
 
-  const siteUrl = process.env.URL ?? '';
   const profileName = escapeHtml(claim.profile_name ?? 'un profil');
   const email = escapeHtml(claim.email ?? 'adresse inconnue');
 
@@ -71,7 +71,7 @@ export default async (req) => {
         <p>Bonjour,</p>
         <p><strong>${email}</strong> demande à être associé(e) au profil <strong>${profileName}</strong>.</p>
         <p>Si ce n'est pas la bonne personne, refuse la demande : elle n'aura accès à rien.</p>
-        <p><a href="${escapeHtml(siteUrl)}/">Ouvrir le site pour accepter ou refuser</a></p>
+        <p><a href="${escapeHtml(siteUrl())}/">Ouvrir le site pour accepter ou refuser</a></p>
       `,
     }),
   });

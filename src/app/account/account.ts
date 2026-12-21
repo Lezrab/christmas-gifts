@@ -2,6 +2,7 @@ import { Component, computed, inject, OnInit, signal, ChangeDetectionStrategy } 
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { UserIdentity } from '@supabase/supabase-js';
+import type { PasskeyListItem } from '@supabase/auth-js';
 import { Auth } from '../services/auth';
 import { Supabase } from '../services/supabase';
 import { Toast } from '../services/toast';
@@ -12,6 +13,7 @@ import { THEME_LABELS, ThemeSetting } from '../theme';
 import { BirthdayInputComponent } from '../birthday-input/birthday-input';
 import { Member } from '../models/member/member';
 import { avatarColor } from '../avatar-color';
+import { passkeyAvailable, passkeyError } from '../passkey';
 
 @Component({
   selector: 'app-account',
@@ -80,7 +82,7 @@ export class AccountComponent implements OnInit {
 
   async ngOnInit() {
     this.birthday = this.auth.myProfile()?.birthday ?? null;
-    await Promise.all([this.loadIdentities(), this.loadSubscriptions()]);
+    await Promise.all([this.loadIdentities(), this.loadPasskeys(), this.loadSubscriptions()]);
   }
 
   // Les listes de ses groupes (toutes pour le super-admin), sauf la sienne
@@ -160,6 +162,51 @@ export class AccountComponent implements OnInit {
 
   identityEmail(identity: UserIdentity): string {
     return (identity.identity_data?.['email'] as string) ?? '';
+  }
+
+  // Passkeys du compte (null = appareil incompatible, ou pas activées dans Supabase : section masquée)
+  passkeys = signal<PasskeyListItem[] | null>(null);
+  isSavingPasskey = signal(false);
+
+  async loadPasskeys() {
+    if (!passkeyAvailable()) return;
+    this.passkeys.set(await this.auth.getPasskeys().catch(() => null));
+  }
+
+  async addPasskey() {
+    this.isSavingPasskey.set(true);
+    try {
+      await this.auth.addPasskey();
+      this.toastSvc.show('Passkey ajoutée 🔑');
+      await this.loadPasskeys();
+    } catch (err) {
+      const message = passkeyError(err);
+      if (message) {
+        console.error(err);
+        this.toastSvc.show(message, 'error');
+      }
+    } finally {
+      this.isSavingPasskey.set(false);
+    }
+  }
+
+  async removePasskey(passkey: PasskeyListItem) {
+    if (!confirm('Retirer cette passkey ? Elle ne permettra plus de se connecter.')) return;
+    this.isSavingPasskey.set(true);
+    try {
+      await this.auth.removePasskey(passkey.id);
+      this.passkeys.update((list) => list?.filter((p) => p.id !== passkey.id) ?? null);
+      this.toastSvc.show('Passkey retirée');
+    } catch (err) {
+      console.error(err);
+      this.toastSvc.show('Impossible de retirer cette passkey', 'error');
+    } finally {
+      this.isSavingPasskey.set(false);
+    }
+  }
+
+  passkeyDate(passkey: PasskeyListItem): string {
+    return new Date(passkey.created_at).toLocaleDateString('fr-FR', { dateStyle: 'long' });
   }
 
   async linkGoogle() {

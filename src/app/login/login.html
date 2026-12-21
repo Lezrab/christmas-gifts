@@ -27,7 +27,7 @@
         </button>
         <button class="btn-link" type="button" [disabled]="isLoading() || captchaMissing()" (click)="sendCode()">Renvoyer un code</button>
       </form>
-      <button class="btn-link" type="button" (click)="codeStep.set(false)"><span class="link-icon" aria-hidden="true">←</span>Changer d'adresse</button>
+      <button class="btn-link" type="button" (click)="changeEmail()"><span class="link-icon" aria-hidden="true">←</span>Changer d'adresse</button>
     } @else {
       <p class="auth-subtitle">Connecte-toi pour ajouter des idées, participer aux cadeaux et voir ce qui a déjà été acheté.</p>
 
@@ -40,6 +40,12 @@
         </svg>
         Continuer avec Google
       </button>
+
+      @if (hasPasskeys) {
+        <button class="btn-google" type="button" [disabled]="isLoading() || captchaMissing()" (click)="signInWithPasskey()">
+          <span aria-hidden="true">🔑</span> Utiliser ma passkey
+        </button>
+      }
 
       <div class="auth-separator"><span>ou</span></div>
 

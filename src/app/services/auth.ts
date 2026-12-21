@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { Session, UserIdentity } from '@supabase/supabase-js';
+import type { PasskeyListItem } from '@supabase/auth-js';
 import { Supabase } from './supabase';
 import { Member } from '../models/member/member';
 import { ProfileGroup } from '../models/group/group';
@@ -150,6 +151,33 @@ export class Auth {
     const { data, error } = await this.sb.auth.verifyOtp({ type: 'email', email, token: code });
     if (error) throw error;
     await this.loadUserContext(data.session);
+  }
+
+  // --- Passkeys (Face ID, empreinte, code de l'appareil) : voir passkey.ts ---
+
+  async signInWithPasskey(captchaToken?: string | null) {
+    const { data, error } = await this.sb.auth.signInWithPasskey({
+      options: { captchaToken: captchaToken ?? undefined },
+    });
+    if (error) throw error;
+    await this.loadUserContext(data.session);
+  }
+
+  // Pour le compte connecté, sur cet appareil
+  async addPasskey() {
+    const { error } = await this.sb.auth.registerPasskey();
+    if (error) throw error;
+  }
+
+  async getPasskeys(): Promise<PasskeyListItem[]> {
+    const { data, error } = await this.sb.auth.passkey.list();
+    if (error) throw error;
+    return data ?? [];
+  }
+
+  async removePasskey(passkeyId: string) {
+    const { error } = await this.sb.auth.passkey.delete({ passkeyId });
+    if (error) throw error;
   }
 
   async signInWithGoogle() {

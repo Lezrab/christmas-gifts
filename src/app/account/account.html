@@ -32,6 +32,32 @@
       }
     </section>
 
+    @if (passkeys(); as list) {
+      <section class="account-section">
+        <h2>👆 Passkeys</h2>
+        <p class="account-hint">
+          Connecte-toi avec Face ID, ton empreinte ou le code de ton appareil, sans attendre de mail.
+          Google et le code par mail marchent toujours.
+        </p>
+        @if (list.length) {
+          <ul class="identity-list">
+            @for (passkey of list; track passkey.id) {
+              <li>
+                <span>
+                  <strong>{{ passkey.friendly_name || 'Passkey' }}</strong>
+                  <small>Ajoutée le {{ passkeyDate(passkey) }}</small>
+                </span>
+                <button class="btn-link" [disabled]="isSavingPasskey()" (click)="removePasskey(passkey)">Retirer</button>
+              </li>
+            }
+          </ul>
+        }
+        <button class="btn-google" type="button" [disabled]="isSavingPasskey()" (click)="addPasskey()">
+          Ajouter une passkey sur cet appareil
+        </button>
+      </section>
+    }
+
     @if (auth.myProfile(); as profile) {
       <section class="account-section">
         <h2>🎂 Anniversaire</h2>

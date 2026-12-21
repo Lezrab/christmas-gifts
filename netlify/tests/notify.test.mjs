@@ -89,6 +89,19 @@ test('récapitulatif : un mail par abonné, avec ses listes et un texte échapp�
   assert.equal(headers['Idempotency-Key'], 'notification-7-0');
 });
 
+test('SITE_URL remplace le domaine principal dans tous les liens', async () => {
+  process.env.SITE_URL = 'https://ancien.test/';
+  try {
+    await send(digest);
+  } finally {
+    delete process.env.SITE_URL;
+  }
+  for (const { html } of calls[0].body) {
+    assert.ok(html.includes('"https://ancien.test/list/p1"'));
+    assert.ok(!html.includes('https://site.test'));
+  }
+});
+
 test('un nouveau profil ne prévient que l’admin', async () => {
   await send({ id: 8, kind: 'profile_created', recipients: [], data: { actor_name: 'Zoé', member_name: 'Léo' } });
   assert.deepEqual(calls[0].body.map((m) => m.to), [['admin@example.test']]);

@@ -10,6 +10,7 @@ describe('LoginComponent', () => {
   beforeEach(async () => {
     authMock = {
       sendLoginCode: vi.fn().mockResolvedValue(undefined),
+      signInWithPasskey: vi.fn().mockResolvedValue(undefined),
       verifyLoginCode: vi.fn().mockResolvedValue(undefined),
     };
 
@@ -26,6 +27,18 @@ describe('LoginComponent', () => {
   it("sans clé Turnstile (développement), le captcha n'est pas exigé", () => {
     expect(component.captchaEnabled).toBe(false);
     expect(component.captchaMissing()).toBe(false);
+  });
+
+  it('passkey : transmet le jeton ; fermer la fenêtre n’est pas une erreur', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    component.captchaToken.set('jeton-5');
+    await component.signInWithPasskey();
+    expect(authMock['signInWithPasskey']).toHaveBeenCalledWith('jeton-5');
+
+    authMock['signInWithPasskey'].mockRejectedValue({ cause: { name: 'NotAllowedError' } });
+    await component.signInWithPasskey();
+    expect(log).not.toHaveBeenCalled();
+    expect(component.isLoading()).toBe(false);
   });
 
   it('envoie le code puis connecte, même avec des espaces', async () => {

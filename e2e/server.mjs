@@ -118,6 +118,29 @@ function supabase(req, url, body) {
 
   if (path === 'auth/v1/user') return user ? [200, db.authUser(user)] : [401, { message: 'non connecté' }];
   if (path === 'auth/v1/logout') return [204, null];
+  // Passkeys : le navigateur fait la vraie cérémonie, le serveur accepte tout
+  if (path.startsWith('auth/v1/passkeys')) {
+    const challenge = { challenge_id: 'defi', expires_at: 4102444800 };
+    const laptop = { id: 'pk-1', friendly_name: 'Ordinateur du salon', created_at: '2026-12-01T10:00:00Z' };
+    if (path.endsWith('/authentication/options')) {
+      return [200, { ...challenge, options: { challenge: 'ZGVmaQ', rpId: 'localhost', userVerification: 'preferred' } }];
+    }
+    if (path.endsWith('/authentication/verify')) return [200, db.session(db.users.member)];
+    if (!user) return [401, { code: 401, error_code: 'no_authorization', msg: 'non connecté' }];
+    if (path.endsWith('/registration/options')) {
+      const options = {
+        challenge: 'ZGVmaQ',
+        rp: { id: 'localhost', name: 'Idées Cadeaux' },
+        user: { id: 'dS1sdWNpZQ', name: user.email, displayName: user.email },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+        authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
+      };
+      return [200, { ...challenge, options }];
+    }
+    if (path.endsWith('/registration/verify')) return [200, { ...laptop, id: 'pk-2' }];
+    if (req.method === 'DELETE') return [204, null];
+    return [200, [laptop]];
+  }
   if (path === 'auth/v1/otp') return [200, {}]; // Code de connexion « envoyé » : 123456
   if (path === 'auth/v1/verify') {
     const { type, email, token: code } = JSON.parse(body);
