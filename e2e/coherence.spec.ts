@@ -76,6 +76,18 @@ test('le titre de l’accueil et ses emojis tiennent sur une ligne', async ({ pa
   expect(await title.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 });
 
+test('téléphone : plusieurs profils et le premier cadeau visibles sans trop défiler', async ({ page, openAs }) => {
+  const { width, height } = page.viewportSize()!;
+  test.skip(width > 600);
+  await openAs('membre', '/');
+  const [first, second] = await page.locator('.card.profile').all();
+  expect((await second.boundingBox())!.y, 'côte à côte').toBe((await first.boundingBox())!.y);
+  await openAs('membre', '/list/p-hugo');
+  expect((await page.locator('.add-gift-card').boundingBox())!.height).toBeLessThan(80);
+  const gift = page.locator('.gift-card:not(.add-gift-card)').first();
+  expect((await gift.boundingBox())!.y).toBeLessThan(height + 60);
+});
+
 test('le champ de recherche affiche tout son texte', async ({ page, openAs }) => {
   await openAs('membre', '/list/p-hugo');
   const box = (await page.getByLabel('Rechercher un cadeau').boundingBox())!;

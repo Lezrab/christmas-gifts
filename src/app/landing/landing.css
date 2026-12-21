@@ -382,3 +382,42 @@
   margin: 0 0 6px;
   font-size: 1.15rem;
 }
+
+/* --- Téléphone : deux profils par ligne, pour voir tout le monde sans trop défiler --- */
+@media (max-width: 600px) {
+  .landing-container {
+    padding: 28px 14px;
+  }
+
+  .grid-container {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 20px;
+  }
+
+  .card {
+    min-height: 190px;
+    padding: 34px 10px 14px; /* En haut : la place des petits boutons */
+  }
+
+  .avatar-container {
+    width: 104px;
+    height: 104px;
+    margin-bottom: 12px;
+  }
+
+  .initial {
+    font-size: 42px;
+  }
+
+  .name {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    font-size: 1.05rem;
+    line-height: 1.25;
+  }
+
+  .add-card {
+    padding: 14px 10px;
+  }
+}

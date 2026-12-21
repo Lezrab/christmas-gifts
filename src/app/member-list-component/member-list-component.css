@@ -345,6 +345,30 @@
   .gift-card {
     margin-bottom: 0; /* La grille gère déjà le gap */
   }
+
+  /* Simple bouton : le premier cadeau est visible tout de suite */
+  .add-gift-card {
+    flex-direction: row;
+    gap: 10px;
+    min-height: 60px;
+    padding: 10px 20px;
+    font-weight: 600;
+  }
+
+  .add-gift-card .icon-plus {
+    margin: 0;
+    font-size: 30px;
+    line-height: 1;
+  }
+
+  /* Pas de photo : juste la place des boutons et des badges */
+  .gift-image-preview:has(.no-image-placeholder) {
+    height: 88px;
+  }
+
+  .gift-image-preview .no-image-placeholder {
+    display: none;
+  }
 }
 
 /* --- MODALE --- */

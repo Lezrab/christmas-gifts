@@ -222,7 +222,7 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  z-index: 999;
+  z-index: -1; /* Derrière le contenu : ne gêne pas la lecture */
 }
 
 .particle {
@@ -406,7 +406,7 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  z-index: 999;
+  z-index: -1; /* Derrière le contenu : ne gêne pas la lecture */
 }
 
 .flake {
@@ -507,7 +507,7 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  z-index: 999;
+  z-index: -1; /* Derrière le contenu : ne gêne pas la lecture */
 }
 
 .bat {
