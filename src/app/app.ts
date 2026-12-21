@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DOCUMENT,
   ElementRef,
   inject,
   viewChild,
@@ -73,6 +74,15 @@ export class App {
   constructor() {
     this.themeSvc.load();
   }
+
+  // Barre du navigateur (ou de l'application installée) de la même couleur que la page
+  private readonly document = inject(DOCUMENT);
+  private readonly tintBrowserBar = afterRenderEffect(() => {
+    this.theme();
+    this.dark();
+    const color = getComputedStyle(this.document.body).backgroundColor;
+    this.document.querySelector('meta[name="theme-color"]')?.setAttribute('content', color);
+  });
 
   // Page actuelle : le bouton maison est masqué sur l'accueil
   private readonly currentUrl = toSignal(

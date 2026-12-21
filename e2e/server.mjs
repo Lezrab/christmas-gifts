@@ -14,6 +14,8 @@ import * as db from './mock-data.mjs';
 const PORT = 4210;
 const DIST = fileURLToPath(new URL('../dist/e2e/browser', import.meta.url));
 const TYPES = {
+  '.png': 'image/png',
+  '.webmanifest': 'application/manifest+json',
   '.svg': 'image/svg+xml',
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',

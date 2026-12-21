@@ -21,6 +21,7 @@ export default defineConfig({
     timezoneId: 'Europe/Paris',
     trace: 'retain-on-failure',
     contextOptions: { reducedMotion: 'reduce' },
+    serviceWorkers: 'block', // Testé à part (application.spec.ts)
   },
   projects: [
     { name: 'chrome', use: devices['Desktop Chrome'] },
