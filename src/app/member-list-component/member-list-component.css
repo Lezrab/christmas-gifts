@@ -1,0 +1,1057 @@
+/* --- LAYOUT PRINCIPAL --- */
+.list-container {
+  max-width: 1300px;
+  margin: 0 auto;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  z-index: 2;
+}
+
+.list-header {
+  width: 100%;
+  margin-bottom: 40px;
+  text-align: center;
+}
+
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+/* --- INFOS UTILES DU PROFIL (tailles, pointure...) --- */
+.profile-notes {
+  width: 100%;
+  max-width: 700px;
+  box-sizing: border-box;
+  margin-bottom: 30px;
+  padding: 20px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 18px;
+  box-shadow: 0 4px 15px rgba(46, 52, 64, 0.06);
+  text-align: left;
+}
+
+.profile-notes-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.profile-notes-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  color: var(--color-teal);
+}
+
+.profile-notes .no-comments {
+  margin: 0;
+}
+
+.size-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+
+.size-label {
+  min-width: 130px;
+  font-weight: bold;
+  color: var(--color-ink);
+}
+
+.trash-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-line);
+  text-align: left;
+}
+
+.trash-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.trash-actions button {
+  /* Taille compacte du système de boutons (voir styles.css) */
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 0.8rem;
+}
+
+/* --- CADEAU MARQUÉ ACHETÉ --- */
+.gift-card.purchased {
+  border-color: var(--color-teal);
+}
+
+.gift-card.purchased .gift-image-preview img {
+  filter: grayscale(1);
+  opacity: 0.7;
+}
+
+.gift-card h3.done,
+.modal-content h2.done {
+  text-decoration: line-through;
+  text-decoration-color: var(--color-teal);
+  text-decoration-thickness: 2px;
+  color: var(--color-muted);
+}
+
+/* --- IMPRESSION --- */
+@media print {
+  .header-actions,
+  .list-header .btn-save,
+  .profile-notes .btn-icon-text,
+  .filter-container,
+  .add-gift-card,
+  .card-actions,
+  .badges-wrapper,
+  .found-toggle,
+  .favorite-toggle,
+  .empty-state,
+  .gift-card.purchased,
+  dialog {
+    display: none !important;
+  }
+
+  .gift-grid {
+    display: block;
+  }
+
+  .gift-card {
+    box-shadow: none;
+    border: 1px solid #ccc;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-bottom: 12px;
+    opacity: 1 !important;
+  }
+
+  .gift-image-preview {
+    display: none;
+  }
+}
+
+/* --- GRILLE --- */
+.gift-grid {
+  display: grid;
+  /* 4 colonnes sur desktop, s'adapte automatiquement */
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 25px;
+  width: 100%;
+}
+
+/* --- CARTES CADEAUX --- */
+.gift-card {
+  min-height: auto;
+  background: var(--color-surface);
+  border-radius: 18px;
+  position: relative;
+  padding: 20px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  transition: all 0.25s ease;
+  border: 1px solid var(--color-line);
+  box-shadow: 0 4px 15px rgba(46, 52, 64, 0.06);
+}
+
+.gift-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 15px 30px rgba(193, 102, 107, 0.18);
+  border-color: var(--color-accent);
+}
+
+/* --- IMAGES PREVIEW --- */
+.gift-image-preview {
+  width: calc(100% + 40px);
+  margin: -20px -20px 15px -20px;
+  height: 200px;
+  background:
+    radial-gradient(circle, rgba(91, 124, 130, 0.16) 2px, transparent 2.4px) 0 0 / 14px 14px,
+    var(--color-bg);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 18px 18px 0 0;
+  position: relative;
+}
+
+.gift-image-preview img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 10px;
+  transition: transform 0.5s ease;
+}
+
+/* --- ACTIONS (EDIT/DELETE) --- */
+.edit-btn, .delete-btn {
+  position: absolute;
+  top: 10px;
+  z-index: 20;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 16px;
+  transition: all 0.2s;
+  border: none;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 5px rgba(46, 52, 64, 0.1);
+  color: var(--color-muted);
+}
+
+.edit-btn { left: 10px; }
+.delete-btn { left: 45px; }
+
+.edit-btn:hover { background: var(--color-teal); color: white; transform: scale(1.1); }
+.delete-btn:hover { background: var(--color-accent-dark); color: white; transform: scale(1.1); }
+
+/* --- TEXTES --- */
+.gift-info {
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1; /* Remplit l'espace disponible */
+  min-width: 0; /* Important pour que le clamping fonctionne dans un flexbox */
+}
+
+.gift-card h3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.card-open {
+  cursor: pointer;
+}
+
+.card-open:focus-visible {
+  outline: 3px solid var(--color-teal);
+  outline-offset: -3px;
+}
+
+.gift-card p {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  word-break: break-word;
+}
+
+.description {
+  color: var(--color-muted);
+  font-size: 0.9rem;
+  line-height: 1.4;
+  margin-bottom: 15px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  word-break: break-word;
+}
+
+/* --- BADGES ET FOOTER --- */
+.price-tag {
+  background: var(--color-teal);
+  color: white;
+  padding: 4px 12px;
+  border-radius: 50px;
+  font-weight: bold;
+  font-size: 0.85rem;
+  align-self: flex-start;
+  margin-bottom: 10px;
+}
+
+.gift-footer {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 15px;
+  border-top: 1px solid var(--color-line);
+}
+
+.gift-link {
+  color: var(--color-teal);
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.gift-link:hover {
+  text-decoration: underline;
+}
+
+/* --- CARTE AJOUTER --- */
+.add-gift-card {
+  border: 2px dashed var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  min-height: 350px; /* Pour garder une taille cohérente avec les images */
+  justify-content: center;
+  align-items: center;
+  cursor: pointer;
+}
+
+.add-gift-card .icon-plus {
+  margin-bottom: 10px;
+  font-size: 50px;
+  line-height: 1.2;
+  color: var(--color-accent-dark);
+}
+
+/* --- RESPONSIVE CORRIGÉ --- */
+@media (max-width: 850px) {
+  .gift-grid {
+    grid-template-columns: repeat(2, 1fr); /* 2 colonnes sur tablettes */
+    gap: 15px;
+  }
+}
+
+@media (max-width: 550px) {
+  .gift-grid {
+    grid-template-columns: 1fr; /* 1 colonne sur mobile */
+  }
+
+  .list-container { padding: 10px; }
+
+  .gift-card {
+    margin-bottom: 0; /* La grille gère déjà le gap */
+  }
+}
+
+/* --- MODALE --- */
+.modal {
+  border: none;
+  border-radius: 18px;
+  padding: 0;
+  width: 95%;
+  max-width: 500px;
+  background: var(--color-surface);
+  box-shadow: 0 20px 40px rgba(46, 52, 64, 0.35);
+}
+
+.modal::backdrop {
+  background: rgba(46, 52, 64, 0.5);
+  backdrop-filter: blur(4px);
+}
+
+.modal-content {
+  padding: 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.modal-content h2 {
+  font-family: var(--font-title);
+  color: var(--color-ink);
+  text-align: center;
+  font-size: 1.6rem;
+  margin-bottom: 10px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 15px;
+  width: 100%;
+}
+
+.form-group label {
+  font-weight: bold;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.form-group input,
+.form-group textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  font-family: var(--font-body);
+}
+
+.form-group input:focus,
+.form-group textarea:focus {
+  outline: none;
+  border-color: var(--color-teal);
+}
+
+.modal-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input-wrapper input {
+  width: 100%;
+  padding-right: 40px; /* On laisse de la place pour l'icône */
+}
+
+/* Le Spinner */
+.loader {
+  position: absolute;
+  right: 12px;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--color-teal-soft);
+  border-top: 2px solid var(--color-teal);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+.success-icon {
+  position: absolute;
+  right: 12px;
+  font-size: 1.1rem;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Le titre reçoit le focus à l'ouverture (au lieu d'un champ) : pas de cadre visible */
+.modal-content h2:focus {
+  outline: none;
+}
+
+/* Fenêtres plus compactes sur téléphone */
+@media (max-width: 600px) {
+  .modal {
+    width: calc(100% - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+
+  .modal-content {
+    padding: 20px 18px;
+    gap: 12px;
+  }
+
+  .modal-content h2 {
+    font-size: 1.25rem;
+    margin: 0 0 4px;
+  }
+
+  .details-view .modal-content {
+    max-height: calc(100dvh - 24px);
+  }
+
+  .details-image-container {
+    height: 180px;
+    margin-bottom: 8px;
+  }
+
+  .detail-item {
+    margin-bottom: 12px;
+  }
+
+  .modal-actions {
+    flex-wrap: wrap;
+  }
+
+  .modal-actions > * {
+    flex: 1;
+    text-align: center;
+  }
+}
+
+/* Style pour la vue détails */
+.details-view .modal-content {
+  max-height: 85vh; /* Évite que la modale ne sorte de l'écran si le texte est géant */
+  overflow-y: auto;
+}
+
+.details-image-container {
+  flex-shrink: 0; /* Sinon la photo s'efface quand le contenu est long */
+  width: 100%;
+  height: 250px;
+  background: #eef1f3;
+  border-radius: 14px;
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.details-image-container img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.detail-item {
+  margin-bottom: 20px;
+  text-align: left;
+}
+
+.detail-label {
+  display: block;
+  font-weight: bold;
+  color: var(--color-teal);
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+  margin-bottom: 5px;
+}
+
+.comment-text {
+  background: #f7f9fa;
+  border-left: 4px solid var(--color-mustard);
+  padding: 15px;
+  border-radius: 4px 10px 10px 4px;
+  color: var(--color-ink);
+  line-height: 1.6;
+  white-space: pre-wrap; /* Respecte les retours à la ligne de l'utilisateur */
+  word-break: break-word; /* Casse les longs textes comme "abcdefgh..." */
+  margin: 0;
+}
+
+/* --- COMMENTAIRES (fil de discussion) --- */
+.comments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.comment-item {
+  position: relative;
+  background: #f7f9fa;
+  border-left: 4px solid var(--color-teal);
+  padding: 10px 36px 10px 12px;
+  border-radius: 4px 10px 10px 4px;
+}
+
+.comment-meta {
+  font-size: 0.8rem;
+  color: var(--color-muted);
+  margin-bottom: 4px;
+}
+
+.comment-meta strong {
+  color: var(--color-ink);
+}
+
+.comment-content {
+  margin: 0;
+  color: var(--color-ink);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.comment-delete {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  background: none;
+  border: none;
+  color: var(--color-muted);
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.comment-delete:hover {
+  color: var(--color-ink);
+}
+
+.no-comments {
+  color: var(--color-muted);
+  font-style: italic;
+  margin: 0 0 12px;
+}
+
+.comment-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.comment-form .btn-save {
+  align-self: flex-end;
+}
+
+.price-value {
+  font-size: 1.2rem;
+  font-weight: bold;
+  color: var(--color-ink);
+}
+
+/* Bordure spéciale pour les objets importants */
+.gift-card.important {
+  border: 2px solid var(--color-mustard);
+  box-shadow: 0 20px 50px rgba(217, 164, 65, 0.2);
+}
+
+.badges-wrapper {
+  position: absolute;
+  top: 50px;
+  right: 10px;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  z-index: 10;
+}
+
+/* Style commun aux badges */
+.badge {
+  padding: 4px 10px;
+  border-radius: 8px;
+  font-size: 0.72rem;
+  font-weight: bold;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+/* Favori : icône ronde sur la photo, toujours visible */
+.favorite-toggle {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 20;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 18px;
+  border: none;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 2px 5px rgba(46, 52, 64, 0.1);
+  color: var(--color-muted);
+  transition: all 0.2s;
+}
+
+.favorite-toggle:hover {
+  transform: scale(1.1);
+}
+
+.favorite-toggle.active {
+  background: var(--color-mustard);
+  color: #3b2e0a;
+}
+
+/* Barre pleine largeur sous la photo : impossible à manquer */
+.found-toggle {
+  width: calc(100% + 40px);
+  margin: 0 -20px 15px -20px;
+  border: none;
+  border-top: 1px solid var(--color-line);
+  padding: 10px 0;
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 0.85rem;
+  letter-spacing: 0.3px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  background: #f4f6f7;
+  color: var(--color-muted);
+}
+
+.found-toggle:hover {
+  background: var(--color-teal-soft);
+  color: #3e5157;
+}
+
+.found-toggle.active {
+  background: var(--color-teal);
+  color: white;
+  border-top-color: var(--color-teal);
+  font-weight: 800;
+}
+
+.found-toggle.active:hover {
+  background: var(--color-teal-dark);
+}
+
+/* Badge « Proposé par X » (idée invisible pour le titulaire de la liste) */
+.proposed-badge {
+  background: var(--color-mustard);
+  color: #3b2e0a;
+}
+
+/* Badge participations (cadeau à plusieurs) */
+.contribution-badge {
+  background: var(--color-accent-dark);
+  color: white;
+}
+
+/* Ajustement pour les boutons d'actions */
+.gift-card .card-actions {
+  top: 42px; /* On descend un peu les boutons pour ne pas gêner les badges */
+}
+
+.filter-container {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 30px;
+}
+
+.search-input {
+  width: 100%;
+  max-width: 420px;
+  box-sizing: border-box;
+  padding: 10px 16px;
+  border: 1px solid var(--color-line);
+  border-radius: 20px;
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  background: var(--color-surface);
+  margin-bottom: 6px;
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: var(--color-teal);
+}
+
+.empty-state {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--color-muted);
+}
+
+.empty-state-sub {
+  font-size: 0.9rem;
+  margin-top: 6px;
+}
+
+.year-buttons {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+/* Conteneur de l'image en haut de modale */
+.image-preview-wrapper {
+  width: 100%;
+  height: 180px;
+  background: #f4f6f7;
+  border-radius: 12px;
+  margin-bottom: 15px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 2px dashed var(--color-line);
+}
+
+.image-preview-wrapper img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain; /* Garde les proportions de l'image */
+}
+
+/* Cacher l'input file moche et styliser le label */
+input[type="file"] {
+  display: none;
+}
+
+/* Bouton supprimer l'image */
+.remove-img-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: rgba(163, 78, 83, 0.9);
+  color: white;
+  border: none;
+  border-radius: 50%;
+  width: 25px;
+  height: 25px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+}
+
+.no-image-placeholder {
+  text-align: center;
+  color: var(--color-muted);
+}
+
+.image-preview-wrapper.loading {
+  opacity: 0.7;
+  border-color: var(--color-teal);
+}
+
+.loader-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-teal-dark);
+}
+
+.spinner {
+  width: 30px;
+  height: 30px;
+  border: 4px solid var(--color-teal-soft);
+  border-top: 4px solid var(--color-teal);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+/* --- Cadeaux reçus (sa propre liste, après Noël / l'anniversaire) --- */
+.received-section {
+  margin-top: 40px;
+  padding-top: 20px;
+  border-top: 2px dashed var(--color-line);
+}
+
+.received-section h2 {
+  margin: 0 0 4px;
+}
+
+.received-hint {
+  margin: 0 0 16px;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+}
+
+.gift-card.received {
+  border-top: 4px solid var(--color-mustard);
+}
+
+.received-meta {
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.birthday-banner {
+  background: var(--color-accent-soft);
+  color: var(--color-accent-dark);
+  font-weight: 700;
+}
+
+/* --- Quantité, ordre de préférence --- */
+.quantity-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--color-teal-soft);
+  color: var(--color-teal-dark);
+  font-size: 0.75em;
+  vertical-align: middle;
+}
+
+.reorder-controls {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.reorder-controls button {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1.5px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-teal-dark);
+  font-size: 0.8rem;
+  cursor: pointer;
+  box-shadow: 0 2px 5px rgba(46, 52, 64, 0.1);
+  transition: all 0.2s;
+}
+
+.reorder-controls button:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  color: var(--color-accent-dark);
+}
+
+.reorder-controls button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* --- Formulaire d'idée : prix + quantité sur une ligne --- */
+.form-row {
+  display: flex;
+  gap: 12px;
+}
+
+.form-row .form-group {
+  flex: 1;
+}
+
+.form-row .quantity-group {
+  flex: 0 0 110px;
+}
+
+.form-group .required {
+  color: var(--color-accent-dark);
+  text-transform: none;
+}
+
+.form-group input[aria-invalid='true'] {
+  border-color: var(--color-accent-dark);
+  box-shadow: 0 0 0 1px var(--color-accent-dark);
+}
+
+.form-error {
+  margin: 0 0 10px;
+  color: var(--color-accent-dark);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.form-hint,
+.proposed-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-dark);
+  font-size: 0.85rem;
+  text-align: left;
+}
+
+/* --- Participations (fenêtre de détails) --- */
+.contribution-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.contribution-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--color-bg);
+}
+
+.contribution-total {
+  margin: 0 0 10px;
+  font-size: 0.9rem;
+}
+
+.contribution-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px 12px;
+}
+
+.contribution-state label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.contribution-state small {
+  color: var(--color-muted);
+}
+
+.pot-bar {
+  height: 10px;
+  margin: 10px 0 6px;
+  border-radius: 5px;
+  background: var(--color-line);
+  overflow: hidden;
+}
+
+.pot-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--color-teal);
+  transition: width 0.3s;
+}
+
+.advance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 12px;
+  font-size: 0.9rem;
+}
+
+.contribution-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.contribution-form input {
+  flex: 1;
+  min-width: 140px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  font-family: var(--font-body);
+}
+
+@media print {
+  .reorder-controls,
+  .contribution-badge {
+    display: none !important;
+  }
+}

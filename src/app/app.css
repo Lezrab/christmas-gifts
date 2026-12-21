@@ -1,0 +1,413 @@
+/* popover : affiché au-dessus des fenêtres <dialog> (voir app.ts) */
+.toast-container {
+  position: fixed;
+  inset: auto auto 20px 50%;
+  margin: 0;
+  border: 0;
+  background: none;
+  overflow: visible;
+  transform: translateX(-50%);
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  z-index: 1000;
+  padding: 0 16px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.toast-container:popover-open {
+  display: flex;
+}
+
+.toast {
+  background: var(--color-teal);
+  color: white;
+  padding: 12px 22px;
+  border-radius: 30px;
+  font-family: var(--font-body);
+  font-weight: 600;
+  font-size: 0.9rem;
+  box-shadow: 0 8px 20px rgba(46, 52, 64, 0.2);
+  cursor: pointer;
+  animation: toast-in 0.25s ease;
+  max-width: 90vw;
+  text-align: center;
+}
+
+.toast.error {
+  background: var(--color-accent-dark);
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.toast-action {
+  background: rgba(255, 255, 255, 0.2);
+  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  border-radius: 20px;
+  color: white;
+  font-family: var(--font-body);
+  font-weight: 700;
+  font-size: 0.85rem;
+  padding: 4px 12px;
+  cursor: pointer;
+}
+
+.toast-action:hover {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+/* --- FANIONS (Pâques, fête des pères, anniversaire, Nouvel An) --- */
+.bunting {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 30px;
+  display: flex;
+  justify-content: space-around;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.bunting::before {
+  content: '';
+  position: absolute;
+  top: -12px;
+  left: 0;
+  right: 0;
+  height: 18px;
+  border-bottom: 2px solid var(--color-muted);
+  border-radius: 50%;
+  opacity: 0.6;
+}
+
+.flag {
+  position: relative;
+  top: 4px;
+  width: 0;
+  height: 0;
+  border-left: 11px solid transparent;
+  border-right: 11px solid transparent;
+  border-top: 20px solid var(--bunting-1);
+  transform-origin: top center;
+  animation: flutter 2.4s ease-in-out infinite alternate;
+}
+
+.flag:nth-child(3n + 2) { border-top-color: var(--bunting-2); animation-delay: -0.8s; }
+.flag:nth-child(3n + 3) { border-top-color: var(--bunting-3); animation-delay: -1.6s; }
+
+/* Les fanions du bord suivent la courbe du fil */
+.flag:nth-child(-n + 3),
+.flag:nth-last-child(-n + 3) {
+  top: 0;
+}
+
+@media (max-width: 600px) {
+  .flag:nth-child(2n) {
+    display: none;
+  }
+}
+
+@keyframes flutter {
+  from { transform: rotate(-4deg); }
+  to { transform: rotate(4deg); }
+}
+
+/* --- PARTICULES (confettis, cœurs, pétales, ballons...) --- */
+.particles {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 999;
+}
+
+.particle {
+  position: absolute;
+  top: -40px;
+  line-height: 1;
+  animation-name: particle-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.particle.confetti {
+  border-radius: 2px;
+}
+
+.particles.rise .particle {
+  top: auto;
+  bottom: -50px;
+  animation-name: particle-rise;
+}
+
+@keyframes particle-fall {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(30px, 52vh) rotate(180deg); }
+  100% { transform: translate(-15px, 108vh) rotate(360deg); }
+}
+
+@keyframes particle-rise {
+  0% { transform: translate(0, 0); }
+  50% { transform: translate(-25px, -55vh); }
+  100% { transform: translate(15px, -112vh); }
+}
+
+/* --- SOLEIL (été) --- */
+.sun {
+  position: absolute;
+  top: 8px;
+  right: 16px;
+  font-size: 48px;
+  line-height: 1;
+  pointer-events: none;
+  z-index: 1;
+  filter: drop-shadow(0 0 14px rgba(240, 180, 41, 0.7));
+  animation: sun-spin 40s linear infinite;
+}
+
+@media (max-width: 600px) {
+  .sun {
+    font-size: 32px;
+    right: 8px;
+  }
+}
+
+@keyframes sun-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* --- THÈME NOËL --- */
+
+/* Guirlande lumineuse en haut de page */
+.garland {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 34px;
+  display: flex;
+  justify-content: space-around;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 5;
+}
+
+/* Le fil de la guirlande */
+.garland::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  left: 0;
+  right: 0;
+  height: 22px;
+  border-bottom: 2px solid #3b4a3f;
+  border-radius: 50%;
+}
+
+.bulb {
+  position: relative;
+  top: 10px;
+  width: 9px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--bulb-color);
+  box-shadow: 0 2px 10px 2px var(--bulb-color);
+  animation: twinkle 1.6s ease-in-out infinite alternate;
+}
+
+/* Petit culot sur chaque ampoule */
+.bulb::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: 2px;
+  width: 5px;
+  height: 4px;
+  border-radius: 2px;
+  background: #3b4a3f;
+}
+
+.bulb:nth-child(4n + 1) { --bulb-color: #d6343f; }
+.bulb:nth-child(4n + 2) { --bulb-color: #f2c14e; animation-delay: 0.4s; }
+.bulb:nth-child(4n + 3) { --bulb-color: #3fa66b; animation-delay: 0.8s; }
+.bulb:nth-child(4n + 4) { --bulb-color: #5aa9e6; animation-delay: 1.2s; }
+
+/* On n'affiche qu'une ampoule sur deux sur petit écran */
+@media (max-width: 600px) {
+  .bulb:nth-child(2n) {
+    display: none;
+  }
+}
+
+@keyframes twinkle {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.35;
+    box-shadow: none;
+  }
+}
+
+/* Neige qui tombe */
+.snow {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 999;
+}
+
+.flake {
+  position: absolute;
+  top: -10px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 0 4px rgba(150, 170, 190, 0.6);
+  animation-name: snowfall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes snowfall {
+  0% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(25px, 52vh);
+  }
+  100% {
+    transform: translate(-10px, 105vh);
+  }
+}
+
+/* --- THÈME HALLOWEEN --- */
+
+/* Araignées suspendues à leur fil en haut de page */
+.spiders {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 160px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.spider {
+  position: absolute;
+  top: var(--thread);
+  font-size: 22px;
+  line-height: 1;
+  animation: dangle 3s ease-in-out infinite alternate;
+}
+
+/* Le fil, qui remonte jusqu'en haut de la page */
+.spider::before {
+  content: '';
+  position: absolute;
+  bottom: 80%;
+  left: 50%;
+  width: 1px;
+  height: calc(var(--thread) + 30px);
+  background: rgba(60, 50, 70, 0.45);
+}
+
+/* Sur mobile, on garde seulement les araignées des bords pour ne pas masquer le titre */
+@media (max-width: 600px) {
+  .spider:nth-child(2),
+  .spider:nth-child(3) {
+    display: none;
+  }
+}
+
+@keyframes dangle {
+  from {
+    transform: translateY(-12px);
+  }
+  to {
+    transform: translateY(10px);
+  }
+}
+
+/* Chauves-souris qui traversent l'écran */
+.bats {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 999;
+}
+
+.bat {
+  position: absolute;
+  left: 0;
+  opacity: 0.8;
+  animation-name: fly;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes fly {
+  0% {
+    transform: translate(-10vw, 0);
+  }
+  25% {
+    transform: translate(20vw, -30px);
+  }
+  50% {
+    transform: translate(50vw, 15px);
+  }
+  75% {
+    transform: translate(80vw, -25px);
+  }
+  100% {
+    transform: translate(110vw, 5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snow,
+  .bats,
+  .particles {
+    display: none;
+  }
+
+  .bulb,
+  .spider,
+  .flag,
+  .sun {
+    animation: none;
+  }
+}
+
+@media print {
+  .garland,
+  .snow,
+  .spiders,
+  .bats,
+  .bunting,
+  .particles,
+  .sun {
+    display: none;
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

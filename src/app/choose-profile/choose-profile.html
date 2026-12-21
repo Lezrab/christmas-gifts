@@ -1,0 +1,43 @@
+<div class="auth-page">
+  <div class="auth-card wide">
+    @if (isLoading()) {
+      <h1>Qui es-tu ?</h1>
+      <div class="spinner"></div>
+    } @else if (pendingClaim(); as claim) {
+      <h1>Demande envoyée 📬</h1>
+      <p class="auth-info">
+        Tu as demandé à être associé(e) au profil <strong>{{ claim.profile_name }}</strong>.
+        Un admin doit valider ta demande : tu auras accès aux listes dès qu'il l'aura acceptée.
+      </p>
+      <button class="btn-save" (click)="checkAgain()">Vérifier si c'est validé</button>
+      <button class="btn-link" (click)="cancelClaim()">Annuler ma demande (pas le bon profil&nbsp;?)</button>
+    } @else {
+      <h1>Qui es-tu ?</h1>
+      <p class="auth-subtitle">
+        Choisis le profil qui correspond à ton compte. Un admin validera ta demande.
+        Tu ne verras pas les cadeaux achetés pour toi, pour garder la surprise 🤫
+      </p>
+
+      @if (profiles().length === 0) {
+        <p class="auth-info">
+          Aucun profil libre pour le moment. Demande à l'admin de créer le tien, puis reviens ici.
+        </p>
+      } @else {
+        <div class="profile-choices">
+          @for (member of profiles(); track member.id) {
+            <button class="profile-choice" [disabled]="isClaiming()" (click)="choose(member)">
+              @if (member.avatar_url) {
+                <img [src]="member.avatar_url" alt="">
+              } @else {
+                <span class="profile-choice-initial">{{ member.name.charAt(0) }}</span>
+              }
+              <span class="name">{{ member.name }}</span>
+            </button>
+          }
+        </div>
+      }
+    }
+
+    <button class="btn-link" (click)="signOut()">Se déconnecter</button>
+  </div>
+</div>

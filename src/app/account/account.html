@@ -1,0 +1,133 @@
+<div class="auth-page">
+  <div class="auth-card wide account-card">
+    <h1>Mon compte</h1>
+    <p class="auth-subtitle">{{ auth.session()?.user?.email }}</p>
+
+    <section class="account-section">
+      <h2>🔑 Méthodes de connexion</h2>
+      @if (isLoading()) {
+        <div class="spinner"></div>
+      } @else {
+        <ul class="identity-list">
+          @for (identity of identities(); track identity.identity_id) {
+            <li>
+              <span>
+                <strong>{{ providerLabels[identity.provider] ?? identity.provider }}</strong>
+                @if (identityEmail(identity)) {
+                  <small>{{ identityEmail(identity) }}</small>
+                }
+              </span>
+              @if (identities().length > 1) {
+                <button class="btn-link" (click)="unlink(identity)">Retirer</button>
+              }
+            </li>
+          }
+        </ul>
+        @if (!hasGoogle) {
+          <button class="btn-google" (click)="linkGoogle()">Lier mon compte Google</button>
+          <p class="account-hint">
+            Tu pourras ensuite te connecter avec Google ou avec ton email, même si les adresses sont différentes.
+          </p>
+        }
+      }
+    </section>
+
+    <section class="account-section">
+      <h2>{{ hasPassword ? '🔒 Changer de mot de passe' : '🔒 Définir un mot de passe' }}</h2>
+      @if (!hasPassword && !isLoading()) {
+        <p class="account-hint">
+          Optionnel : un mot de passe te permet de te connecter avec ton email sans passer par Google.
+        </p>
+      }
+      <form class="auth-form" (ngSubmit)="savePassword()">
+        <div class="form-group">
+          <label for="account-password">Nouveau mot de passe</label>
+          <small class="field-hint">{{ passwordMinLength }} caractères minimum</small>
+          <div class="password-field">
+            <input
+              #pwd1
+              id="account-password"
+              name="password"
+              type="password"
+              autocomplete="new-password"
+              [(ngModel)]="password">
+            <app-password-toggle [field]="pwd1" />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="account-password-confirm">Confirmer</label>
+          <div class="password-field">
+            <input
+              #pwd2
+              id="account-password-confirm"
+              name="passwordConfirm"
+              type="password"
+              autocomplete="new-password"
+              [(ngModel)]="passwordConfirm">
+            <app-password-toggle [field]="pwd2" />
+          </div>
+        </div>
+        <button class="btn-save" type="submit" [disabled]="isSavingPassword() || !password || !passwordConfirm">
+          {{ isSavingPassword() ? '...' : 'Enregistrer' }}
+        </button>
+      </form>
+    </section>
+
+    @if (auth.myProfile(); as profile) {
+      <section class="account-section">
+        <h2>🎂 Anniversaire</h2>
+        <p class="account-hint">
+          Les cadeaux achetés pour toi te sont révélés après Noël ou après ton anniversaire,
+          et ta liste prend un air de fête la semaine de ton anniversaire.
+        </p>
+        <form class="auth-form" (ngSubmit)="saveBirthday()">
+          <div class="form-group">
+            <span>Jour et mois</span>
+            <app-birthday-input [(value)]="birthday" />
+          </div>
+          <button class="btn-save" type="submit" [disabled]="isSavingBirthday()">
+            {{ isSavingBirthday() ? '...' : 'Enregistrer' }}
+          </button>
+        </form>
+      </section>
+    }
+
+    @if (followableLists(); as lists) {
+      <section class="account-section">
+        <h2>🔔 Notifications par mail</h2>
+        <p class="account-hint">
+          Coche les listes à suivre : tu recevras un seul mail par jour, vers 18 h, avec les idées, achats,
+          commentaires et participations de la journée. Rien de neuf, pas de mail.
+          Il te rappelle aussi leur anniversaire, un mois puis deux semaines avant.
+          La personne concernée n'est jamais prévenue.
+        </p>
+        @if (lists.length > 1) {
+          <button
+            type="button"
+            class="btn-icon-text"
+            [disabled]="savingSubscription() !== null"
+            (click)="toggleAllSubscriptions()">
+            {{ followsAll() ? "🔕 Me désabonner de toutes les listes" : "🔔 M'abonner à toutes les listes" }}
+          </button>
+        }
+        <ul class="subscription-list">
+          @for (member of lists; track member.id) {
+            <li>
+              <label>
+                <input
+                  #box
+                  type="checkbox"
+                  [checked]="subscriptions().includes(member.id)"
+                  [disabled]="savingSubscription() !== null"
+                  (change)="toggleSubscription(member, box)">
+                {{ member.name }}
+              </label>
+            </li>
+          } @empty {
+            <li>Aucune liste à suivre pour l'instant.</li>
+          }
+        </ul>
+      </section>
+    }
+  </div>
+</div>

@@ -1,0 +1,67 @@
+import AxeBuilder from '@axe-core/playwright';
+import { Page } from '@playwright/test';
+import { expect, Role, settled, test } from './fixtures';
+
+// Une date par thème saisonnier (voir src/app/theme.ts)
+const THEMES: Record<string, string> = {
+  classic: '2026-09-15T12:00:00Z',
+  newyear: '2026-01-03T12:00:00Z',
+  valentine: '2026-02-10T12:00:00Z',
+  easter: '2026-04-03T12:00:00Z',
+  mothersday: '2026-05-28T12:00:00Z',
+  fathersday: '2026-06-18T12:00:00Z',
+  summer: '2026-07-20T12:00:00Z',
+  halloween: '2026-10-20T12:00:00Z',
+  christmas: '2026-12-10T12:00:00Z',
+};
+
+const PAGES: [string, Role, string][] = [
+  ['accueil', 'admin', '/'],
+  ['liste', 'membre', '/list/p-hugo'],
+  ['historique', 'admin', '/history'],
+  ['compte', 'membre', '/account'],
+  ['achats', 'membre', '/purchases'],
+];
+
+async function check(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  const summary = violations.flatMap((v) =>
+    v.nodes.map((n) => `${v.id} : ${n.target.join(' ')} — ${n.any[0]?.message ?? v.help}`),
+  );
+  expect([...new Set(summary)]).toEqual([]);
+}
+
+for (const [theme, date] of Object.entries(THEMES)) {
+  for (const [name, role, path] of PAGES) {
+    test(`${name}, thème ${theme}`, async ({ page, openAs }) => {
+      await openAs(role, path, date);
+      await expect(page.locator('body')).toHaveClass(theme === 'classic' ? '' : `theme-${theme}`);
+      await check(page);
+    });
+  }
+}
+
+test('connexion', async ({ page }) => {
+  await page.goto('/login');
+  await settled(page);
+  await check(page);
+});
+
+test('fenêtres de cadeau', async ({ page, openAs }) => {
+  await openAs('membre', '/list/p-hugo');
+  await page.getByRole('button', { name: 'Casque de vélo' }).click();
+  await expect(page.getByText('Je l’ai vu en promo !')).toBeVisible();
+  await check(page);
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.getByRole('button', { name: 'Ajouter une idée' }).click();
+  await check(page);
+});
+
+test('fenêtres de profil et de groupes', async ({ page, openAs }) => {
+  await openAs('admin', '/');
+  await page.getByRole('button', { name: 'Modifier le profil de Hugo' }).first().click();
+  await check(page);
+  await page.getByRole('button', { name: 'Annuler' }).click();
+  await page.getByRole('button', { name: '👥 Groupes' }).click();
+  await check(page);
+});

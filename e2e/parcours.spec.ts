@@ -1,0 +1,312 @@
+import { expect, test } from './fixtures';
+
+test.describe('Accès', () => {
+  test('sans compte : toujours la page de connexion, même après un ancien passage en visiteur', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('guestMode', '1'));
+    for (const path of ['/', '/list/p-hugo', '/purchases', '/account']) {
+      await page.goto(path);
+      await expect(page).toHaveURL('/login');
+    }
+    await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible();
+    await expect(page.getByText(/visiteur/i)).toHaveCount(0);
+  });
+
+  test("un membre n'a pas accès à l'historique", async ({ page, openAs }) => {
+    await openAs('membre', '/history');
+    await expect(page).toHaveURL('/');
+    await expect(page.getByRole('link', { name: 'Historique' })).toHaveCount(0);
+  });
+
+  test('un membre ne voit que les profils de ses groupes', async ({ page, openAs }) => {
+    await openAs('membre', '/');
+    await expect(page.getByRole('link', { name: 'Hugo' })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Anne-Charlotte/ })).toHaveCount(0);
+  });
+});
+
+test('la politique de sécurité bloque un script ajouté à la page', async ({ page, errors }) => {
+  await page.goto('/login');
+  await page.evaluate(() => {
+    const script = document.createElement('script');
+    script.textContent = 'window.pirate = true';
+    document.body.append(script);
+  });
+  await expect.poll(() => errors.length).toBe(1);
+  expect(await page.evaluate(() => 'pirate' in window)).toBe(false);
+  expect(errors.splice(0)[0]).toMatch(/^CSP : script-src/); // Attendu : ne fait pas échouer le test
+});
+
+test.describe('La surprise est gardée', () => {
+  test('sur sa propre liste : ni achat, ni participation, ni idée proposée', async ({ page, openAs }) => {
+    await openAs('membre', '/list/p-lucie');
+    await expect(page.getByText('Plaid')).toBeVisible();
+    await expect(page.getByText(/Marquer comme acheté|✓ Acheté/)).toHaveCount(0);
+    await expect(page.getByText('Surprise proposée par Hugo')).toHaveCount(0);
+
+    await page.getByRole('button', { name: 'Plaid' }).click();
+    const details = page.locator('dialog[open]');
+    await expect(details).toBeVisible();
+    await expect(details.getByText(/Participations|Commentaires/)).toHaveCount(0);
+  });
+});
+
+test('la photo choisie pour un profil n’est pas gardée pour le suivant', async ({ page, openAs }) => {
+  await openAs('admin', '/');
+  const photo = page.getByLabel('Photo de profil');
+  await page.getByRole('button', { name: 'Modifier le profil de Hugo' }).first().click();
+  await photo.setInputFiles({ name: 'hugo.png', mimeType: 'image/png', buffer: Buffer.from('x') });
+  await expect(page.getByRole('button', { name: 'Enregistrer' })).toBeEnabled(); // Envoi terminé
+  await expect(photo).toHaveValue(/hugo\.png$/);
+  await page.getByRole('button', { name: 'Annuler' }).click();
+  await page.getByRole('button', { name: 'Modifier le profil de Lucie' }).first().click();
+  await expect(photo).toHaveValue('');
+});
+
+test.describe('Liste de cadeaux', () => {
+  test('ouvrir un profil depuis l’accueil, en cliquant n’importe où sur la carte', async ({ page, openAs }) => {
+    await openAs('membre', '/');
+    await page.locator('.card.profile', { hasText: 'Hugo' }).click({ position: { x: 20, y: 200 } });
+    await expect(page).toHaveURL('/list/p-hugo');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Idées cadeaux pour Hugo');
+  });
+
+  test('ouvrir les détails au clavier', async ({ page, openAs }) => {
+    await openAs('membre', '/list/p-hugo');
+    await page.getByRole('button', { name: 'Casque de vélo' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('dialog[open]').getByText('Je l’ai vu en promo !')).toBeVisible();
+  });
+
+  test('ajouter une idée envoie les bonnes données', async ({ page, openAs }) => {
+    await openAs('membre', '/list/p-hugo');
+    await page.getByRole('button', { name: 'Ajouter une idée' }).click();
+    await page.getByLabel('Titre').fill('Gants');
+    await page.getByLabel('Prix (€)').fill('25');
+    const request = page.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/gifts'));
+    await page.getByRole('button', { name: 'Ajouter à la liste' }).click();
+
+    const [sent] = (await request).postDataJSON();
+    expect(sent).toMatchObject({ title: 'Gants', price: 25, member_id: 'p-hugo', quantity: 1 });
+    expect(sent).not.toHaveProperty('is_purchased');
+    await expect(page.getByText('Cadeau ajouté')).toBeVisible();
+  });
+
+  test('un ajout impossible est expliqué, sans perdre la saisie', async ({ page, openAs }) => {
+    await openAs('membre', '/list/p-hugo');
+    await page.getByRole('button', { name: 'Ajouter une idée' }).click();
+    const dialog = page.locator('dialog[open]');
+    await dialog.getByRole('button', { name: 'Ajouter à la liste' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('Donne un titre');
+    await expect(dialog.getByLabel('Titre (obligatoire)')).toHaveAttribute('aria-invalid', 'true');
+    await expect(dialog.getByLabel('Titre (obligatoire)')).toBeFocused();
+
+    await page.route('**/rest/v1/gifts*', (route) =>
+      route.request().method() === 'POST'
+        ? route.fulfill({ status: 403, json: { code: '42501', message: 'accès refusé' } })
+        : route.continue(),
+    );
+    await dialog.getByLabel('Titre').fill('Gants');
+    await dialog.getByRole('button', { name: 'Ajouter à la liste' }).click();
+    await expect(dialog.getByRole('alert')).toContainText('accès refusé');
+    await expect(dialog.getByLabel('Titre')).toHaveValue('Gants');
+  });
+
+  test('les messages passent au-dessus des fenêtres', async ({ page, openAs }) => {
+    await openAs('membre', '/list/p-hugo');
+    await page.getByRole('button', { name: 'Casque de vélo' }).click();
+    const dialog = page.locator('dialog[open]');
+    await dialog.getByLabel('Montant de ma participation en euros').fill('-1');
+    await dialog.getByRole('button', { name: 'Je participe' }).click();
+    const toast = page.locator('.toast');
+    await expect(toast).toBeVisible();
+    const onTop = await toast.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      // Hors de la fenêtre active, le message ne reçoit pas les clics : on vérifie la couche
+      return el.parentElement!.matches(':popover-open') && r.bottom <= innerHeight && r.width > 0;
+    });
+    expect(onTop).toBe(true);
+  });
+
+  test('la cagnotte montre le reste à payer et qui avance l’argent', async ({ page, openAs }) => {
+    await openAs('membre', '/list/p-hugo');
+    const dialog = page.locator('dialog[open]');
+    await page.getByRole('button', { name: 'Casque de vélo' }).click();
+    await expect(dialog.getByRole('progressbar', { name: 'Cagnotte' })).toHaveAttribute('aria-valuenow', '33');
+    await expect(dialog.getByText(/reste\s+40\s€/)).toBeVisible();
+    const sent = page.waitForRequest(/rpc\/set_advance/);
+    await dialog.getByRole('button', { name: 'J\'avance l\'argent' }).click();
+    expect((await sent).postDataJSON()).toEqual({ p_gift_id: 'c-velo', p_advance: true });
+    await dialog.getByRole('button', { name: 'Fermer' }).click();
+
+    await page.getByRole('button', { name: 'Un très long titre' }).click();
+    await expect(dialog.getByText('cagnotte complète')).toBeVisible();
+    await expect(dialog.getByRole('checkbox')).toHaveCount(1); // Pas de case pour sa propre part
+    const paid = page.waitForRequest(/rpc\/set_reimbursed/);
+    await dialog.getByLabel('Remboursé').check({ force: true });
+    expect((await paid).postDataJSON()).toEqual({ p_gift_id: 'c-livre', p_user_id: 'u-camille', p_reimbursed: true });
+  });
+
+  test('mes achats : toutes les listes et le total', async ({ page, openAs }) => {
+    await openAs('membre', '/');
+    await page.getByRole('link', { name: 'Mes achats' }).click();
+    await expect(page.getByRole('heading', { name: 'Pas encore acheté' })).toBeVisible();
+    await expect(page.getByText(/On te doit\s+25\s€/)).toBeVisible();
+    await expect(page.getByText(/Tu dois\s+15\s€/)).toBeVisible();
+    await expect(page.getByText(/Pour toi :\s+27\s€/)).toBeVisible(); // Tasse 12 + part du jeu 15
+    await page.getByRole('link', { name: 'Hugo' }).first().click();
+    await expect(page).toHaveURL(/list\/p-hugo/);
+  });
+
+  test('participer à une cagnotte', async ({ page, openAs }) => {
+    await openAs('membre', '/list/p-hugo');
+    await page.getByRole('button', { name: 'Casque de vélo' }).click();
+    const details = page.locator('dialog[open]');
+    await details.getByLabel('Montant de ma participation en euros').fill('15');
+    const request = page.waitForRequest(/rpc\/contribute_to_gift/);
+    await details.getByRole('button', { name: 'Je participe' }).click();
+    expect((await request).postDataJSON()).toEqual({ p_gift_id: 'c-velo', p_amount: 15 });
+  });
+
+  test('marquer comme acheté, puis annuler', async ({ page, openAs }) => {
+    await openAs('membre', '/list/p-hugo');
+    const card = page.locator('.gift-card', { hasText: 'Casque de vélo' });
+    await card.getByRole('button', { name: 'Marquer comme acheté' }).click();
+    await expect(card.getByRole('button', { name: '✓ Acheté' })).toBeVisible();
+    await page.getByRole('button', { name: 'Annuler' }).click();
+    await expect(card.getByRole('button', { name: 'Marquer comme acheté' })).toBeVisible();
+  });
+
+  test('rechercher un cadeau', async ({ page, openAs }) => {
+    await openAs('membre', '/list/p-hugo');
+    await page.getByLabel('Rechercher un cadeau').fill('tasse');
+    await expect(page.locator('.gift-card h3')).toHaveText([/Tasse/]);
+  });
+});
+
+test.describe('Notifications par mail', () => {
+  test('s’abonner à une liste, puis se désabonner', async ({ page, openAs }) => {
+    await openAs('membre', '/list/p-hugo');
+    const bell = page.getByRole('button', { name: 'Me prévenir par mail' });
+    await expect(bell).toHaveAttribute('aria-pressed', 'false');
+
+    const added = page.waitForRequest(
+      (r) => r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/list_subscriptions'),
+    );
+    await bell.click();
+    expect((await added).postDataJSON()).toEqual([{ member_id: 'p-hugo' }]);
+    await expect(bell).toHaveAttribute('aria-pressed', 'true');
+
+    const removed = page.waitForRequest((r) => r.method() === 'DELETE');
+    await bell.click();
+    expect(new URL((await removed).url()).searchParams.get('member_id')).toBe('in.(p-hugo)');
+    await expect(bell).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('pas d’abonnement sur sa propre liste', async ({ page, openAs }) => {
+    await openAs('membre', '/list/p-lucie');
+    await expect(page.getByText('Plaid')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Me prévenir par mail' })).toHaveCount(0);
+  });
+
+  test('Mon compte : les listes de ses groupes, aucune cochée', async ({ page, openAs }) => {
+    await openAs('membre', '/account');
+    const boxes = page.getByRole('checkbox');
+    await expect(page.locator('.subscription-list li')).toHaveText(['Camille', 'Hugo']);
+    for (const box of await boxes.all()) await expect(box).not.toBeChecked();
+    await page.getByLabel('Hugo').check();
+    await expect(page.getByText('Abonné à la liste de Hugo')).toBeVisible();
+    await expect(page.getByLabel('Hugo')).toBeChecked();
+  });
+
+  test('Mon compte : s’abonner à toutes les listes, puis se désabonner', async ({ page, openAs }) => {
+    await openAs('membre', '/account');
+    const request = page.waitForRequest((r) => r.method() === 'POST' && r.url().includes('/list_subscriptions'));
+    await page.getByRole('button', { name: 'M\'abonner à toutes les listes' }).click();
+    expect((await request).postDataJSON()).toEqual([{ member_id: 'p-camille' }, { member_id: 'p-hugo' }]);
+    await expect(page.getByLabel('Camille')).toBeChecked();
+    await expect(page.getByLabel('Hugo')).toBeChecked();
+    await page.getByRole('button', { name: 'Me désabonner de toutes les listes' }).click();
+    await expect(page.getByLabel('Camille')).not.toBeChecked();
+    await expect(page.getByLabel('Hugo')).not.toBeChecked();
+  });
+});
+
+test.describe('Mot de passe et corbeille', () => {
+  test('l’œil affiche puis masque le mot de passe', async ({ page }) => {
+    await page.goto('/login');
+    const field = page.locator('#password');
+    await field.fill('secret123');
+    const eye = page.getByRole('button', { name: 'Afficher en clair' });
+    await eye.click();
+    await expect(field).toHaveAttribute('type', 'text');
+    await expect(field).toHaveValue('secret123');
+    await eye.click();
+    await expect(field).toHaveAttribute('type', 'password');
+  });
+
+  test('un admin vide la corbeille d’une liste', async ({ page, openAs }) => {
+    await openAs('admin', '/list/p-hugo');
+    await page.getByRole('button', { name: 'Corbeille' }).click();
+    const dialog = page.locator('dialog[open]');
+    await expect(dialog.getByText('Vieille idée')).toBeVisible();
+    page.once('dialog', (d) => d.accept());
+    const request = page.waitForRequest((r) => r.method() === 'DELETE');
+    await dialog.getByRole('button', { name: 'Tout supprimer' }).click();
+    const params = new URL((await request).url()).searchParams;
+    expect(params.get('id')).toBe('in.(c-vieux1,c-vieux2)');
+    expect(params.get('deleted_at')).toBe('not.is.null');
+    await expect(dialog).toHaveCount(0); // La corbeille vidée se ferme
+    await expect(page.getByText('Corbeille vidée')).toBeVisible();
+  });
+
+  test('chacun peut vider la corbeille de sa propre liste', async ({ page, openAs }) => {
+    await openAs('membre', '/list/p-lucie');
+    await page.getByRole('button', { name: 'Corbeille' }).click();
+    const dialog = page.locator('dialog[open]');
+    await expect(dialog.getByText('Idée abandonnée')).toBeVisible();
+    page.once('dialog', (d) => d.accept());
+    await dialog.getByRole('button', { name: 'Tout supprimer' }).click();
+    await expect(dialog).toHaveCount(0);
+  });
+
+  test('un membre ne peut pas vider la corbeille de quelqu’un d’autre', async ({ page, openAs }) => {
+    await openAs('membre', '/list/p-hugo');
+    await page.getByRole('button', { name: 'Corbeille' }).click();
+    await expect(page.locator('dialog[open]').getByText('Vieille idée')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Tout supprimer' })).toHaveCount(0);
+  });
+});
+
+test.describe('Historique (admin)', () => {
+  test('montre les mails envoyés et refusés', async ({ page, openAs }) => {
+    await openAs('admin', '/history');
+    const items = page.locator('.history-item');
+    await expect(items.nth(0)).toContainText('📧 a envoyé le mail « Récapitulatif du jour » à Camille, Lucie');
+    await expect(items.nth(1)).toContainText('Resend 429 : quota');
+    await page.getByLabel('Filtrer par action').selectOption('mail_sent');
+    await expect(items).toHaveCount(1);
+  });
+
+  test('charge la suite par pages de 50', async ({ page, openAs }) => {
+    await openAs('admin', '/history');
+    const items = page.locator('.history-item');
+    const more = page.getByRole('button', { name: 'Charger plus' });
+    await expect(items).toHaveCount(50);
+    await more.click();
+    await expect(items).toHaveCount(100);
+    await more.click();
+    await expect(items).toHaveCount(120);
+    await expect(more).toHaveCount(0);
+  });
+
+  test('les filtres portent sur tout l’historique', async ({ page, openAs }) => {
+    await openAs('admin', '/history');
+    await page.getByLabel('Filtrer par liste').selectOption('Hugo');
+    const items = page.locator('.history-item');
+    await expect(items.filter({ hasText: 'Lucie' }).filter({ hasText: 'liste de Lucie' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Charger plus' }).click();
+    await expect(items).toHaveCount(59);
+    await page.getByRole('button', { name: 'Réinitialiser' }).click();
+    await expect(items).toHaveCount(50);
+  });
+});

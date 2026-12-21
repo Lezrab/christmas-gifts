@@ -1,0 +1,79 @@
+<div class="purchases-container">
+  <h1>🛍️ Mes achats</h1>
+
+  <p class="mode-banner">
+    Les cadeaux que tu as achetés, avancés, ou auxquels tu participes. Personne d'autre ne voit cette page.
+  </p>
+
+  @if (isLoading()) {
+    <div class="spinner"></div>
+  } @else if (hasError()) {
+    <p class="purchases-empty">Tes achats n'ont pas pu être chargés. Réessaie dans un moment.</p>
+  } @else if (purchases().length === 0) {
+    <p class="purchases-empty">Rien pour l'instant : marque un cadeau comme acheté, ou participe à une cagnotte.</p>
+  } @else {
+    @if (owedToMeTotal() || iOweTotal()) {
+      <ul class="balance">
+        @if (owedToMeTotal()) {
+          <li>On te doit <strong>{{ euros(owedToMeTotal()) }}</strong></li>
+        }
+        @if (iOweTotal()) {
+          <li>Tu dois <strong>{{ euros(iOweTotal()) }}</strong></li>
+        }
+      </ul>
+    }
+
+    @for (group of groups(); track group.title) {
+      <section>
+        <header class="group-header">
+          <h2>{{ group.title }}</h2>
+          <p>
+            Pour toi : <strong>{{ euros(group.total) }}</strong>
+            @if (group.unknown) {
+              <small class="unknown">({{ group.unknown }} sans prix)</small>
+            }
+          </p>
+        </header>
+        <ul class="purchase-list">
+          @for (p of group.items; track p.gift_id) {
+            <li>
+              <div class="purchase-main">
+                <strong>{{ p.title }}</strong>
+                <span>pour <a [routerLink]="['/list', p.member_id]">{{ p.member_name }}</a></span>
+                <small>
+                  @if (p.is_buyer) {
+                    Acheté par toi.
+                  }
+                  @if (p.is_advancer) {
+                    Tu avances l'argent.
+                  } @else if (p.advancer_name) {
+                    {{ p.advancer_name }} avance l'argent.
+                  }
+                  @if (p.is_contributor) {
+                    Tu participes{{ p.my_amount ? '' : ', sans montant précisé' }}.
+                  }
+                </small>
+                @if (owedToMe(p); as due) {
+                  <small class="due">On te doit encore {{ euros(due) }}</small>
+                }
+                @if (iOwe(p); as due) {
+                  <small class="due">À rembourser à {{ p.advancer_name }} : {{ euros(due) }}</small>
+                }
+              </div>
+              <div class="purchase-cost">
+                @if (myCost(p); as cost) {
+                  <strong>{{ euros(cost) }}</strong>
+                } @else {
+                  <span>{{ myCost(p) === null ? 'Prix inconnu' : euros(0) }}</span>
+                }
+                @if (p.total_price && p.total_price !== myCost(p)) {
+                  <small>sur {{ euros(p.total_price) }}</small>
+                }
+              </div>
+            </li>
+          }
+        </ul>
+      </section>
+    }
+  }
+</div>

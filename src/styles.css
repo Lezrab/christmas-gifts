@@ -1,0 +1,839 @@
+/* Polices hébergées avec le site : pas d'appel à Google Fonts */
+@import '@fontsource-variable/karla/wght.css';
+@import '@fontsource-variable/schibsted-grotesk/wght.css';
+
+:root {
+  --font-title: 'Schibsted Grotesk Variable', sans-serif;
+  --font-body: 'Karla Variable', sans-serif;
+
+  --color-bg: #eef1f3;
+  --color-surface: #ffffff;
+  --color-ink: #2e3440;
+  --color-muted: #5a6672;
+  --color-line: #d7e0e3;
+
+  --color-accent: #c1666b; /* rose poudré — actions principales */
+  --color-accent-dark: #9d4b50;
+  --color-accent-soft: #f3dfe1;
+  --color-teal: #5a7a80; /* accent secondaire */
+  --color-teal-dark: #4a686d;
+  --color-teal-soft: #d9e4e6;
+  --color-mustard: #d9a441; /* favoris */
+}
+
+/* Thèmes saisonniers — activés par la classe posée sur <body> (voir app/theme.ts) */
+
+/* --- Noël --- */
+body.theme-christmas {
+  --color-bg: #f4efe8; /* blanc neige chaud */
+  --color-ink: #2b2f2a;
+  --color-muted: #5f665c;
+  --color-line: #e5dccf;
+
+  --color-accent: #b8323a; /* rouge sapin de Noël */
+  --color-accent-dark: #8f222a;
+  --color-accent-soft: #f6dcdc;
+  --color-teal: #2f6b4f; /* vert sapin */
+  --color-teal-dark: #24543e;
+  --color-teal-soft: #d7e8dd;
+  --color-mustard: #d4a017; /* or */
+
+  background-image:
+    radial-gradient(circle at 20% 0%, rgba(184, 50, 58, 0.08), transparent 45%),
+    radial-gradient(circle at 80% 100%, rgba(47, 107, 79, 0.08), transparent 45%);
+  background-attachment: fixed;
+  padding-top: 12px;
+  --title-emoji: '🎄';
+}
+
+/* --- Halloween --- */
+body.theme-halloween {
+  --color-bg: #f1ebf3; /* brume lavande */
+  --color-ink: #2a2230;
+  --color-muted: #625a6b;
+  --color-line: #e0d6e6;
+
+  --color-accent: #c85f14; /* orange citrouille */
+  --color-accent-dark: #9c4710;
+  --color-accent-soft: #fbe1cc;
+  --color-teal: #6a3d8f; /* violet sorcière */
+  --color-teal-dark: #552f74;
+  --color-teal-soft: #e7dcf0;
+  --color-mustard: #e0a526;
+
+  background-image:
+    radial-gradient(circle at 15% 0%, rgba(106, 61, 143, 0.12), transparent 45%),
+    radial-gradient(circle at 85% 100%, rgba(200, 95, 20, 0.1), transparent 45%);
+  background-attachment: fixed;
+  --title-emoji: '🎃';
+}
+
+/* --- Nouvel An / Épiphanie (1er → 6 janvier) --- */
+body.theme-newyear {
+  --color-bg: #eef0f6; /* nuit étoilée claire */
+  --color-ink: #1f2440;
+  --color-muted: #545a78;
+  --color-line: #d8dbe8;
+
+  --color-accent: #b8892c; /* or champagne */
+  --color-accent-dark: #85631d;
+  --color-accent-soft: #f5ead2;
+  --color-teal: #2c3a6b; /* bleu nuit */
+  --color-teal-dark: #222d55;
+  --color-teal-soft: #dde1ef;
+  --color-mustard: #d4a72c;
+
+  --bunting-1: #d4a72c;
+  --bunting-2: #2c3a6b;
+  --bunting-3: #c0c4d6;
+
+  background-image:
+    radial-gradient(circle at 20% 0%, rgba(212, 167, 44, 0.12), transparent 45%),
+    radial-gradient(circle at 80% 100%, rgba(44, 58, 107, 0.1), transparent 45%);
+  background-attachment: fixed;
+  --title-emoji: '🥂';
+}
+
+/* --- Saint-Valentin (1er → 14 février) --- */
+body.theme-valentine {
+  --color-bg: #fbeff2;
+  --color-ink: #3a2229;
+  --color-muted: #7a5a63;
+  --color-line: #f0d6dd;
+
+  --color-accent: #d0344f; /* rouge passion */
+  --color-accent-dark: #a6253c;
+  --color-accent-soft: #fbdce2;
+  --color-teal: #9c3d6a; /* framboise */
+  --color-teal-dark: #7f3056;
+  --color-teal-soft: #f3dbe7;
+  --color-mustard: #e58fa5;
+
+  background-image:
+    radial-gradient(circle at 15% 0%, rgba(208, 52, 79, 0.1), transparent 45%),
+    radial-gradient(circle at 85% 100%, rgba(156, 61, 106, 0.1), transparent 45%);
+  background-attachment: fixed;
+  --title-emoji: '💝';
+}
+
+/* --- Pâques (2 semaines avant → lundi de Pâques) --- */
+body.theme-easter {
+  --color-bg: #f5f7ec; /* prairie printanière */
+  --color-ink: #2f3424;
+  --color-muted: #646b55;
+  --color-line: #e2e7d0;
+
+  --color-accent: #c86b9b; /* rose dragée */
+  --color-accent-dark: #974c73;
+  --color-accent-soft: #f6dfeb;
+  --color-teal: #567f44; /* vert tendre */
+  --color-teal-dark: #4a703a;
+  --color-teal-soft: #e0ecd7;
+  --color-mustard: #e3b93c;
+
+  --bunting-1: #f2b8d2;
+  --bunting-2: #b8dca5;
+  --bunting-3: #f6dc85;
+
+  background-image:
+    radial-gradient(circle at 20% 0%, rgba(200, 107, 155, 0.1), transparent 45%),
+    radial-gradient(circle at 80% 100%, rgba(94, 138, 74, 0.1), transparent 45%);
+  background-attachment: fixed;
+  padding-top: 12px;
+  --title-emoji: '🐣';
+}
+
+/* --- Fête des mères (10 jours avant → jour J) --- */
+body.theme-mothersday {
+  --color-bg: #f7f0f6;
+  --color-ink: #33283a;
+  --color-muted: #6c5f73;
+  --color-line: #eadcea;
+
+  --color-accent: #c2507a; /* pivoine */
+  --color-accent-dark: #9e3e62;
+  --color-accent-soft: #f6dbe5;
+  --color-teal: #7d5ba6; /* lilas */
+  --color-teal-dark: #664a88;
+  --color-teal-soft: #e7dff2;
+  --color-mustard: #e0a84a;
+
+  background-image:
+    radial-gradient(circle at 20% 0%, rgba(194, 80, 122, 0.1), transparent 45%),
+    radial-gradient(circle at 80% 100%, rgba(125, 91, 166, 0.1), transparent 45%);
+  background-attachment: fixed;
+  --title-emoji: '💐';
+}
+
+/* --- Fête des pères (10 jours avant → jour J) --- */
+body.theme-fathersday {
+  --color-bg: #edf1f5;
+  --color-ink: #1e2a38;
+  --color-muted: #53606f;
+  --color-line: #d5dde6;
+
+  --color-accent: #2f6fb0; /* bleu chemise */
+  --color-accent-dark: #245789;
+  --color-accent-soft: #d9e6f4;
+  --color-teal: #3d4f63; /* ardoise */
+  --color-teal-dark: #2f3e4f;
+  --color-teal-soft: #dbe2ea;
+  --color-mustard: #d39b2a;
+
+  --bunting-1: #2f6fb0;
+  --bunting-2: #d39b2a;
+  --bunting-3: #3d4f63;
+
+  background-image:
+    radial-gradient(circle at 20% 0%, rgba(47, 111, 176, 0.1), transparent 45%),
+    radial-gradient(circle at 80% 100%, rgba(61, 79, 99, 0.08), transparent 45%);
+  background-attachment: fixed;
+  padding-top: 12px;
+  --title-emoji: '👔';
+}
+
+/* --- Été (juillet → août) --- */
+body.theme-summer {
+  --color-bg: #eef7f6; /* lagon */
+  --color-ink: #1d3436;
+  --color-muted: #4f6a6c;
+  --color-line: #d2e6e4;
+
+  --color-accent: #e8664a; /* corail */
+  --color-accent-dark: #aa452f;
+  --color-accent-soft: #fbe0d8;
+  --color-teal: #1d8181; /* turquoise */
+  --color-teal-dark: #187070;
+  --color-teal-soft: #d4eeec;
+  --color-mustard: #f0b429;
+
+  background-image:
+    radial-gradient(circle at 90% 0%, rgba(240, 180, 41, 0.18), transparent 40%),
+    radial-gradient(circle at 10% 100%, rgba(31, 138, 138, 0.12), transparent 45%);
+  background-attachment: fixed;
+  --title-emoji: '🌴';
+}
+
+/* --- Anniversaire (liste d'un profil dont l'anniversaire approche) --- */
+body.theme-birthday {
+  --color-bg: #f6f1fa;
+  --color-ink: #2c2438;
+  --color-muted: #625a70;
+  --color-line: #e5dcef;
+
+  --color-accent: #e0457b; /* rose bonbon */
+  --color-accent-dark: #b6315e;
+  --color-accent-soft: #fbdde8;
+  --color-teal: #5a4fcf; /* violet fête */
+  --color-teal-dark: #473eaa;
+  --color-teal-soft: #e2dff7;
+  --color-mustard: #f2b632;
+
+  --bunting-1: #e0457b;
+  --bunting-2: #f2b632;
+  --bunting-3: #5a4fcf;
+
+  background-image:
+    radial-gradient(circle at 20% 0%, rgba(224, 69, 123, 0.1), transparent 45%),
+    radial-gradient(circle at 80% 100%, rgba(90, 79, 207, 0.1), transparent 45%);
+  background-attachment: fixed;
+  padding-top: 12px;
+  --title-emoji: '🎂';
+}
+
+/* --- Commun aux thèmes saisonniers --- */
+body[class*='theme-'] .landing-container h1::before,
+body[class*='theme-'] .landing-container h1::after {
+  content: var(--title-emoji);
+  margin: 0 0.35em;
+}
+
+/* Liseré aux couleurs du thème, en alternance, sur les cartes de profil */
+body[class*='theme-'] .card.profile {
+  border-top: 5px solid var(--color-accent);
+}
+
+body[class*='theme-'] .card.profile:nth-child(even) {
+  border-top-color: var(--color-teal);
+}
+
+body {
+  font-family: var(--font-body);
+  background-color: var(--color-bg);
+  color: var(--color-ink);
+  margin: 0;
+}
+
+h1, h2, h3 {
+  font-family: var(--font-title);
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+/* On applique la police de titre à nos noms sur les cartes */
+.name {
+  font-family: var(--font-title);
+  font-weight: 600;
+  letter-spacing: 0.2px;
+}
+
+textarea {
+  resize: none;
+}
+
+/* iOS zoome automatiquement sur un champ dont le texte fait moins de 16px :
+   on force 16px sur téléphone (le !important passe devant les styles des composants) */
+@media (max-width: 768px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
+}
+
+/* =========================================================
+   Authentification : connexion, choix du profil, barre utilisateur
+   ========================================================= */
+
+.user-bar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 20px 0;
+  font-size: 0.9rem;
+  color: var(--color-muted);
+  position: relative;
+  z-index: 5;
+}
+
+/* =========================================================
+   Boutons : un seul système pour tout le site
+   - principal (plein)   : .btn-save
+   - secondaire (bordé)  : .btn-cancel, .btn-icon-text, .btn-trash, .bar-btn, .custom-file-upload
+   - puce de filtre      : .btn-year (+ .active)
+   - lien                : .btn-link, .btn-reset
+   ========================================================= */
+.btn-save,
+.btn-cancel,
+.btn-icon-text,
+.btn-trash,
+.bar-btn,
+.custom-file-upload,
+.btn-year {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  box-sizing: border-box;
+  padding: 0 16px;
+  border: 1.5px solid var(--color-line);
+  border-radius: 20px;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap; /* le texte d'un bouton ne se coupe jamais en deux lignes */
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s, color 0.2s;
+}
+
+/* Secondaire : survol à la couleur du thème */
+.btn-cancel:hover,
+.btn-icon-text:hover,
+.btn-trash:hover,
+.bar-btn:hover,
+.custom-file-upload:hover,
+.btn-year:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent-dark);
+}
+
+/* Principal : plein, couleur du thème */
+.btn-save {
+  background: var(--color-teal);
+  border-color: var(--color-teal);
+  color: white;
+}
+
+.btn-save:hover:not(:disabled) {
+  background: var(--color-teal-dark);
+  border-color: var(--color-teal-dark);
+  color: white;
+}
+
+/* Sélectionné (filtre, bascule) : même rendu que le principal */
+.btn-year.active,
+.bar-btn.active {
+  background: var(--color-teal);
+  border-color: var(--color-teal);
+  color: white;
+}
+
+.btn-year.active:hover,
+.bar-btn.active:hover {
+  background: var(--color-teal-dark);
+  border-color: var(--color-teal-dark);
+  color: white;
+}
+
+.btn-save:disabled,
+.btn-cancel:disabled,
+.btn-year:disabled {
+  background: var(--color-line);
+  border-color: var(--color-line);
+  color: var(--color-muted);
+  cursor: not-allowed;
+  opacity: 0.8;
+}
+
+/* Action principale des pages de connexion : un peu plus grande */
+.auth-page .btn-save {
+  min-height: 42px;
+  font-size: 0.95rem;
+}
+
+/* Puce de filtre : un peu plus compacte */
+.btn-year {
+  min-height: 32px;
+  padding: 0 14px;
+}
+
+/* Barre du haut */
+.bar-btn {
+  white-space: nowrap;
+}
+
+/* Prénom : même pilule, texte plus marqué */
+.bar-btn.bar-name {
+  color: var(--color-ink);
+  font-weight: 700;
+}
+
+/* Élément non cliquable (ex : compte sans profil) */
+.bar-btn.static {
+  cursor: default;
+  border-style: dashed;
+}
+
+.bar-btn.static:hover {
+  border-color: var(--color-line);
+  color: var(--color-muted);
+}
+
+/* Lien-bouton (retour, mot de passe oublié, réinitialiser...) */
+.btn-link,
+.btn-reset {
+  background: none;
+  border: none;
+  padding: 4px;
+  color: var(--color-teal-dark);
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.btn-link:hover,
+.btn-reset:hover {
+  color: var(--color-accent-dark);
+}
+
+/* Icône (emoji, flèche) dans un lien : jamais soulignée, seul le texte l'est.
+   Un élément inline-block n'hérite pas du soulignement de son lien. */
+.link-icon {
+  display: inline-block;
+  text-decoration: none;
+  margin-right: 0.35em;
+}
+
+.link-icon-end {
+  margin-right: 0;
+  margin-left: 0.35em;
+}
+
+/* Téléphone : la barre tient sur une ligne, les boutons secondaires n'affichent que leur icône
+   (le libellé reste lu par les lecteurs d'écran via aria-label) */
+@media (max-width: 600px) {
+  .user-bar {
+    gap: 6px;
+    padding: 10px 12px 0;
+  }
+
+  .bar-btn.icon-only-mobile {
+    width: 36px;
+    padding: 0;
+  }
+
+  .bar-btn.icon-only-mobile .bar-label {
+    display: none;
+  }
+}
+
+/* Bouton maison : même pilule, ronde, collée à gauche de la barre */
+.bar-btn.home-button {
+  margin-right: auto;
+  width: 34px;
+  padding: 0;
+  justify-content: center;
+  font-size: 1rem;
+}
+
+.mode-banner {
+  max-width: 900px;
+  margin: 0 auto 20px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: var(--color-teal-soft);
+  color: var(--color-teal-dark);
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.auth-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 18px;
+  box-shadow: 0 12px 30px rgba(46, 52, 64, 0.1);
+  padding: 32px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  text-align: center;
+}
+
+.auth-card.wide {
+  max-width: 640px;
+}
+
+.auth-card h1 {
+  margin: 0;
+}
+
+.auth-subtitle {
+  margin: 0;
+  color: var(--color-muted);
+}
+
+.auth-info {
+  margin: 0;
+  padding: 14px;
+  border-radius: 12px;
+  background: var(--color-teal-soft);
+  color: var(--color-teal-dark);
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth-page .form-group {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  gap: 6px;
+}
+
+.auth-page .form-group input {
+  padding: 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  font-size: 16px;
+  font-family: var(--font-body);
+}
+
+/* Champ mot de passe avec l'œil à droite */
+.password-field {
+  position: relative;
+  display: flex;
+}
+
+.auth-page .password-field input {
+  flex: 1;
+  min-width: 0;
+  padding-right: 48px;
+}
+
+/* Edge ajoute son propre œil */
+.password-field input::-ms-reveal {
+  display: none;
+}
+
+.password-toggle {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.password-toggle svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* « Tout supprimer » à l'écart de « Fermer » */
+.modal-actions .trash-empty {
+  margin-right: auto;
+}
+
+.btn-google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 11px 20px;
+  border: 1.5px solid var(--color-line);
+  border-radius: 30px;
+  background: white;
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-ink);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn-google:hover {
+  box-shadow: 0 4px 12px rgba(46, 52, 64, 0.12);
+}
+
+.auth-separator {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.auth-separator::before,
+.auth-separator::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--color-line);
+}
+
+.auth-tabs {
+  display: flex;
+  background: var(--color-bg);
+  border-radius: 30px;
+  padding: 4px;
+}
+
+.auth-tabs button {
+  flex: 1;
+  border: none;
+  background: none;
+  padding: 8px;
+  border-radius: 26px;
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.auth-tabs button.active {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(46, 52, 64, 0.1);
+}
+
+.auth-page .spinner {
+  width: 30px;
+  height: 30px;
+  margin: 10px auto;
+  border: 4px solid var(--color-teal-soft);
+  border-top: 4px solid var(--color-teal);
+  border-radius: 50%;
+  animation: auth-spin 1s linear infinite;
+}
+
+@keyframes auth-spin {
+  to { transform: rotate(360deg); }
+}
+
+.profile-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 14px;
+}
+
+.profile-choice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 10px;
+  border: 1.5px solid var(--color-line);
+  border-radius: 14px;
+  background: var(--color-surface);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.profile-choice:hover:not(:disabled) {
+  border-color: var(--color-accent);
+  transform: translateY(-3px);
+  box-shadow: 0 8px 16px rgba(46, 52, 64, 0.1);
+}
+
+.profile-choice img,
+.profile-choice-initial {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.profile-choice-initial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-teal);
+  color: white;
+  font-family: var(--font-title);
+  font-size: 36px;
+  font-weight: 700;
+}
+
+.field-hint {
+  margin-top: -2px;
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+
+.btn-link.btn-forgot {
+  align-self: flex-end;
+  padding: 0;
+  font-size: 0.8rem;
+}
+
+/* =========================================================
+   Mon compte
+   ========================================================= */
+
+.account-card {
+  text-align: left;
+}
+
+.account-card h1,
+.account-card > .auth-subtitle {
+  text-align: center;
+}
+
+.account-section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-line);
+}
+
+.account-section h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.account-hint {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+}
+
+.identity-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.identity-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+}
+
+.identity-list li small {
+  display: block;
+  color: var(--color-muted);
+}
+
+.subscription-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* Toute la ligne est cliquable, assez haute pour le doigt */
+.subscription-list label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.subscription-list input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex-shrink: 0;
+  accent-color: var(--color-accent);
+}
+
+.auth-page .form-group input[type='date'] {
+  font-family: var(--font-body);
+}
+
+@media print {
+  .user-bar,
+  .mode-banner {
+    display: none;
+  }
+}
+
+/* Animations réduites (réglage du système) : changements d'état immédiats */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s !important;
+  }
+}

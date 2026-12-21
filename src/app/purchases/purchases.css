@@ -1,0 +1,116 @@
+.purchases-container {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 20px;
+}
+
+.purchases-container h1 {
+  margin: 0 0 20px;
+}
+
+.purchases-empty {
+  text-align: center;
+  color: var(--color-muted);
+}
+
+.balance {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 0;
+}
+
+.balance li {
+  flex: 1 1 180px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-surface);
+}
+
+.balance strong {
+  display: block;
+  font-size: 1.4rem;
+}
+
+.group-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  margin: 24px 0 10px;
+}
+
+.group-header h2,
+.group-header p {
+  margin: 0;
+}
+
+.group-header h2 {
+  font-size: 1.15rem;
+}
+
+.purchase-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.purchase-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-line);
+  border-radius: 10px;
+  background: var(--color-surface);
+}
+
+.purchase-main {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.purchase-main > span {
+  margin-left: 4px;
+}
+
+.purchase-main small,
+.purchase-cost small {
+  display: block;
+  color: var(--color-muted);
+}
+
+.purchase-main .due {
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.purchase-cost {
+  flex-shrink: 0;
+  text-align: right;
+}
+
+.spinner {
+  width: 30px;
+  height: 30px;
+  margin: 30px auto;
+  border: 4px solid var(--color-teal-soft);
+  border-top: 4px solid var(--color-teal);
+  border-radius: 50%;
+  animation: auth-spin 1s linear infinite;
+}
+
+.purchase-main a {
+  color: var(--color-accent-dark);
+}
+
+.unknown {
+  margin-left: 4px;
+}

@@ -1,0 +1,129 @@
+@switch (theme()) {
+  @case ('christmas') {
+    <div class="garland" aria-hidden="true">
+      @for (bulb of bulbs; track bulb) {
+        <span class="bulb"></span>
+      }
+    </div>
+
+    <div class="snow" aria-hidden="true">
+      @for (flake of snowflakes; track $index) {
+        <span
+          class="flake"
+          [style.left.%]="flake.left"
+          [style.width.px]="flake.size"
+          [style.height.px]="flake.size"
+          [style.opacity]="flake.opacity"
+          [style.animation-duration.s]="flake.duration"
+          [style.animation-delay.s]="flake.delay"></span>
+      }
+    </div>
+  }
+
+  @case ('halloween') {
+    <div class="spiders" aria-hidden="true">
+      @for (spider of spiders; track $index) {
+        <span
+          class="spider"
+          [style.left.%]="spider.left"
+          [style.--thread]="spider.thread + 'px'"
+          [style.animation-delay.s]="spider.delay">🕷️</span>
+      }
+    </div>
+
+    <div class="bats" aria-hidden="true">
+      @for (bat of bats; track $index) {
+        <span
+          class="bat"
+          [style.top.%]="bat.top"
+          [style.font-size.px]="bat.size"
+          [style.animation-duration.s]="bat.duration"
+          [style.animation-delay.s]="bat.delay">🦇</span>
+      }
+    </div>
+  }
+
+  @case ('summer') {
+    <div class="sun" aria-hidden="true">☀️</div>
+  }
+}
+
+@if (hasBunting()) {
+  <div class="bunting" aria-hidden="true">
+    @for (flag of flags; track flag) {
+      <span class="flag"></span>
+    }
+  </div>
+}
+
+@if (particles().length) {
+  <div class="particles" [class.rise]="particleDirection() === 'rise'" aria-hidden="true">
+    @for (p of particles(); track $index) {
+      <span
+        class="particle"
+        [class.confetti]="!p.glyph"
+        [style.left.%]="p.left"
+        [style.font-size.px]="p.size"
+        [style.width.px]="p.glyph ? null : p.size"
+        [style.height.px]="p.glyph ? null : p.size * 1.6"
+        [style.background-color]="p.glyph ? null : 'hsl(' + p.hue + ' 75% 60%)'"
+        [style.opacity]="p.opacity"
+        [style.animation-duration.s]="p.duration"
+        [style.animation-delay.s]="p.delay">{{ p.glyph }}</span>
+    }
+  </div>
+}
+
+@if (auth.isLoggedIn()) {
+  <nav class="user-bar" aria-label="Compte">
+    <ng-container *ngTemplateOutlet="homeButton" />
+    @if (auth.myProfile(); as profile) {
+      <a [routerLink]="['/list', profile.id]" class="bar-btn bar-name" title="Voir ma liste">
+        <span aria-hidden="true">👤</span>{{ auth.displayName() }}
+      </a>
+    } @else {
+      <span class="bar-btn bar-name static"><span aria-hidden="true">👤</span>{{ auth.displayName() }}</span>
+    }
+    <a routerLink="/purchases" class="bar-btn icon-only-mobile" title="Mes achats" aria-label="Mes achats"><span aria-hidden="true">🛍️</span><span class="bar-label">Mes achats</span></a>
+    @if (auth.isAdmin()) {
+      <a routerLink="/history" class="bar-btn icon-only-mobile" title="Historique" aria-label="Historique"><span aria-hidden="true">📜</span><span class="bar-label">Historique</span></a>
+    }
+    @if (auth.canSwitchView()) {
+      <button
+        type="button"
+        class="bar-btn icon-only-mobile"
+        aria-label="Vue membre"
+        [class.active]="auth.viewAsMember()"
+        [attr.aria-pressed]="auth.viewAsMember()"
+        [title]="auth.viewAsMember() ? 'Vue membre active : clique pour retrouver tes droits d’admin' : 'Voir le site comme un membre simple'"
+        (click)="toggleMemberView()">
+        <span aria-hidden="true">👁️</span><span class="bar-label">Vue membre</span>
+      </button>
+    }
+    <a routerLink="/account" class="bar-btn icon-only-mobile" title="Mon compte" aria-label="Mon compte"><span aria-hidden="true">⚙️</span><span class="bar-label">Mon compte</span></a>
+    <button type="button" class="bar-btn icon-only-mobile" title="Se déconnecter" aria-label="Se déconnecter" (click)="signOut()"><span aria-hidden="true">🚪</span><span class="bar-label">Se déconnecter</span></button>
+  </nav>
+}
+<!-- Bouton maison en haut à gauche : retour à l'accueil depuis n'importe quelle page -->
+<ng-template #homeButton>
+  @if (!isHome()) {
+    <a routerLink="/" class="bar-btn home-button" title="Accueil" aria-label="Retour à l'accueil">🏠</a>
+  }
+</ng-template>
+
+<main>
+  <router-outlet />
+</main>
+
+<div #toasts class="toast-container" popover="manual" role="status" aria-live="polite">
+  @for (toast of toastSvc.messages(); track toast.id) {
+    <div class="toast" [class.error]="toast.type === 'error'" (click)="toastSvc.dismiss(toast.id)">
+      <span>{{ toast.text }}</span>
+      @if (toast.action; as action) {
+        <button class="toast-action" (click)="$event.stopPropagation(); toastSvc.runAction(toast.id)">
+          {{ action.label }}
+        </button>
+      }
+    </div>
+  }
+</div>

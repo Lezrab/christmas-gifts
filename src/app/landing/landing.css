@@ -1,0 +1,384 @@
+.landing-container {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 40px 20px;
+  text-align: center;
+}
+
+.trash-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-line);
+  text-align: left;
+}
+
+.trash-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.trash-actions button {
+  /* Taille compacte du système de boutons (voir styles.css) */
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 0.8rem;
+}
+
+.loader-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: 60px;
+  color: var(--color-teal-dark);
+}
+
+.spinner {
+  width: 30px;
+  height: 30px;
+  border: 4px solid var(--color-teal-soft);
+  border-top: 4px solid var(--color-teal);
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+.grid-container {
+  display: grid;
+  /* On augmente le minmax pour que les tuiles puissent accueillir les images de 250px */
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 30px;
+  margin-top: 40px;
+}
+
+/* Base des carrés */
+.card {
+  /* On enlève l'aspect-ratio fixe pour laisser la carte s'adapter au contenu */
+  aspect-ratio: auto;
+  min-height: 350px;
+  padding: 20px;
+  background: var(--color-surface);
+  border-radius: 18px;
+  border: 1px solid var(--color-line);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  box-shadow: 0 4px 14px rgba(46, 52, 64, 0.06);
+}
+
+.card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 24px rgba(46, 52, 64, 0.1);
+}
+
+.card-actions {
+  position: absolute;
+  top: 10px; /* Légèrement descendu pour respirer */
+  right: 10px;
+  display: flex;
+  gap: 8px; /* Plus d'espace entre les boutons */
+}
+
+/* Style spécifique profil */
+.profile {
+  background: var(--color-surface);
+  position: relative;
+}
+
+.initial {
+  width: 100%;
+  height: 100%;
+  color: white;
+  font-size: 80px; /* On augmente massivement la taille de la lettre */
+  font-weight: bold;
+  font-family: var(--font-title);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Conteneur pour maintenir l'alignement */
+.avatar-container {
+  width: 250px; /* La taille que tu as demandée */
+  height: 250px;
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Style de l'image pour qu'elle ressemble au rond de l'initiale */
+.profile-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 4px solid var(--color-line);
+  box-shadow: 0 8px 16px rgba(46, 52, 64, 0.1);
+}
+
+/* Le nom est un vrai lien, étendu à toute la carte */
+.profile-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.profile-link::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 18px;
+}
+
+.profile-link:focus-visible {
+  outline: none;
+}
+
+.profile-link:focus-visible::after {
+  outline: 3px solid var(--color-teal);
+  outline-offset: 2px;
+}
+
+/* Au-dessus du lien étendu */
+.profile .edit-btn,
+.profile .delete-btn {
+  z-index: 1;
+}
+
+/* Style bouton ajouter */
+.add-card {
+  font-family: var(--font-body);
+  border: 2px dashed var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-dark);
+  transition: all 0.3s ease;
+}
+
+.add-card:hover {
+  border-style: solid;
+  background: var(--color-surface);
+  transform: translateY(-5px);
+  box-shadow: 0 10px 20px rgba(193, 102, 107, 0.2);
+}
+
+.add-card .icon-plus {
+  font-size: 50px;
+  color: var(--color-accent-dark);
+  margin-bottom: 10px;
+}
+
+.add-card .name {
+  color: var(--color-accent-dark);
+  font-weight: bold;
+}
+
+.icon-plus {
+  font-size: 40px;
+  margin-bottom: 5px;
+}
+
+.name {
+  font-size: 1.2rem; /* On grossit un peu le nom pour équilibrer avec l'image */
+  color: var(--color-ink);
+}
+
+.delete-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: rgba(46, 52, 64, 0.06);
+  border: none;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--color-muted);
+  font-size: 18px;
+  line-height: 1;
+  transition: all 0.2s;
+}
+
+.edit-btn {
+  position: absolute;
+  top: 8px;
+  right: 36px;
+  background: rgba(46, 52, 64, 0.06);
+  border: none;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--color-muted);
+  font-size: 18px;
+  line-height: 1;
+  transition: all 0.2s;
+}
+
+.edit-btn:hover {
+  background: var(--color-teal);
+  color: white;
+  transform: scale(1.1);
+}
+
+.delete-btn:hover {
+  background: var(--color-accent-dark);
+  color: white;
+  transform: scale(1.1);
+}
+
+/* Style de la modale native */
+.modal {
+  border: none;
+  border-radius: 15px;
+  padding: 0;
+  width: 90%;
+  max-width: 400px;
+  box-shadow: 0 20px 25px -5px rgba(46, 52, 64, 0.15);
+}
+
+.modal::backdrop {
+  background: rgba(46, 52, 64, 0.45);
+  backdrop-filter: blur(3px);
+}
+
+.modal-content {
+  padding: 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  gap: 8px;
+}
+
+.form-group input {
+  padding: 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  font-size: 16px;
+  font-family: var(--font-body);
+}
+
+/* --- Boutons dans la Modale (Annuler / Enregistrer) --- */
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 15px; /* Plus d'espace */
+  margin-top: 25px;
+}
+
+/* Statut du compte associé (visible par l'admin) */
+.account-status {
+  margin-top: 6px;
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+
+/* --- Groupes (Famille, Amis...) --- */
+.header-admin-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 15px;
+}
+
+.profile-section + .profile-section {
+  margin-top: 50px;
+}
+
+.section-title {
+  margin: 30px 0 -10px;
+  text-align: left;
+  font-size: 1.4rem;
+  padding-bottom: 8px;
+  border-bottom: 2px solid var(--color-line);
+}
+
+.group-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.group-choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.group-choice select,
+.group-row input {
+  padding: 8px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  font-size: 15px;
+  font-family: var(--font-body);
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.group-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.group-checkbox small {
+  color: var(--color-muted);
+}
+
+.group-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.group-row input {
+  flex: 1;
+  min-width: 0;
+}
+
+.new-group {
+  margin-top: 20px;
+}
+
+/* --- Demandes de profil en attente (admins) --- */
+.claims-panel {
+  max-width: 700px;
+  margin: 20px auto;
+  padding: 16px 20px;
+  border: 2px solid var(--color-mustard);
+  border-radius: 14px;
+  background: var(--color-surface);
+  text-align: left;
+}
+
+.claims-panel h2 {
+  margin: 0 0 6px;
+  font-size: 1.15rem;
+}

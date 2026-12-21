@@ -1,0 +1,9 @@
+# Configuration Netlify complémentaire (le reste est réglé dans l'interface Netlify).
+
+[build.environment]
+  # Le scan de secrets de Netlify bloque le build si la valeur d'une variable d'environnement
+  # se retrouve dans les fichiers publiés. TURNSTILE_SITE_KEY est PUBLIQUE par conception
+  # (elle doit être dans le code du site pour afficher le captcha) : on l'exclut du scan.
+  # Ne jamais ajouter ici une vraie clé secrète (RESEND_API_KEY, WEBHOOK_SECRET,
+  # LINK_PREVIEW_KEY...) : celles-ci ne doivent apparaître que dans netlify/functions.
+  SECRETS_SCAN_OMIT_KEYS = "TURNSTILE_SITE_KEY"

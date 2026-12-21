@@ -1,0 +1,630 @@
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { of } from 'rxjs';
+
+import { MemberListComponent } from './member-list-component';
+import { Supabase } from '../services/supabase';
+import { Gift } from '../models/gift/gift';
+import { ProfileGroup } from '../models/group/group';
+import { Auth } from '../services/auth';
+import { Session } from '@supabase/supabase-js';
+
+// jsdom n'implémente pas showModal()/close() sur <dialog>
+if (!HTMLDialogElement.prototype.showModal) {
+  HTMLDialogElement.prototype.showModal = function (this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+}
+if (!HTMLDialogElement.prototype.close) {
+  HTMLDialogElement.prototype.close = function (this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  };
+}
+
+// Client Supabase minimal pour le service Auth (personne n'est connecté au départ)
+const fakeClient = {
+  auth: {
+    getSession: () => Promise.resolve({ data: { session: null } }),
+    onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
+  },
+};
+
+describe('MemberListComponent', () => {
+  let component: MemberListComponent;
+  let fixture: ComponentFixture<MemberListComponent>;
+  let auth: Auth;
+  let supabaseMock: Record<string, ReturnType<typeof vi.fn>>;
+
+  // Simule un compte connecté avec son profil et ses groupes
+  const logInAs = (profileId: string, name: string, groups: ProfileGroup[], admin = false) => {
+    auth.session.set({ user: { id: 'user-' + profileId } } as Session);
+    auth.myProfile.set({ id: profileId, name, avatar_url: '' });
+    auth.isSuperAdmin.set(admin);
+    auth.myMemberships.set(groups);
+  };
+
+  const gifts: Gift[] = [
+    {
+      id: 'g1',
+      created_at: '2026-01-01T00:00:00.000Z',
+      member_id: 'member-1',
+      title: 'Zebre en peluche',
+      image_url: '',
+      is_important: false,
+      image_from_link_preview: false,
+    },
+    {
+      id: 'g2',
+      created_at: '2026-01-01T00:00:00.000Z',
+      member_id: 'member-1',
+      title: 'Appareil photo',
+      image_url: '',
+      is_important: true,
+      image_from_link_preview: false,
+    },
+  ];
+
+  beforeEach(async () => {
+    supabaseMock = {
+      client: fakeClient as any,
+      getMemberships: vi
+        .fn()
+        .mockResolvedValue([{ profile_id: 'member-1', group_id: 'fam', role: 'member' }]),
+      getGiftStatuses: vi.fn().mockResolvedValue([]),
+      getReceivedGifts: vi.fn().mockResolvedValue([]),
+      getProfileById: vi.fn().mockResolvedValue({ id: 'member-1', name: 'Alice' }),
+      getGiftsByMember: vi.fn().mockResolvedValue([...gifts]),
+      addGift: vi.fn().mockResolvedValue(undefined),
+      updateGift: vi.fn().mockResolvedValue({ data: [], error: null }),
+      deleteGift: vi.fn().mockResolvedValue(null),
+      getContributions: vi.fn().mockResolvedValue([]),
+      getAdvances: vi.fn().mockResolvedValue([]),
+      setAdvance: vi.fn().mockResolvedValue(undefined),
+      setReimbursed: vi.fn().mockResolvedValue(undefined),
+      getMySubscriptions: vi.fn().mockResolvedValue([]),
+      setSubscriptions: vi.fn().mockResolvedValue(undefined),
+      contributeToGift: vi.fn().mockResolvedValue(undefined),
+      withdrawContribution: vi.fn().mockResolvedValue(undefined),
+      reorderGifts: vi.fn().mockResolvedValue(undefined),
+      setGiftPurchased: vi.fn().mockResolvedValue({ data: [], error: null }),
+      setGiftImportant: vi.fn().mockResolvedValue({ data: [], error: null }),
+      getDeletedGiftsByMember: vi.fn().mockResolvedValue([]),
+      restoreGift: vi.fn().mockResolvedValue(null),
+      permanentlyDeleteGift: vi.fn().mockResolvedValue(null),
+      permanentlyDeleteGifts: vi.fn().mockResolvedValue(null),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [MemberListComponent],
+      providers: [
+        provideRouter([]),
+        { provide: Supabase, useValue: supabaseMock },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { paramMap: convertToParamMap({ id: 'member-1' }) },
+            paramMap: of(convertToParamMap({ id: 'member-1' })),
+          },
+        },
+      ],
+    }).compileComponents();
+
+    auth = TestBed.inject(Auth);
+    await auth.ready();
+    fixture = TestBed.createComponent(MemberListComponent);
+    component = fixture.componentInstance;
+    await fixture.whenStable();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+
+  describe('abonnement aux mails', () => {
+    const bell = () =>
+      [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')].find((b) =>
+        b.textContent?.includes('Me prévenir par mail'),
+      );
+    const reload = async () => {
+      await component.loadMemberData();
+      fixture.detectChanges();
+    };
+
+    it("n'est pas abonné par défaut, puis s'abonne et se désabonne", async () => {
+      logInAs('bob', 'Bob', [{ profile_id: 'bob', group_id: 'fam', role: 'member' }]);
+      await reload();
+      expect(component.isSubscribed()).toBe(false);
+      expect(bell()?.getAttribute('aria-pressed')).toBe('false');
+
+      await component.toggleSubscription();
+      expect(supabaseMock['setSubscriptions']).toHaveBeenLastCalledWith(['member-1'], true);
+      expect(component.isSubscribed()).toBe(true);
+
+      await component.toggleSubscription();
+      expect(supabaseMock['setSubscriptions']).toHaveBeenLastCalledWith(['member-1'], false);
+      expect(component.isSubscribed()).toBe(false);
+    });
+
+    it('garde son état si la base refuse', async () => {
+      logInAs('bob', 'Bob', [{ profile_id: 'bob', group_id: 'fam', role: 'member' }]);
+      await reload();
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      supabaseMock['setSubscriptions'].mockRejectedValue(new Error('refusé'));
+      await component.toggleSubscription();
+      expect(component.isSubscribed()).toBe(false);
+    });
+
+    it("n'est proposé ni sur sa propre liste, ni sans compte, ni avant la migration", async () => {
+      await reload();
+      expect(bell()).toBeUndefined();
+
+      logInAs('member-1', 'Alice', [{ profile_id: 'member-1', group_id: 'fam', role: 'member' }]);
+      await reload();
+      expect(bell()).toBeUndefined();
+
+      logInAs('bob', 'Bob', [{ profile_id: 'bob', group_id: 'fam', role: 'member' }]);
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      supabaseMock['getMySubscriptions'].mockRejectedValue(new Error('table absente'));
+      await reload();
+      expect(bell()).toBeUndefined();
+      expect(component.gifts().length).toBe(2);
+    });
+  });
+
+  describe('droits selon les groupes', () => {
+    it('sans compte, on ne peut rien modifier', () => {
+      expect(component.canEdit()).toBe(false);
+      expect(component.showStatus()).toBe(false);
+      expect(component.isOutsider()).toBe(false);
+    });
+
+    it("un membre du même groupe peut agir et voit les statuts", () => {
+      logInAs('bob', 'Bob', [{ profile_id: 'bob', group_id: 'fam', role: 'member' }]);
+
+      expect(component.canEdit()).toBe(true);
+      expect(component.showStatus()).toBe(true);
+      expect(component.canEditInfos()).toBe(false);
+    });
+
+    it("une personne d'un autre groupe est en lecture seule", () => {
+      logInAs('zoe', 'Zoé', [{ profile_id: 'zoe', group_id: 'amis', role: 'member' }]);
+
+      expect(component.canEdit()).toBe(false);
+      expect(component.isOutsider()).toBe(true);
+    });
+
+    it("un admin du groupe peut modifier les infos du profil", () => {
+      logInAs('bob', 'Bob', [{ profile_id: 'bob', group_id: 'fam', role: 'admin' }]);
+
+      expect(component.canEditInfos()).toBe(true);
+    });
+
+    it('le super-admin peut tout faire', () => {
+      logInAs('zoe', 'Zoé', [], true);
+
+      expect(component.canEdit()).toBe(true);
+      expect(component.canEditInfos()).toBe(true);
+    });
+  });
+
+  it('loads the member name and sorts gifts with favorites first', () => {
+    expect(component.memberName()).toBe('Alice');
+    expect(component.gifts().map((g) => g.title)).toEqual(['Appareil photo', 'Zebre en peluche']);
+  });
+
+  it('moves a gift to the end of the list once marked as purchased, even if it is a favorite', async () => {
+    const event = new Event('click');
+
+    // "Appareil photo" (favori) est acheté, il doit passer derrière "Zebre en peluche"
+    await component.togglePurchased(event, gifts[1]);
+
+    expect(component.gifts().map((g) => g.title)).toEqual([
+      'Zebre en peluche',
+      'Appareil photo',
+    ]);
+  });
+
+  it('filters gifts by a text search across title and comment', () => {
+    component.searchQuery.set('zebre');
+    expect(component.filteredGifts().map((g) => g.title)).toEqual(['Zebre en peluche']);
+
+    component.searchQuery.set('appareil');
+    expect(component.filteredGifts().map((g) => g.title)).toEqual(['Appareil photo']);
+
+    component.searchQuery.set('inexistant');
+    expect(component.filteredGifts()).toEqual([]);
+  });
+
+  it('adds a new gift when the buffer has no id', async () => {
+    component.newGift = { title: 'Chaussettes', url: '' };
+
+    await component.saveGift();
+
+    expect(supabaseMock['addGift']).toHaveBeenCalledWith(
+      expect.objectContaining({ title: 'Chaussettes', member_id: 'member-1' }),
+    );
+    expect(supabaseMock['updateGift']).not.toHaveBeenCalled();
+  });
+
+  it('updates an existing gift when the buffer has an id', async () => {
+    component.newGift = { id: 'g1', title: 'Zebre en peluche XL', url: '' };
+
+    await component.saveGift();
+
+    expect(supabaseMock['updateGift']).toHaveBeenCalledWith(
+      'g1',
+      expect.objectContaining({ title: 'Zebre en peluche XL' }),
+    );
+    expect(supabaseMock['addGift']).not.toHaveBeenCalled();
+  });
+
+  describe('participations', () => {
+    const contribution = (over: object = {}) => ({
+      gift_id: 'g1',
+      contributor_name: 'Bob',
+      amount: 20,
+      created_at: '2026-12-20T10:00:00Z',
+      is_mine: true,
+      ...over,
+    });
+
+    it('enregistre une participation avec un montant facultatif puis recharge la liste', async () => {
+      supabaseMock['getContributions'].mockResolvedValue([contribution()]);
+      component.contributionAmountDraft = 20;
+
+      await component.contribute(gifts[0]);
+
+      expect(supabaseMock['contributeToGift']).toHaveBeenCalledWith('g1', 20);
+      expect(component.myContribution('g1')?.amount).toBe(20);
+      expect(component.contributionAmountDraft).toBeNull();
+    });
+
+    it('accepte une participation sans montant', async () => {
+      component.contributionAmountDraft = null;
+      await component.contribute(gifts[0]);
+      expect(supabaseMock['contributeToGift']).toHaveBeenCalledWith('g1', null);
+    });
+
+    it('refuse un montant négatif', async () => {
+      component.contributionAmountDraft = -5;
+      await component.contribute(gifts[0]);
+      expect(supabaseMock['contributeToGift']).not.toHaveBeenCalled();
+    });
+
+    it('calcule le total et retire sa participation', async () => {
+      component.contributions.set([
+        contribution(),
+        contribution({ contributor_name: 'Zoé', amount: 30, is_mine: false }),
+        contribution({ gift_id: 'g2', amount: 99 }),
+      ]);
+      expect(component.contributionsFor('g1')).toHaveLength(2);
+      expect(component.contributionTotal('g1')).toBe(50);
+
+      await component.withdrawContribution(gifts[0]);
+
+      expect(supabaseMock['withdrawContribution']).toHaveBeenCalledWith('g1');
+      expect(component.contributionsFor('g1').map((c) => c.contributor_name)).toEqual(['Zoé']);
+    });
+  });
+
+  describe('cagnotte', () => {
+    const contribution = (over: object = {}) => ({
+      gift_id: 'g1',
+      contributor_name: 'Zoé',
+      amount: 45,
+      created_at: '2026-12-20T10:00:00Z',
+      is_mine: false,
+      user_id: 'u-zoe',
+      ...over,
+    });
+
+    it("montre l'objectif et ce qu'il reste à payer", () => {
+      const gift = { ...gifts[0], price: 30, quantity: 2 };
+      component.contributions.set([contribution()]);
+      expect([component.potGoal(gift), component.potRemaining(gift), component.potPercent(gift)]).toEqual([60, 15, 75]);
+
+      component.contributions.set([contribution({ amount: 90 })]);
+      expect([component.potRemaining(gift), component.potPercent(gift)]).toEqual([0, 100]);
+
+      expect(component.potGoal(gifts[0])).toBeNull(); // Prix inconnu : pas d'objectif
+    });
+
+    it("avance l'argent puis recharge la cagnotte", async () => {
+      supabaseMock['getAdvances'].mockResolvedValue([{ gift_id: 'g1', advancer_name: 'Bob', is_mine: true }]);
+      await component.setAdvance(gifts[0], true);
+      expect(supabaseMock['setAdvance']).toHaveBeenCalledWith('g1', true);
+      expect(component.advanceFor('g1')?.is_mine).toBe(true);
+      expect(component.isSavingPot()).toBe(false);
+    });
+
+    it('note un remboursement, et remet la case en place si la base refuse', async () => {
+      const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: true });
+      await component.setReimbursed(contribution(), box);
+      expect(supabaseMock['setReimbursed']).toHaveBeenCalledWith('g1', 'u-zoe', true);
+      expect(box.checked).toBe(true);
+
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      supabaseMock['setReimbursed'].mockRejectedValue(new Error('refusé'));
+      await component.setReimbursed(contribution(), box);
+      expect(box.checked).toBe(false);
+    });
+  });
+
+  describe('ordre de préférence', () => {
+    it("suit l'ordre choisi avant les favoris, les achetés restent à la fin", () => {
+      component.gifts.set([]);
+      const list = [
+        { ...gifts[0], id: 'a', title: 'A', position: 2 },
+        { ...gifts[0], id: 'b', title: 'B', position: 1 },
+        { ...gifts[1], id: 'c', title: 'C (favori non classé)', position: null },
+        { ...gifts[0], id: 'd', title: 'D acheté', position: 0, is_purchased: true },
+      ];
+      // On passe par patchGiftLocally (privé) via un déplacement neutre : on trie directement
+      component.gifts.set((component as any).sortGifts(list));
+
+      expect(component.gifts().map((g) => g.id)).toEqual(['b', 'a', 'c', 'd']);
+    });
+
+    it("déplace une idée et enregistre l'ordre complet", async () => {
+      component.gifts.set([
+        { ...gifts[0], id: 'a', title: 'A' },
+        { ...gifts[0], id: 'b', title: 'B' },
+        { ...gifts[0], id: 'c', title: 'C' },
+      ]);
+
+      await component.moveGift(new Event('click'), component.gifts()[2], -1);
+
+      expect(component.gifts().map((g) => g.id)).toEqual(['a', 'c', 'b']);
+      expect(component.gifts().map((g) => g.position)).toEqual([1, 2, 3]);
+      expect(supabaseMock['reorderGifts']).toHaveBeenCalledWith('member-1', ['a', 'c', 'b']);
+    });
+
+    it("remet l'ordre précédent si l'enregistrement échoue", async () => {
+      supabaseMock['reorderGifts'].mockRejectedValueOnce(new Error('refusé'));
+      component.gifts.set([
+        { ...gifts[0], id: 'a', title: 'A' },
+        { ...gifts[0], id: 'b', title: 'B' },
+      ]);
+
+      await component.moveGift(new Event('click'), component.gifts()[0], 1);
+
+      expect(component.gifts().map((g) => g.id)).toEqual(['a', 'b']);
+    });
+
+    it('seul le titulaire ou un admin peut réorganiser', () => {
+      logInAs('bob', 'Bob', [{ profile_id: 'bob', group_id: 'fam', role: 'member' }]);
+      expect(component.canReorder()).toBe(false);
+
+      logInAs('member-1', 'Alice', [{ profile_id: 'member-1', group_id: 'fam', role: 'member' }]);
+      expect(component.canReorder()).toBe(true);
+    });
+  });
+
+  it('sur sa liste, affiche les cadeaux reçus même proposés par un autre (cachés jusque-là)', async () => {
+    logInAs('member-1', 'Alice', [{ profile_id: 'member-1', group_id: 'fam', role: 'member' }]);
+    supabaseMock['getReceivedGifts'].mockResolvedValue([
+      {
+        gift_id: 'g-secret',
+        purchased_at: '2026-12-01T10:00:00Z',
+        revealed_on: '2026-12-25',
+        offered_by: 'Maman, Paul',
+        title: 'Vélo',
+        comment: null,
+        url: null,
+        price: 300,
+        image_url: null,
+        quantity: 1,
+        proposed_by: 'Maman',
+        created_at: '2026-11-20T10:00:00Z',
+      },
+      { ...{ gift_id: 'g1', purchased_at: '2026-12-02T10:00:00Z', revealed_on: '2026-12-25' }, offered_by: null, title: 'Zebre en peluche', comment: null, url: null, price: null, image_url: null, quantity: 1, proposed_by: null, created_at: '2026-01-01T00:00:00.000Z' },
+    ]);
+
+    await component.loadMemberData();
+
+    expect(component.receivedGifts().map((g) => g.title)).toEqual(['Vélo', 'Zebre en peluche']);
+    expect(component.receivedGifts()[0].received.offered_by).toBe('Maman, Paul');
+    // Le cadeau reçu sort de la liste active
+    expect(component.gifts().map((g) => g.id)).toEqual(['g2']);
+  });
+
+  it('enregistre la quantité, bornée entre 1 et 99', async () => {
+    component.newGift = { title: 'Verres', url: '', quantity: 150 };
+
+    await component.saveGift();
+
+    expect(supabaseMock['addGift']).toHaveBeenCalledWith(expect.objectContaining({ quantity: 99 }));
+  });
+
+  describe('aperçu automatique du lien', () => {
+    const preview = (data: object) =>
+      vi.spyOn(window, 'fetch').mockResolvedValue(new Response(JSON.stringify(data), { status: 200 }));
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('remplit le titre et la photo pour une nouvelle idée', async () => {
+      const fetchSpy = preview({ title: 'Casque', image: 'https://i/c.jpg' });
+      component.openGiftModal();
+      component.newGift.url = 'https://boutique.fr/casque';
+
+      await component.onUrlPaste();
+
+      expect(fetchSpy).toHaveBeenCalledWith(
+        `/.netlify/functions/link-preview?q=${encodeURIComponent('https://boutique.fr/casque')}`,
+        expect.anything(),
+      );
+      expect(component.newGift).toMatchObject({
+        title: 'Casque',
+        image_url: 'https://i/c.jpg',
+        image_from_link_preview: true,
+      });
+      expect(component.previewFilled()).toBe(true);
+    });
+
+    it('ne remplace pas ce qui a été saisi à la main', async () => {
+      preview({ title: 'Casque', image: 'https://i/c.jpg' });
+      component.openGiftModal();
+      Object.assign(component.newGift, {
+        url: 'https://boutique.fr/casque',
+        title: 'Mon titre',
+        image_url: 'https://moi/photo.jpg',
+        image_from_link_preview: false,
+      });
+
+      await component.onUrlPaste();
+
+      expect(component.newGift).toMatchObject({
+        title: 'Mon titre',
+        image_url: 'https://moi/photo.jpg',
+      });
+    });
+
+    it('ajoute https:// et ne relance pas pour le même lien', async () => {
+      const fetchSpy = preview({ title: 'Pull' });
+      component.openGiftModal();
+      component.newGift.url = 'www.boutique.fr/pull';
+
+      await component.onUrlPaste();
+      await component.onUrlPaste(); // ex : collage puis sortie du champ
+
+      expect(component.newGift.url).toBe('https://www.boutique.fr/pull');
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it("ne relance pas l'aperçu à l'ouverture d'une idée existante", async () => {
+      const fetchSpy = preview({ title: 'Autre' });
+      component.openGiftUpdateModal({ ...gifts[0], url: 'https://boutique.fr/zebre' });
+
+      await component.onUrlPaste();
+
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+  });
+
+  it('validates URLs before accepting them', () => {
+    expect(component.isValidUrl('https://example.com')).toBe(true);
+    expect(component.isValidUrl('not-a-url')).toBe(false);
+    expect(component.isValidUrl('')).toBe(false);
+    expect(component.isValidUrl(undefined)).toBe(false);
+  });
+
+  it('marks a gift as purchased and toggles it back', async () => {
+    const event = new Event('click');
+
+    await component.togglePurchased(event, gifts[0]);
+    expect(supabaseMock['setGiftPurchased']).toHaveBeenCalledWith('g1', true);
+    expect(component.gifts().find((g) => g.id === 'g1')?.is_purchased).toBe(true);
+
+    const purchased = { ...gifts[0], is_purchased: true };
+    await component.togglePurchased(event, purchased);
+    expect(supabaseMock['setGiftPurchased']).toHaveBeenCalledWith('g1', false);
+  });
+
+  it('marks a gift as favorite and toggles it back', async () => {
+    const event = new Event('click');
+
+    await component.toggleImportant(event, gifts[0]);
+    expect(supabaseMock['setGiftImportant']).toHaveBeenCalledWith('g1', true);
+    expect(component.gifts().find((g) => g.id === 'g1')?.is_important).toBe(true);
+
+    const favorite = { ...gifts[0], is_important: true };
+    await component.toggleImportant(event, favorite);
+    expect(supabaseMock['setGiftImportant']).toHaveBeenCalledWith('g1', false);
+  });
+
+  it('sends the gift to the trash and moves it out of the active list', async () => {
+    const event = new Event('click');
+
+    await component.deleteGift(event, 'g1');
+
+    expect(supabaseMock['deleteGift']).toHaveBeenCalledWith('g1');
+    expect(component.gifts().find((g) => g.id === 'g1')).toBeUndefined();
+  });
+
+  it('loads the deleted gifts when opening the trash', async () => {
+    supabaseMock['getDeletedGiftsByMember'].mockResolvedValueOnce([gifts[0]]);
+
+    await component.openTrash();
+
+    expect(supabaseMock['getDeletedGiftsByMember']).toHaveBeenCalledWith('member-1');
+    expect(component.deletedGifts()).toEqual([gifts[0]]);
+  });
+
+  it('restores a gift from the trash and refreshes the active list', async () => {
+    component.deletedGifts.set([gifts[0]]);
+
+    await component.restoreGift('g1');
+
+    expect(supabaseMock['restoreGift']).toHaveBeenCalledWith('g1');
+    expect(component.deletedGifts()).toEqual([]);
+  });
+
+  it('permanently deletes a gift after confirmation', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    component.deletedGifts.set([gifts[0]]);
+
+    await component.permanentlyDeleteGift('g1');
+
+    expect(supabaseMock['permanentlyDeleteGift']).toHaveBeenCalledWith('g1');
+    expect(component.deletedGifts()).toEqual([]);
+  });
+
+  it('does not permanently delete a gift when the confirmation is cancelled', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    component.deletedGifts.set([gifts[0]]);
+
+    await component.permanentlyDeleteGift('g1');
+
+    expect(supabaseMock['permanentlyDeleteGift']).not.toHaveBeenCalled();
+  });
+
+  it('explique pourquoi une idée sans titre ne part pas', async () => {
+    component.newGift = { title: '  ' };
+    await component.saveGift();
+    expect(supabaseMock['addGift']).not.toHaveBeenCalled();
+    expect(component.giftError()).toContain('titre');
+  });
+
+  it("affiche l'erreur de la base et garde la saisie", async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    supabaseMock['addGift'].mockRejectedValue(new Error('refusé'));
+    component.newGift = { title: 'Gants' };
+    await component.saveGift();
+    expect(component.giftError()).toContain('refusé');
+    expect(component.newGift.title).toBe('Gants');
+    expect(component.isSavingGift()).toBe(false);
+  });
+
+  it('vide la corbeille après confirmation seulement', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    component.deletedGifts.set([...gifts]);
+    await component.emptyTrash();
+    expect(supabaseMock['permanentlyDeleteGifts']).not.toHaveBeenCalled();
+
+    confirmSpy.mockReturnValue(true);
+    await component.emptyTrash();
+    component.trashModal.nativeElement.showModal();
+    component.deletedGifts.set([...gifts]);
+    await component.emptyTrash();
+    expect(supabaseMock['permanentlyDeleteGifts']).toHaveBeenLastCalledWith(['g1', 'g2']);
+    expect(component.deletedGifts()).toEqual([]);
+    expect(component.trashModal.nativeElement.open).toBe(false);
+  });
+
+  it('garde la corbeille affichée si la suppression échoue', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    supabaseMock['permanentlyDeleteGifts'].mockResolvedValue(new Error('refusé'));
+    component.deletedGifts.set([...gifts]);
+    await component.emptyTrash();
+    expect(component.deletedGifts().length).toBe(2);
+  });
+
+  it('triggers the browser print dialog', () => {
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => {});
+
+    component.printList();
+
+    expect(printSpy).toHaveBeenCalled();
+  });
+});

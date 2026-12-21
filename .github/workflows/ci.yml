@@ -1,0 +1,103 @@
+# Vérifie chaque push et chaque pull request : build de production + tests unitaires.
+# Sur master, si tout est vert, le commit testé est copié sur la branche « production »,
+# la seule que Netlify met en ligne (Netlify > Build & deploy > Branches and deploy contexts).
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Installation
+        run: npm ci
+
+      # environment.ts versionné (sans clés) : suffisant pour compiler et tester
+      - name: Build de production
+        run: npx ng build --configuration production
+
+      - name: Tests unitaires
+        run: npx ng test --watch=false
+
+      - name: Fonctions Netlify (tests)
+        run: npm run test:functions
+
+      - name: Fonctions Netlify (syntaxe)
+        run: for f in netlify/functions/*.js; do node --check "$f"; done
+
+  # Parcours, mise en page et accessibilité, sur le site compilé face à un faux Supabase
+  navigateurs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - moteur: chromium
+            projets: --project=chrome --project=android
+          - moteur: firefox
+            projets: --project=firefox
+          - moteur: webkit
+            projets: --project=safari --project=iphone
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Installation
+        run: npm ci
+
+      - name: Navigateur
+        run: npx playwright install --with-deps ${{ matrix.moteur }}
+
+      - name: Build de test
+        run: npm run e2e:build
+
+      - name: Tests navigateur
+        run: npx playwright test ${{ matrix.projets }}
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: rapport-${{ matrix.moteur }}
+          path: |
+            playwright-report
+            test-results
+
+  # Mise en ligne : seulement si tous les tests ci-dessus ont réussi
+  mise-en-ligne:
+    needs: [build-and-test, navigateurs]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # Pour pousser sur la branche production
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Sans --force : refuse de revenir en arrière si un commit plus récent est déjà en ligne
+      - name: Publier le commit testé
+        run: git push origin "$GITHUB_SHA:refs/heads/production"

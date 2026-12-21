@@ -1,0 +1,936 @@
+import {
+  Component,
+  computed,
+  DestroyRef,
+  ElementRef,
+  inject,
+  OnInit,
+  signal,
+  ViewChild,
+  ChangeDetectionStrategy,
+} from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, Router } from '@angular/router';
+import { EditableGiftFields, Supabase } from '../services/supabase';
+import { Gift, GiftAdvance, GiftContribution, ReceivedGift } from '../models/gift/gift';
+import { ThemeService } from '../services/theme';
+import { isBirthdaySoon } from '../theme';
+import { GiftComment } from '../models/gift-comment/gift-comment';
+import { FormsModule } from '@angular/forms';
+import { Title } from '@angular/platform-browser';
+import { Toast } from '../services/toast';
+import { Auth } from '../services/auth';
+import { MemberSizes, SizeCategory } from '../models/member/member';
+import { euros } from '../models/purchase/purchase';
+
+@Component({
+  selector: 'app-member-list',
+  standalone: true,
+  templateUrl: './member-list-component.html',
+  styleUrl: './member-list-component.css',
+  changeDetection: ChangeDetectionStrategy.Eager,
+  imports: [FormsModule], // Ajoute FormsModule si tu veux éditer les cadeaux ici
+})
+export class MemberListComponent implements OnInit {
+  memberId = '';
+  memberName = signal('');
+  // Le profil affiché a-t-il un compte ? (sinon les idées ajoutées ne sont pas « proposées »)
+  memberHasAccount = signal(false);
+  gifts = signal<Gift[]>([]);
+  deletedGifts = signal<Gift[]>([]);
+  selectedGift = signal<Gift | null>(null);
+  @ViewChild('giftModal') giftModal!: ElementRef<HTMLDialogElement>;
+  @ViewChild('detailsModal') detailsModal!: ElementRef<HTMLDialogElement>;
+  @ViewChild('trashModal') trashModal!: ElementRef<HTMLDialogElement>;
+  private titleService = inject(Title);
+  private toastSvc = inject(Toast);
+  protected auth = inject(Auth);
+  private themeSvc = inject(ThemeService);
+  private destroyRef = inject(DestroyRef);
+  isUploading = signal(false);
+  // Premier chargement de la liste (pas les rafraîchissements après une action)
+  isLoading = signal(true);
+
+  // Anniversaire du profil dans les 7 jours : bannière + thème Anniversaire
+  birthdaySoon = signal(false);
+
+  // Sur sa propre liste : cadeaux achetés pour soi, révélés après Noël / l'anniversaire
+  receivedGifts = signal<(Gift & { received: ReceivedGift })[]>([]);
+
+  // Droits sur cette liste
+  private currentMemberId = signal('');
+  // Groupes du profil affiché : déterminent qui peut agir sur la liste
+  private memberGroupIds = signal<string[]>([]);
+  readonly isOwnList = computed(
+    () => !!this.currentMemberId() && this.auth.myProfile()?.id === this.currentMemberId(),
+  );
+  // Ajouter / modifier des idées, acheter, participer : sa liste ou celles de ses groupes
+  readonly canEdit = computed(
+    () => this.auth.canEdit() && this.auth.canActOn(this.currentMemberId(), this.memberGroupIds()),
+  );
+  // Infos acheté / participations / commentaires : jamais hors de ses groupes ni sur sa propre liste
+  readonly showStatus = computed(() => this.canEdit() && !this.isOwnList());
+  // Connecté mais hors des groupes de ce profil : lecture seule
+  readonly isOutsider = computed(
+    () => this.auth.isLoggedIn() && !!this.currentMemberId() && !this.canEdit(),
+  );
+  // Tailles & précisions : propriétaire du profil, admin de son groupe ou super-admin
+  readonly canEditInfos = computed(
+    () => this.isOwnList() || this.auth.canManage(this.memberGroupIds()),
+  );
+  // Ordre de préférence : mêmes droits que les infos du profil
+  readonly canReorder = this.canEditInfos;
+  isReordering = signal(false);
+
+  // Abonné aux mails de cette liste ? null = indisponible (sa propre liste, hors de ses groupes...)
+  isSubscribed = signal<boolean | null>(null);
+  isSavingSubscription = signal(false);
+
+  // Participations (cagnotte) : visibles comme les statuts, jamais sur sa propre liste
+  contributions = signal<GiftContribution[]>([]);
+  advances = signal<GiftAdvance[]>([]);
+  isSavingPot = signal(false); // Enregistrement en cours (avance ou remboursement)
+  protected readonly euros = euros;
+  contributionAmountDraft: number | null = null;
+  private readonly contributionsByGift = computed(() => {
+    const map = new Map<string, GiftContribution[]>();
+    for (const c of this.contributions()) {
+      map.set(c.gift_id, [...(map.get(c.gift_id) ?? []), c]);
+    }
+    return map;
+  });
+
+  // Infos du profil (tailles + précisions) affichées en haut de la liste
+  readonly sizeCategories: { key: SizeCategory; label: string; options: string[] }[] = [
+    { key: 'haut', label: '👕 Haut', options: ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL'] },
+    {
+      key: 'bas',
+      label: '👖 Pantalon',
+      options: ['34', '36', '38', '40', '42', '44', '46', '48', '50'],
+    },
+    {
+      key: 'chaussures',
+      label: '👟 Chaussures',
+      options: Array.from({ length: 14 }, (_, i) => String(35 + i)), // 35 à 48
+    },
+    { key: 'chaussettes', label: '🧦 Chaussettes', options: ['35-38', '39-42', '43-46', '47-50'] },
+  ];
+  memberSizes = signal<MemberSizes>({});
+  memberNotes = signal('');
+  hasInfos = computed(
+    () => !!this.memberNotes() || Object.values(this.memberSizes()).some((s) => s?.length),
+  );
+  isEditingInfos = signal(false);
+  sizesDraft: MemberSizes = {};
+  notesDraft = '';
+
+  // Fil de commentaires du cadeau affiché dans la modale de détails
+  comments = signal<GiftComment[]>([]);
+  newCommentContent = '';
+
+  // Objet tampon pour le nouveau cadeau (ou celui en cours de modification)
+  newGift: Partial<Gift> = {
+    title: '',
+    comment: '',
+    price: undefined,
+    url: '',
+    image_url: '',
+    is_important: false,
+    image_from_link_preview: false,
+  };
+
+  searchQuery = signal('');
+
+  filteredGifts = computed(() => {
+    const query = this.searchQuery().trim().toLowerCase();
+    if (!query) return this.gifts();
+    return this.gifts().filter(
+      (gift) =>
+        gift.title.toLowerCase().includes(query) ||
+        (gift.comment ?? '').toLowerCase().includes(query),
+    );
+  });
+
+  constructor(
+    private route: ActivatedRoute,
+    private router: Router,
+    private supabaseSvc: Supabase,
+  ) {}
+
+  ngOnInit() {
+    // Récupère l'ID passé dans l'URL (/list/ID). On s'abonne plutôt que lire le snapshot :
+    // en passant d'une liste à une autre (ex : clic sur son prénom), Angular réutilise le composant.
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      this.memberId = params.get('id') ?? '';
+      this.currentMemberId.set(this.memberId);
+      this.isEditingInfos.set(false);
+      this.isSubscribed.set(null);
+      this.searchQuery.set('');
+
+      if (this.memberId) {
+        this.isLoading.set(true);
+        this.loadMemberData();
+      } else {
+        this.isLoading.set(false);
+      }
+    });
+  }
+
+  getListTitle(name: string) {
+    if (!name) return 'Idées cadeaux';
+    return `Idées cadeaux pour ${name}`;
+  }
+
+  async loadMemberData() {
+    try {
+      // On récupère le profil (nom) et ses groupes (droits) avant tout le reste
+      const [profile, memberships] = await Promise.all([
+        this.supabaseSvc.getProfileById(this.memberId),
+        this.supabaseSvc.getMemberships(this.memberId).catch((err) => {
+          console.error(err); // Migration des groupes pas encore passée
+          return [];
+        }),
+      ]);
+      this.memberGroupIds.set(memberships.map((m) => m.group_id));
+      this.memberName.set(profile?.name || 'Inconnu');
+      this.memberHasAccount.set(!!profile?.user_id);
+      this.memberSizes.set(profile?.sizes ?? {});
+      this.memberNotes.set(profile?.notes ?? '');
+      this.titleService.setTitle(this.getListTitle(this.memberName()));
+
+      this.birthdaySoon.set(isBirthdaySoon(profile?.birthday));
+      this.themeSvc.setOverride(this.birthdaySoon() ? 'birthday' : null);
+
+      // On récupère les cadeaux liés à ce membre
+      // (les idées proposées par d'autres sont filtrées par la base sur sa propre liste)
+      let data = await this.supabaseSvc.getGiftsByMember(this.memberId);
+
+      // Sa propre liste : les cadeaux révélés partent dans la section « Reçus ».
+      // La base renvoie leurs détails complets, y compris les idées proposées qui étaient cachées.
+      if (this.isOwnList()) {
+        const received = await this.supabaseSvc.getReceivedGifts(this.memberId).catch((err) => {
+          console.error(err); // Migration SQL pas encore passée : on garde la liste telle quelle
+          return [] as ReceivedGift[];
+        });
+        const receivedIds = new Set(received.map((r) => r.gift_id));
+        this.receivedGifts.set(
+          received.map((r) => ({
+            id: r.gift_id,
+            created_at: r.created_at,
+            member_id: this.memberId,
+            title: r.title,
+            comment: r.comment ?? undefined,
+            url: r.url ?? undefined,
+            price: r.price ?? undefined,
+            image_url: r.image_url ?? '',
+            quantity: r.quantity ?? 1,
+            proposed_by: r.proposed_by,
+            is_important: false,
+            image_from_link_preview: false,
+            is_purchased: true,
+            received: r,
+          })),
+        );
+        data = data.filter((g) => !receivedIds.has(g.id!));
+      } else {
+        this.receivedGifts.set([]);
+      }
+
+      // Infos acheté / participations : la base ne les renvoie qu'aux personnes autorisées
+      if (this.showStatus()) {
+        const [statuses, contributions, advances, subscriptions] = await Promise.all([
+          this.supabaseSvc.getGiftStatuses(this.memberId),
+          this.supabaseSvc.getContributions(this.memberId).catch((err) => {
+            console.error(err); // Migration SQL pas encore passée
+            return [] as GiftContribution[];
+          }),
+          this.supabaseSvc.getAdvances(this.memberId).catch((err) => {
+            console.error(err); // Migration SQL pas encore passée
+            return [] as GiftAdvance[];
+          }),
+          this.supabaseSvc.getMySubscriptions().catch((err) => {
+            console.error(err); // Migration SQL pas encore passée
+            return null;
+          }),
+        ]);
+        this.isSubscribed.set(subscriptions && subscriptions.includes(this.memberId));
+        const byId = new Map(statuses.map((s) => [s.gift_id, s]));
+        for (const gift of data) {
+          gift.is_purchased = byId.get(gift.id!)?.is_purchased ?? false;
+        }
+        this.contributions.set(contributions);
+        this.advances.set(advances);
+      } else {
+        this.contributions.set([]);
+        this.advances.set([]);
+        this.isSubscribed.set(null);
+      }
+
+      this.gifts.set(this.sortGifts(data));
+    } catch (err) {
+      console.error(err);
+      this.toastSvc.show('Erreur lors du chargement des données', 'error');
+    } finally {
+      this.isLoading.set(false);
+    }
+  }
+
+  async toggleSubscription() {
+    if (this.isSavingSubscription()) return;
+    const subscribe = !this.isSubscribed();
+    this.isSavingSubscription.set(true);
+    try {
+      await this.supabaseSvc.setSubscriptions([this.memberId], subscribe);
+      this.isSubscribed.set(subscribe);
+      this.toastSvc.show(
+        subscribe
+          ? 'Cette liste sera dans ton récapitulatif du soir 🔔'
+          : 'Tu ne recevras plus de mail pour cette liste',
+      );
+    } catch (err) {
+      console.error(err);
+      this.toastSvc.show("Erreur lors de l'enregistrement de l'abonnement", 'error');
+    } finally {
+      this.isSavingSubscription.set(false);
+    }
+  }
+
+  startEditingInfos() {
+    this.sizesDraft = structuredClone(this.memberSizes());
+    this.notesDraft = this.memberNotes();
+    this.isEditingInfos.set(true);
+  }
+
+  cancelEditingInfos() {
+    this.isEditingInfos.set(false);
+  }
+
+  isSizeSelected(category: SizeCategory, size: string): boolean {
+    return this.sizesDraft[category]?.includes(size) ?? false;
+  }
+
+  toggleSize(category: SizeCategory, size: string) {
+    const current = this.sizesDraft[category] ?? [];
+    const options = this.sizeCategories.find((c) => c.key === category)!.options;
+    const next = current.includes(size) ? current.filter((s) => s !== size) : [...current, size];
+    // On garde l'ordre des options (S, M, L... plutôt que l'ordre de clic)
+    this.sizesDraft[category] = next.sort((a, b) => options.indexOf(a) - options.indexOf(b));
+  }
+
+  async saveInfos() {
+    const notes = this.notesDraft.trim();
+    // On ne stocke pas les catégories vides
+    const sizes: MemberSizes = {};
+    for (const { key } of this.sizeCategories) {
+      if (this.sizesDraft[key]?.length) sizes[key] = this.sizesDraft[key];
+    }
+
+    const { error } = await this.supabaseSvc.updateProfile(this.memberId, {
+      sizes,
+      notes: notes || null,
+    });
+    if (error) {
+      console.error(error);
+      this.toastSvc.show("Erreur lors de l'enregistrement des infos", 'error');
+      return;
+    }
+    this.memberSizes.set(sizes);
+    this.memberNotes.set(notes);
+    this.isEditingInfos.set(false);
+    this.toastSvc.show('Infos enregistrées');
+  }
+
+  openGiftModal() {
+    this.giftError.set('');
+    this.newGift = {
+      member_id: this.memberId,
+      title: '',
+      comment: '',
+      url: '',
+      is_important: false,
+      image_url: '',
+      quantity: 1,
+    };
+    this.lastPreviewedUrl = '';
+    this.previewFilled.set(false);
+    this.giftModal.nativeElement.showModal();
+  }
+
+  openGiftUpdateModal(gift: Gift) {
+    this.newGift = { ...gift };
+    // Lien déjà enregistré : pas de nouvel aperçu tant qu'on ne le change pas
+    this.lastPreviewedUrl = gift.url?.trim() ?? '';
+    this.giftError.set('');
+    this.previewFilled.set(false);
+    this.giftModal.nativeElement.showModal();
+  }
+
+  closeGiftModal() {
+    this.giftModal.nativeElement.close();
+    this.newGift = {};
+  }
+
+  openDetailsModal(gift: Gift) {
+    this.selectedGift.set(gift);
+    this.contributionAmountDraft = null;
+    this.comments.set([]);
+    this.newCommentContent = '';
+    this.detailsModal.nativeElement.showModal();
+    // Le contenu n'est rendu qu'après : on place ensuite le focus sur le titre, en haut,
+    // plutôt que sur un bouton ou un champ plus bas (défilement / zoom automatique sur mobile)
+    setTimeout(() => {
+      const dialog = this.detailsModal.nativeElement;
+      dialog.querySelector<HTMLElement>('.details-title')?.focus({ preventScroll: true });
+      dialog.querySelector('.modal-content')?.scrollTo({ top: 0 });
+    });
+    if (this.showStatus()) {
+      this.loadComments(gift.id!);
+    }
+  }
+
+  closeDetailsModal() {
+    this.detailsModal.nativeElement.close();
+    this.selectedGift.set(null);
+  }
+
+  async loadComments(giftId: string) {
+    try {
+      const data = await this.supabaseSvc.getCommentsByGift(giftId);
+      // On ignore la réponse si l'utilisateur a changé de cadeau entre-temps
+      if (this.selectedGift()?.id === giftId) {
+        this.comments.set(data);
+      }
+    } catch (err) {
+      console.error(err);
+      this.toastSvc.show('Erreur lors du chargement des commentaires', 'error');
+    }
+  }
+
+  async addComment() {
+    const gift = this.selectedGift();
+    const author = this.auth.displayName();
+    const content = this.newCommentContent.trim();
+    if (!gift?.id || !author || !content) return;
+
+    try {
+      const created = await this.supabaseSvc.addComment({ gift_id: gift.id, author, content });
+      this.comments.update((current) => [...current, created]);
+      this.newCommentContent = '';
+    } catch (err) {
+      console.error(err);
+      this.toastSvc.show("Erreur lors de l'ajout du commentaire", 'error');
+    }
+  }
+
+  canDeleteComment(comment: GiftComment): boolean {
+    const userId = this.auth.session()?.user.id;
+    return this.auth.isAdmin() || (!!userId && comment.user_id === userId);
+  }
+
+  async deleteComment(id: string) {
+    const error = await this.supabaseSvc.deleteComment(id);
+    if (error) {
+      this.toastSvc.show('Erreur lors de la suppression du commentaire', 'error');
+      return;
+    }
+    this.comments.update((current) => current.filter((c) => c.id !== id));
+  }
+
+  formatCommentDate(dateString?: string): string {
+    if (!dateString) return '';
+    return new Intl.DateTimeFormat('fr-FR', {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(dateString));
+  }
+
+  // Affiché dans la fenêtre d'ajout, sous les champs
+  giftError = signal('');
+  isSavingGift = signal(false);
+
+  async saveGift() {
+    if (this.isSavingGift()) return; // Double clic : un seul ajout
+    this.giftError.set('');
+    if (!this.newGift.title?.trim()) {
+      this.giftError.set('Donne un titre à ton idée pour pouvoir l’enregistrer.');
+      document.getElementById('gift-title')?.focus();
+      return;
+    }
+
+    // Uniquement les champs modifiables (jamais « acheté », protégé côté base)
+    const giftData: EditableGiftFields = {
+      title: this.newGift.title,
+      comment: this.newGift.comment,
+      url: this.newGift.url,
+      price: this.newGift.price,
+      image_url: this.newGift.image_url,
+      is_important: this.newGift.is_important ?? false,
+      image_from_link_preview: this.newGift.image_from_link_preview ?? false,
+      quantity: Math.min(99, Math.max(1, Math.round(Number(this.newGift.quantity) || 1))),
+    };
+    const isUpdate = !!this.newGift.id;
+
+    // On ajoute l'URL seulement si elle passe le test
+    if (!this.isValidUrl(this.newGift.url)) {
+      giftData.url = '';
+      if (giftData.image_from_link_preview) {
+        giftData.image_url = '';
+      }
+    }
+
+    this.isSavingGift.set(true);
+    try {
+      if (this.newGift.id) {
+        // MODIFICATION
+        await this.supabaseSvc.updateGift(this.newGift.id, giftData);
+      } else {
+        // AJOUT
+        await this.supabaseSvc.addGift({ ...giftData, member_id: this.memberId });
+      }
+      this.closeGiftModal();
+      await this.loadMemberData(); // Rafraîchit la liste dans tous les cas
+      this.toastSvc.show(isUpdate ? 'Cadeau modifié' : 'Cadeau ajouté');
+    } catch (err: any) {
+      console.error(err);
+      const reason = err?.message ? ` (${err.message})` : '';
+      this.giftError.set(`L’enregistrement a échoué${reason}. Réessaie dans un instant.`);
+    } finally {
+      this.isSavingGift.set(false);
+    }
+  }
+
+  onBackdropClick(event: MouseEvent) {
+    const dialogElement = event.target as HTMLDialogElement;
+    if (dialogElement.tagName !== 'DIALOG') return;
+
+    dialogElement.close();
+    if (dialogElement === this.giftModal?.nativeElement) {
+      this.newGift = {};
+    }
+    if (dialogElement === this.detailsModal?.nativeElement) {
+      this.selectedGift.set(null);
+    }
+  }
+
+  // Suppression douce : le cadeau part à la corbeille
+  async deleteGift(event: Event, id: string) {
+    event.stopPropagation(); // Empêche de déclencher d'autres clics
+    const error = await this.supabaseSvc.deleteGift(id);
+    if (error) {
+      this.toastSvc.show('Erreur lors de la suppression', 'error');
+      return;
+    }
+    this.gifts.update((current) => current.filter((g) => g.id !== id));
+    this.toastSvc.show('Cadeau envoyé à la corbeille');
+  }
+
+  async openTrash() {
+    try {
+      const deleted = await this.supabaseSvc.getDeletedGiftsByMember(this.memberId);
+      this.deletedGifts.set(deleted);
+    } catch (err) {
+      console.error(err);
+      this.toastSvc.show('Erreur lors du chargement de la corbeille', 'error');
+      return;
+    }
+    this.trashModal.nativeElement.showModal();
+  }
+
+  closeTrash() {
+    this.trashModal.nativeElement.close();
+  }
+
+  private closeTrashIfEmpty() {
+    if (this.deletedGifts().length === 0) this.closeTrash();
+  }
+
+  async restoreGift(id: string) {
+    const error = await this.supabaseSvc.restoreGift(id);
+    if (error) {
+      this.toastSvc.show('Erreur lors de la restauration', 'error');
+      return;
+    }
+    this.deletedGifts.update((current) => current.filter((g) => g.id !== id));
+    this.toastSvc.show('Cadeau restauré');
+    this.closeTrashIfEmpty();
+    await this.loadMemberData();
+  }
+
+  async permanentlyDeleteGift(id: string) {
+    const confirmDelete = confirm(
+      'Supprimer définitivement ce cadeau ? Cette action est irréversible.',
+    );
+    if (!confirmDelete) return;
+
+    const error = await this.supabaseSvc.permanentlyDeleteGift(id);
+    if (error) {
+      this.toastSvc.show('Erreur lors de la suppression définitive', 'error');
+      return;
+    }
+    this.deletedGifts.update((current) => current.filter((g) => g.id !== id));
+    this.toastSvc.show('Cadeau supprimé définitivement');
+    this.closeTrashIfEmpty();
+  }
+
+  async emptyTrash() {
+    const ids = this.deletedGifts().map((g) => g.id!);
+    if (
+      !confirm(
+        `Supprimer définitivement tout le contenu de la corbeille (${ids.length}) ? Cette action est irréversible.`,
+      )
+    ) {
+      return;
+    }
+
+    const error = await this.supabaseSvc.permanentlyDeleteGifts(ids);
+    if (error) {
+      console.error(error);
+      this.toastSvc.show('Erreur lors de la suppression définitive', 'error');
+      return;
+    }
+    this.deletedGifts.set([]);
+    this.toastSvc.show('Corbeille vidée');
+    this.closeTrashIfEmpty();
+  }
+
+  async togglePurchased(event: Event, gift: Gift) {
+    event.stopPropagation();
+    if (!gift.id) return;
+
+    await this.setPurchased(gift.id, !gift.is_purchased, true);
+  }
+
+  // withUndo : affiche un toast « Annuler » pour rattraper un clic accidentel
+  private async setPurchased(giftId: string, value: boolean, withUndo: boolean) {
+    const { error } = await this.supabaseSvc.setGiftPurchased(giftId, value);
+    if (error) {
+      this.toastSvc.show('Erreur lors de la mise à jour', 'error');
+      return;
+    }
+    this.patchGiftLocally(giftId, { is_purchased: value });
+
+    if (withUndo) {
+      this.toastSvc.show(value ? 'Marqué comme acheté' : 'Plus marqué comme acheté', 'success', {
+        label: 'Annuler',
+        run: () => this.setPurchased(giftId, !value, false),
+      });
+    }
+  }
+
+  formatShortDate(dateString: string): string {
+    return new Intl.DateTimeFormat('fr-FR', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(new Date(dateString));
+  }
+
+  async toggleImportant(event: Event, gift: Gift) {
+    event.stopPropagation();
+    if (!gift.id) return;
+
+    const nextValue = !gift.is_important;
+    const { error } = await this.supabaseSvc.setGiftImportant(gift.id, nextValue);
+    if (error) {
+      this.toastSvc.show('Erreur lors de la mise à jour', 'error');
+      return;
+    }
+    this.patchGiftLocally(gift.id, { is_important: nextValue });
+  }
+
+  // Tri : achetés à la fin, puis l'ordre de préférence choisi par le titulaire,
+  // puis (pour les idées pas encore classées) favoris d'abord, puis par titre
+  private sortGifts(gifts: Gift[]): Gift[] {
+    return [...gifts].sort((a, b) => {
+      if (!!a.is_purchased !== !!b.is_purchased) {
+        return a.is_purchased ? 1 : -1;
+      }
+      const pa = a.position ?? Number.POSITIVE_INFINITY;
+      const pb = b.position ?? Number.POSITIVE_INFINITY;
+      if (pa !== pb) return pa - pb;
+      if (a.is_important !== b.is_important) {
+        return a.is_important ? -1 : 1;
+      }
+      return a.title.localeCompare(b.title);
+    });
+  }
+
+  // --- Ordre de préférence ---
+
+  toggleReordering() {
+    this.isReordering.update((v) => !v);
+    if (this.isReordering()) this.searchQuery.set(''); // On classe toute la liste
+  }
+
+  // Déplace une idée d'un cran (-1 : plus haut, +1 : plus bas) puis enregistre tout l'ordre
+  async moveGift(event: Event, gift: Gift, direction: -1 | 1) {
+    event.stopPropagation();
+    const ordered = [...this.gifts()];
+    const index = ordered.findIndex((g) => g.id === gift.id);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= ordered.length) return;
+    if (!!ordered[target].is_purchased !== !!gift.is_purchased) return; // On ne mélange pas avec les achetés
+
+    [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
+    const previous = this.gifts();
+    this.gifts.set(ordered.map((g, i) => ({ ...g, position: i + 1 })));
+
+    try {
+      await this.supabaseSvc.reorderGifts(
+        this.memberId,
+        ordered.map((g) => g.id!),
+      );
+    } catch (err) {
+      console.error(err);
+      this.gifts.set(previous);
+      this.toastSvc.show("Impossible d'enregistrer l'ordre", 'error');
+    }
+  }
+
+  // --- Participations ---
+
+  contributionsFor(giftId: string | undefined): GiftContribution[] {
+    return giftId ? (this.contributionsByGift().get(giftId) ?? []) : [];
+  }
+
+  myContribution(giftId: string | undefined): GiftContribution | undefined {
+    return this.contributionsFor(giftId).find((c) => c.is_mine);
+  }
+
+  contributionTotal(giftId: string | undefined): number {
+    return this.contributionsFor(giftId).reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
+  }
+
+  // Objectif de la cagnotte : prix × quantité (null si le prix est inconnu)
+  potGoal(gift: Gift): number | null {
+    return gift.price ? gift.price * (gift.quantity ?? 1) : null;
+  }
+
+  potRemaining(gift: Gift): number {
+    return Math.max((this.potGoal(gift) ?? 0) - this.contributionTotal(gift.id), 0);
+  }
+
+  potPercent(gift: Gift): number {
+    const goal = this.potGoal(gift);
+    return goal ? Math.min(Math.round((this.contributionTotal(gift.id) / goal) * 100), 100) : 0;
+  }
+
+  advanceFor(giftId: string | undefined): GiftAdvance | undefined {
+    return this.advances().find((a) => a.gift_id === giftId);
+  }
+
+  async setAdvance(gift: Gift, advance: boolean) {
+    await this.savePot(
+      () => this.supabaseSvc.setAdvance(gift.id!, advance),
+      advance ? "C'est noté : tu avances l'argent 💳" : "Tu n'avances plus l'argent",
+    );
+  }
+
+  async setReimbursed(c: GiftContribution, checkbox: HTMLInputElement) {
+    const reimbursed = checkbox.checked;
+    const saved = await this.savePot(
+      () => this.supabaseSvc.setReimbursed(c.gift_id, c.user_id!, reimbursed),
+      reimbursed ? `${c.contributor_name} t'a remboursé` : 'Remboursement annulé',
+    );
+    if (!saved) checkbox.checked = !reimbursed;
+  }
+
+  // Enregistre puis recharge la cagnotte ; en cas de refus, affiche la raison donnée par la base
+  private async savePot(save: () => Promise<void>, message: string): Promise<boolean> {
+    this.isSavingPot.set(true);
+    try {
+      await save();
+      this.toastSvc.show(message);
+      return true;
+    } catch (err: any) {
+      console.error(err);
+      this.toastSvc.show(err?.message ?? "Erreur lors de l'enregistrement", 'error');
+      return false;
+    } finally {
+      // Même après un refus : quelqu'un d'autre a pu changer la cagnotte entre-temps
+      await this.reloadPot().catch((err) => console.error(err));
+      this.isSavingPot.set(false);
+    }
+  }
+
+  private async reloadPot() {
+    const [contributions, advances] = await Promise.all([
+      this.supabaseSvc.getContributions(this.memberId),
+      this.supabaseSvc.getAdvances(this.memberId),
+    ]);
+    this.contributions.set(contributions);
+    this.advances.set(advances);
+  }
+
+  async contribute(gift: Gift) {
+    if (!gift.id) return;
+    const raw = this.contributionAmountDraft;
+    const amount =
+      raw === null || raw === undefined || (raw as unknown) === '' ? null : Number(raw);
+    if (amount !== null && (!Number.isFinite(amount) || amount <= 0)) {
+      this.toastSvc.show('Montant invalide', 'error');
+      return;
+    }
+    const isUpdate = !!this.myContribution(gift.id);
+    try {
+      await this.supabaseSvc.contributeToGift(gift.id, amount);
+      this.contributions.set(await this.supabaseSvc.getContributions(this.memberId));
+      this.contributionAmountDraft = null;
+      this.toastSvc.show(isUpdate ? 'Participation modifiée' : 'Participation enregistrée 👥');
+    } catch (err: any) {
+      console.error(err);
+      this.toastSvc.show(err?.message ?? "Impossible d'enregistrer la participation", 'error');
+    }
+  }
+
+  async withdrawContribution(gift: Gift) {
+    if (!gift.id) return;
+    try {
+      await this.supabaseSvc.withdrawContribution(gift.id);
+      this.contributions.update((list) =>
+        list.filter((c) => !(c.gift_id === gift.id && c.is_mine)),
+      );
+      this.toastSvc.show('Participation retirée');
+    } catch (err) {
+      console.error(err);
+      this.toastSvc.show('Impossible de retirer la participation', 'error');
+    }
+  }
+
+  // Met à jour un cadeau localement (liste + modale de détails si ouverte) sans tout recharger
+  private patchGiftLocally(giftId: string, patch: Partial<Gift>) {
+    this.gifts.update((current) =>
+      this.sortGifts(current.map((g) => (g.id === giftId ? { ...g, ...patch } : g))),
+    );
+    if (this.selectedGift()?.id === giftId) {
+      this.selectedGift.update((g) => (g ? { ...g, ...patch } : g));
+    }
+  }
+
+  printList() {
+    window.print();
+  }
+
+  // Aperçu automatique du lien : titre et photo
+  isSearching = signal(false);
+  previewFilled = signal(false); // ✨ : l'aperçu a rempli au moins un champ
+  private lastPreviewedUrl = '';
+
+  // Au collage, la valeur du champ n'est pas encore à jour : on attend le tour suivant
+  onUrlPasted() {
+    setTimeout(() => this.onUrlPaste());
+  }
+
+  async onUrlPaste() {
+    let url = this.newGift.url?.trim() ?? '';
+    // « www.boutique.fr/produit » collé sans https://
+    if (url && !/^https?:\/\//i.test(url) && /^[\w-]+(\.[\w-]+)+/.test(url)) {
+      url = `https://${url}`;
+      this.newGift.url = url;
+    }
+    // Pas de nouvel appel pour le même lien (collage puis sortie du champ)
+    if (!this.isValidUrl(url) || url === this.lastPreviewedUrl) return;
+    this.lastPreviewedUrl = url;
+
+    this.isSearching.set(true);
+    this.previewFilled.set(false);
+
+    try {
+      // Relais Netlify : la clé LinkPreview reste côté serveur, réservé aux comptes connectés
+      const token = this.auth.session()?.access_token;
+      const response = await fetch(
+        `/.netlify/functions/link-preview?q=${encodeURIComponent(url)}`,
+        {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        },
+      );
+      // Le lien a changé pendant la recherche : on ignore cette réponse
+      if (!response.ok || this.newGift.url?.trim() !== url) return;
+
+      const data: { title?: string | null; image?: string | null } = await response.json();
+      let filled = false;
+
+      // On ne remplace jamais ce que la personne a saisi elle-même :
+      // photo envoyée à la main, titre déjà renseigné
+      if (data.image && (!this.newGift.image_url || this.newGift.image_from_link_preview)) {
+        this.newGift.image_url = data.image;
+        this.newGift.image_from_link_preview = true;
+        filled = true;
+      }
+      if (data.title && !this.newGift.title?.trim()) {
+        this.newGift.title = data.title;
+        filled = true;
+      }
+      this.previewFilled.set(filled);
+    } catch (err) {
+      console.error(err); // Pas d'aperçu : la personne remplit à la main
+    } finally {
+      this.isSearching.set(false);
+    }
+  }
+
+  isValidUrl(url: string | undefined): boolean {
+    if (!url || url.trim() === '') return false;
+    try {
+      new URL(url); // Tente de construire l'URL
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  formatDateFr(dateString: string): string {
+    if (!dateString) return '';
+
+    const date = new Date(dateString);
+
+    // Configuration du formatage en français
+    const formatter = new Intl.DateTimeFormat('fr-FR', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
+
+    const formattedDate = formatter.format(date);
+
+    // Optionnel : Mettre la première lettre en majuscule (Lundi...)
+    return formattedDate.charAt(0).toUpperCase() + formattedDate.slice(1);
+  }
+
+  async onFileSelected(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    input.value = ''; // Permet de reprendre le même fichier pour une autre idée
+    const gift = this.newGift; // La fenêtre peut servir à une autre idée avant la fin de l'envoi
+
+    try {
+      this.isUploading.set(true);
+
+      // 1. Upload vers le bucket
+      const publicUrl = await this.supabaseSvc.uploadGiftImage(file);
+
+      // 2. Mise à jour de l'URL
+      gift.image_url = publicUrl;
+
+      // 3. CRUCIAL : On indique que l'image est maintenant MANUELLE
+      // Cela "écrase" l'état précédent du LinkPreview
+      gift.image_from_link_preview = false;
+
+      this.isUploading.set(false);
+    } catch (err) {
+      console.error("Échec de l'upload immédiat :", err);
+      this.isUploading.set(false);
+      this.toastSvc.show("Erreur lors de l'envoi de l'image.", 'error');
+    }
+  }
+
+  ngOnDestroy() {
+    // Remet le titre d'origine de ton app
+    this.titleService.setTitle('Idées Cadeaux');
+    this.themeSvc.setOverride(null); // Retour au thème de la date
+  }
+}

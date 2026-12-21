@@ -1,0 +1,240 @@
+<div class="landing-container">
+  <header>
+    <h1>Idées Cadeaux</h1>
+    <p>Sélectionnez un profil pour voir sa liste</p>
+    @if (auth.isAdmin()) {
+      <div class="header-admin-actions">
+        <button class="btn-trash" (click)="openGroupsModal()">👥 Groupes</button>
+        <button class="btn-trash" (click)="openTrash()">🗑️ Corbeille</button>
+      </div>
+    }
+  </header>
+
+  @if (hasNoGroup()) {
+    <p class="mode-banner">
+      👋 Tu ne fais encore partie d'aucun groupe. Demande à l'admin de t'ajouter à ta famille ou à tes amis
+      pour voir leurs listes.
+    </p>
+  }
+
+  @if (canAddSomewhere() && pendingClaims().length) {
+    <section class="claims-panel">
+      <h2>🔔 Demandes de profil en attente</h2>
+      <p class="account-status">
+        Vérifie que l'adresse correspond bien à la personne avant d'accepter : elle aura accès aux listes de ses groupes.
+      </p>
+      @for (claim of pendingClaims(); track claim.id) {
+        <div class="trash-item">
+          <span>
+            <strong>{{ claim.email ?? 'Adresse inconnue' }}</strong>
+            demande le profil <strong>{{ claim.profile_name }}</strong>
+          </span>
+          <div class="trash-actions">
+            <button class="btn-save" (click)="decideClaim(claim, true)">Accepter</button>
+            <button class="btn-cancel" (click)="decideClaim(claim, false)">Refuser</button>
+          </div>
+        </div>
+      }
+    </section>
+  }
+
+  @if (isLoading()) {
+    <div class="loader-container">
+      <div class="spinner"></div>
+      <p>Chargement des profils...</p>
+    </div>
+  } @else {
+    @for (section of sections(); track section.id ?? section.name) {
+      <section class="profile-section">
+        @if (showSectionTitles() && section.name) {
+          <h2 class="section-title">{{ section.name }}</h2>
+        }
+
+        <div class="grid-container">
+          @for (member of section.members; track member.id) {
+            <div class="card profile">
+              @if (canEditMember(member)) {
+                <button class="edit-btn" [attr.aria-label]="'Modifier le profil de ' + member.name" (click)="editMember($event, member)">
+                  &#8942;
+                </button>
+              }
+              @if (auth.isAdmin()) {
+                <button class="delete-btn" [attr.aria-label]="'Supprimer le profil de ' + member.name" (click)="deleteMember($event, member.id)">
+                  &times;
+                </button>
+              }
+
+              <div class="avatar-container">
+                @if (member.avatar_url) {
+                  <img [attr.loading]="$index < 3 ? null : 'lazy'" [src]="member.avatar_url" class="profile-img" alt="" width="250" height="250">
+                } @else {
+                  <div class="initial" aria-hidden="true" [style.background-color]="getAvatarColor(member)">{{ member.name.charAt(0) }}</div>
+                }
+              </div>
+
+              <a class="name profile-link" [routerLink]="['/list', member.id]">{{ member.name }}{{ isMe(member) ? ' (moi)' : '' }}</a>
+              @if (auth.isAdmin()) {
+                <span class="account-status">{{ member.user_id ? '🔗 Compte associé' : 'Aucun compte' }}</span>
+              }
+            </div>
+          }
+
+          @if (section.canAdd) {
+            <button type="button" class="card add-card" (click)="openAddModal(section.id)">
+              <span class="icon-plus" aria-hidden="true">+</span>
+              <span class="name">Ajouter</span>
+            </button>
+          }
+        </div>
+      </section>
+    }
+  }
+</div>
+
+<dialog #profileModal class="modal" (click)="onBackdropClick($event)">
+  <div class="modal-content">
+    <h2 tabindex="-1" autofocus>{{ selectedMember.id ? 'Modifier le Profil' : 'Nouveau Profil' }}</h2>
+
+    <div class="form-group">
+      <label for="profile-name">Prénom</label>
+      <input id="profile-name" type="text" [(ngModel)]="selectedMember.name" placeholder="Prénom" required>
+    </div>
+
+    <div class="form-group">
+      <span>Anniversaire</span>
+      <app-birthday-input [(value)]="selectedMember.birthday" />
+    </div>
+
+    <div class="form-group">
+      <label for="profile-photo">Photo de profil</label>
+      <div class="file-upload">
+        <input #photoInput id="profile-photo" type="file" [disabled]="isUploading()" (change)="onFileSelected($event)" accept="image/*">
+      </div>
+    </div>
+
+    @if (editableGroups().length) {
+      <div class="form-group">
+        <span>Groupes</span>
+        <div class="group-choices">
+          @for (group of editableGroups(); track group.id) {
+            <div class="group-choice">
+              @if (auth.isAdmin()) {
+                <span>{{ group.name }}</span>
+                <select [(ngModel)]="groupDraft[group.id]" [attr.aria-label]="'Rôle dans ' + group.name">
+                  <option value="none">—</option>
+                  <option value="member">Membre</option>
+                  <option value="admin">Admin du groupe</option>
+                </select>
+              } @else {
+                <label class="group-checkbox">
+                  <input
+                    type="checkbox"
+                    [checked]="groupDraft[group.id] !== 'none'"
+                    [disabled]="isGroupChoiceLocked(group.id)"
+                    (change)="toggleGroup(group.id, $any($event.target).checked)">
+                  {{ group.name }}
+                  @if (groupDraft[group.id] === 'admin') {
+                    <small>(admin)</small>
+                  }
+                </label>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    @if (auth.isAdmin() && selectedMember.id) {
+      <div class="form-group">
+        <span>Compte associé</span>
+        @if (selectedMember.user_id) {
+          <button class="btn-cancel" (click)="unlinkAccount()">Dissocier le compte</button>
+        } @else {
+          <span class="account-status">Aucun compte : le profil peut être choisi à l'inscription</span>
+        }
+      </div>
+    }
+
+    <div class="modal-actions">
+      <button class="btn-cancel" (click)="closeModal()">Annuler</button>
+      <button class="btn-save" (click)="saveProfile()" [disabled]="!selectedMember.name || isUploading()">
+        {{ isUploading() ? 'Envoi de la photo…' : selectedMember.id ? 'Enregistrer' : 'Ajouter' }}
+      </button>
+    </div>
+  </div>
+</dialog>
+
+<dialog #groupsModal class="modal" (click)="onBackdropClick($event)">
+  <div class="modal-content">
+    <h2 tabindex="-1" autofocus>Groupes</h2>
+
+    @if (groups().length === 0) {
+      <p class="account-status">Aucun groupe pour le moment.</p>
+    } @else {
+      @for (group of groups(); track group.id) {
+        <div class="trash-item group-row">
+          <input
+            type="text"
+            [(ngModel)]="groupNameDrafts[group.id]"
+            (keydown.enter)="renameGroup(group)"
+            aria-label="Nom du groupe">
+          <span class="account-status">{{ memberCount(group.id) }} profil(s)</span>
+          <div class="trash-actions">
+            @if (groupNameDrafts[group.id]?.trim() && groupNameDrafts[group.id].trim() !== group.name) {
+              <button class="btn-save" (click)="renameGroup(group)">Renommer</button>
+            }
+            <button class="btn-cancel" (click)="deleteGroup(group)">Supprimer</button>
+          </div>
+        </div>
+      }
+    }
+
+    <div class="form-group new-group">
+      <label for="new-group">Nouveau groupe</label>
+      <div class="group-row">
+        <input
+          id="new-group"
+          type="text"
+          [(ngModel)]="newGroupName"
+          (keydown.enter)="createGroup()"
+          placeholder="Ex : Amis, Belle-famille...">
+        <button class="btn-save" [disabled]="!newGroupName.trim()" (click)="createGroup()">Créer</button>
+      </div>
+    </div>
+
+    <p class="account-status">
+      Pour ajouter quelqu'un à un groupe, modifie son profil (⋮) et coche ses groupes.
+    </p>
+
+    <div class="modal-actions">
+      <button class="btn-cancel" (click)="closeGroupsModal()">Fermer</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog #trashModal class="modal" (click)="onBackdropClick($event)">
+  <div class="modal-content">
+    <h2 tabindex="-1" autofocus>Corbeille</h2>
+
+    @if (deletedMembers().length === 0) {
+      <p>Aucun profil dans la corbeille.</p>
+    } @else {
+      @for (member of deletedMembers(); track member.id) {
+        <div class="trash-item">
+          <span class="name">{{ member.name }}</span>
+          <div class="trash-actions">
+            <button class="btn-save" (click)="restoreMember(member.id)">Restaurer</button>
+            <button class="btn-cancel" (click)="permanentlyDeleteMember(member.id)">Supprimer déf.</button>
+          </div>
+        </div>
+      }
+    }
+
+    <div class="modal-actions">
+      @if (deletedMembers().length > 0) {
+        <button class="btn-cancel trash-empty" (click)="emptyTrash()">🗑️ Tout supprimer</button>
+      }
+      <button class="btn-cancel" (click)="closeTrash()">Fermer</button>
+    </div>
+  </div>
+</dialog>

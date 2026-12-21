@@ -1,0 +1,616 @@
+<div class="list-container">
+  <header class="list-header">
+    <h1>{{ getListTitle(memberName()) }}</h1>
+    @if (!isLoading()) {
+    <div class="header-actions">
+      @if (canReorder() && gifts().length > 1) {
+        <button
+          class="btn-year"
+          [class.active]="isReordering()"
+          [attr.aria-pressed]="isReordering()"
+          (click)="toggleReordering()">
+          {{ isReordering() ? '✓ Terminer' : '↕️ Réorganiser' }}
+        </button>
+      }
+      @if (showStatus() && isSubscribed() !== null) {
+        <button
+          class="btn-year"
+          [class.active]="isSubscribed()"
+          [attr.aria-pressed]="isSubscribed()"
+          [disabled]="isSavingSubscription()"
+          title="Un récapitulatif par jour : idées, achats, commentaires et participations"
+          (click)="toggleSubscription()">
+          🔔 Me prévenir par mail
+        </button>
+      }
+      <button class="btn-icon-text" (click)="printList()">🖨️ Imprimer</button>
+      @if (canEdit()) {
+        <button class="btn-icon-text" (click)="openTrash()">🗑️ Corbeille</button>
+      }
+    </div>
+    }
+  </header>
+
+  @if (isLoading()) {
+    <div class="loader-container">
+      <div class="spinner"></div>
+      <p>Chargement de la liste...</p>
+    </div>
+  } @else {
+
+  @if (birthdaySoon()) {
+    <p class="mode-banner birthday-banner">
+      🎂 C'est bientôt l'anniversaire de {{ isOwnList() ? 'toi' : memberName() }} !
+    </p>
+  }
+
+  @if (isOwnList()) {
+    <p class="mode-banner">
+      🤫 C'est ta liste : les achats, participations, commentaires et idées proposées par les autres
+      sont cachés pour garder la surprise.
+    </p>
+  } @else if (isOutsider()) {
+    <p class="mode-banner">
+      👀 {{ memberName() }} ne fait partie d'aucun de tes groupes : tu peux consulter sa liste, mais pas la modifier.
+    </p>
+  }
+
+  @if (isReordering()) {
+    <p class="mode-banner">
+      ↕️ Classe tes idées par ordre de préférence avec les flèches ▲ ▼, puis clique sur « Terminer ».
+    </p>
+  }
+
+  <section class="profile-notes">
+    <div class="profile-notes-header">
+      <h2>📏 Infos utiles</h2>
+      @if (!isEditingInfos() && canEditInfos()) {
+        <button class="btn-icon-text" (click)="startEditingInfos()">
+          {{ hasInfos() ? '✏️ Modifier' : '➕ Ajouter' }}
+        </button>
+      }
+    </div>
+
+    @if (isEditingInfos()) {
+      @for (category of sizeCategories; track category.key) {
+        <div class="size-row">
+          <span class="size-label">{{ category.label }}</span>
+          <div class="year-buttons">
+            @for (size of category.options; track size) {
+              <button
+                class="btn-year"
+                [class.active]="isSizeSelected(category.key, size)"
+                (click)="toggleSize(category.key, size)">
+                {{ size }}
+              </button>
+            }
+          </div>
+        </div>
+      }
+      <div class="form-group">
+        <label for="profile-notes">Précisions</label>
+        <textarea
+          id="profile-notes"
+          [(ngModel)]="notesDraft"
+          rows="2"
+          placeholder="Ex : coupe ample, pas de laine, allergique aux noix..."></textarea>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-cancel" (click)="cancelEditingInfos()">Annuler</button>
+        <button class="btn-save" (click)="saveInfos()">Enregistrer</button>
+      </div>
+    } @else if (hasInfos()) {
+      @for (category of sizeCategories; track category.key) {
+        @if (memberSizes()[category.key]?.length) {
+          <div class="size-row">
+            <span class="size-label">{{ category.label }}</span>
+            <span>{{ memberSizes()[category.key]!.join(', ') }}</span>
+          </div>
+        }
+      }
+      @if (memberNotes()) {
+        <p class="comment-text">{{ memberNotes() }}</p>
+      }
+    } @else {
+      <p class="no-comments">
+        @if (canEditInfos()) {
+          Pas encore d'infos. Ajoute tes tailles (vêtements, chaussures, chaussettes...) pour aider ceux qui voudraient t'offrir une surprise !
+        } @else {
+          Pas encore d'infos de tailles pour {{ memberName() }}.
+        }
+      </p>
+    }
+  </section>
+
+  <div class="filter-container">
+    <input
+      type="search"
+      class="search-input"
+      aria-label="Rechercher un cadeau"
+      placeholder="🔍 Rechercher un cadeau..."
+      [ngModel]="searchQuery()"
+      (ngModelChange)="searchQuery.set($event)">
+  </div>
+
+  <div class="gift-grid">
+    @if (canEdit()) {
+      <button type="button" class="gift-card add-gift-card" (click)="openGiftModal()">
+        <span class="icon-plus" aria-hidden="true">+</span>
+        <span class="add-text">Ajouter une idée</span>
+      </button>
+    }
+
+    @if (gifts().length === 0) {
+      <div class="empty-state">
+        <p>Pas encore d'idée cadeau pour {{ memberName() }}.</p>
+        @if (canEdit()) {
+          <p class="empty-state-sub">Clique sur « Ajouter une idée » pour commencer la liste.</p>
+        }
+      </div>
+    } @else if (filteredGifts().length === 0) {
+      <div class="empty-state">
+        <p>Aucun cadeau ne correspond à ta recherche.</p>
+        <button class="btn-reset" (click)="searchQuery.set('')">Effacer la recherche</button>
+      </div>
+    }
+
+    @for (gift of filteredGifts(); track gift.id) {
+      <div
+        class="gift-card"
+        (click)="openDetailsModal(gift)"
+        [class.important]="gift.is_important"
+        [class.purchased]="gift.is_purchased">
+
+        @if (canEdit()) {
+          <button
+            type="button"
+            class="favorite-toggle"
+            [class.active]="gift.is_important"
+            [attr.aria-pressed]="gift.is_important"
+            aria-label="Marquer comme favori"
+            (click)="toggleImportant($event, gift)">
+            {{ gift.is_important ? '⭐' : '☆' }}
+          </button>
+        } @else if (gift.is_important) {
+          <span class="favorite-toggle active" role="img" aria-label="Favori">⭐</span>
+        }
+
+        @if (gift.proposed_by || (showStatus() && contributionsFor(gift.id).length)) {
+          <div class="badges-wrapper">
+            @if (gift.proposed_by) {
+              <div class="badge proposed-badge" [title]="'Idée proposée par ' + gift.proposed_by + ' (invisible pour ' + memberName() + ')'">
+                <span>💡</span> Proposé par {{ gift.proposed_by }}
+              </div>
+            }
+            @if (showStatus() && contributionsFor(gift.id).length; as count) {
+              <div class="badge contribution-badge">
+                <span>👥</span> {{ count }} participant{{ count > 1 ? 's' : '' }}
+                @if (potGoal(gift); as goal) {
+                  · {{ contributionTotal(gift.id) }} / {{ euros(goal) }}
+                }
+              </div>
+            }
+          </div>
+        }
+
+        @if (isReordering() && !gift.is_purchased) {
+          <div class="reorder-controls" (click)="$event.stopPropagation()">
+            <button
+              type="button"
+              aria-label="Monter dans la liste"
+              [disabled]="$first"
+              (click)="moveGift($event, gift, -1)">▲</button>
+            <button
+              type="button"
+              aria-label="Descendre dans la liste"
+              [disabled]="$last || filteredGifts()[$index + 1]?.is_purchased"
+              (click)="moveGift($event, gift, 1)">▼</button>
+          </div>
+        }
+
+        <div class="gift-image-preview">
+          @if (gift.image_url) {
+            <img [attr.loading]="$index < 4 ? null : 'lazy'" [src]="gift.image_url" alt="">
+          } @else {
+            <div class="no-image-placeholder">
+              <span>📸</span>
+              <p>Aucune image</p>
+            </div>
+          }
+        </div>
+
+        @if (showStatus()) {
+          <button
+            type="button"
+            class="found-toggle"
+            [class.active]="gift.is_purchased"
+            [attr.aria-pressed]="gift.is_purchased"
+            (click)="togglePurchased($event, gift)">
+            {{ gift.is_purchased ? '✓ Acheté' : 'Marquer comme acheté' }}
+          </button>
+        }
+
+        @if (canEdit()) {
+          <div class="card-actions" (click)="$event.stopPropagation()">
+            <button class="edit-btn" aria-label="Modifier le cadeau" (click)="openGiftUpdateModal(gift)">&#8942;</button>
+            <button class="delete-btn" aria-label="Supprimer le cadeau" (click)="deleteGift($event, gift.id!)">&times;</button>
+          </div>
+        }
+
+        <div class="gift-info">
+          @if (gift.price) {
+            <span class="price-tag">{{ gift.price }}€</span>
+          }
+          <h3 [class.done]="gift.is_purchased">
+            <!-- Ouvre les détails au clavier ; à la souris, toute la carte est cliquable -->
+            <span
+              class="card-open"
+              role="button"
+              tabindex="0"
+              (keydown.enter)="openDetailsModal(gift)"
+              (keydown.space)="$event.preventDefault(); openDetailsModal(gift)">{{ gift.title }}</span>
+            @if ((gift.quantity ?? 1) > 1) {
+              <span class="quantity-tag">×{{ gift.quantity }}</span>
+            }
+          </h3>
+          <p>{{ gift.comment }}</p>
+        </div>
+
+        <div class="card-footer">
+          @if (gift.url) {
+            <a [href]="gift.url" target="_blank" class="gift-link" (click)="$event.stopPropagation()">Voir sur le site<span class="link-icon link-icon-end" aria-hidden="true">→</span></a>
+          }
+        </div>
+      </div>
+    }
+  </div>
+
+  @if (receivedGifts().length) {
+    <section class="received-section">
+      <h2>🎉 Cadeaux reçus</h2>
+      <p class="received-hint">
+        Ces idées t'ont été offertes : elles sont révélées une fois Noël ou ton anniversaire passé.
+      </p>
+      <div class="gift-grid">
+        @for (gift of receivedGifts(); track gift.id) {
+          <div class="gift-card received" (click)="openDetailsModal(gift)">
+            <div class="gift-image-preview">
+              @if (gift.image_url) {
+                <img loading="lazy" [src]="gift.image_url" alt="">
+              } @else {
+                <div class="no-image-placeholder">
+                  <span>🎁</span>
+                </div>
+              }
+            </div>
+            <div class="gift-info">
+              <h3>
+                <span
+                  class="card-open"
+                  role="button"
+                  tabindex="0"
+                  (keydown.enter)="openDetailsModal(gift)"
+                  (keydown.space)="$event.preventDefault(); openDetailsModal(gift)">{{ gift.title }}</span>
+              </h3>
+              <p class="received-meta">
+                @if (gift.received.offered_by) {
+                  Offert par <strong>{{ gift.received.offered_by }}</strong><br>
+                }
+                @if (gift.proposed_by) {
+                  💡 Idée de {{ gift.proposed_by }}<br>
+                }
+                Révélé le {{ formatShortDate(gift.received.revealed_on) }}
+              </p>
+            </div>
+          </div>
+        }
+      </div>
+    </section>
+  }
+  }
+</div>
+
+<dialog #giftModal class="modal" (click)="onBackdropClick($event)">
+  <div class="modal-content">
+    <h2 tabindex="-1" autofocus>{{ newGift.id ? 'Modifier Idée Cadeau 🎁' : 'Nouvelle Idée Cadeau 🎁' }}</h2>
+
+    <div class="form-group">
+      <label for="gift-url">Lien du produit</label>
+      <div class="input-wrapper">
+        <input
+          id="gift-url"
+          type="url"
+          [(ngModel)]="newGift.url"
+          (paste)="onUrlPasted()"
+          (blur)="onUrlPaste()"
+          placeholder="Colle le lien : le titre et la photo se remplissent tout seuls">
+
+        @if (isSearching()) {
+          <div class="loader"></div>
+        }
+
+        @if (!isSearching() && previewFilled()) {
+          <span class="success-icon">✨</span>
+        }
+      </div>
+    </div>
+
+    <div class="image-preview-wrapper" [class.loading]="isUploading()">
+      @if (isUploading()) {
+        <div class="loader-container">
+          <div class="spinner"></div>
+          <p>Envoi de l'image...</p>
+        </div>
+      } @else {
+        @if (newGift.image_url) {
+          <img [src]="newGift.image_url" alt="Aperçu du cadeau">
+          <button class="remove-img-btn" aria-label="Retirer la photo" (click)="newGift.image_url = ''">×</button>
+        } @else {
+          <div class="no-image-placeholder">
+            <span>📸</span>
+            <p>Aucune image</p>
+          </div>
+        }
+      }
+    </div>
+
+    <div class="form-group file-input-group">
+      <label for="file-upload" class="custom-file-upload">
+        {{ newGift.image_url ? '➕ Changer la photo' : '➕ Ajouter une photo' }}
+      </label>
+      <input id="file-upload" type="file" (change)="onFileSelected($event)" accept="image/*">
+    </div>
+
+    <div class="form-group">
+      <label for="gift-title">Titre <span class="required">(obligatoire)</span></label>
+      <input
+        id="gift-title"
+        type="text"
+        [(ngModel)]="newGift.title"
+        [attr.aria-invalid]="giftError() && !newGift.title?.trim() ? true : null"
+        placeholder="Ex: Gants en laine"
+        required>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label for="gift-price">Prix (€)</label>
+        <input id="gift-price" type="number" [(ngModel)]="newGift.price" placeholder="0.00">
+      </div>
+      <div class="form-group quantity-group">
+        <label for="gift-quantity">Quantité</label>
+        <input id="gift-quantity" type="number" min="1" max="99" step="1" [(ngModel)]="newGift.quantity">
+      </div>
+    </div>
+
+    @if (!newGift.id && !isOwnList() && memberHasAccount()) {
+      <p class="form-hint">
+        💡 Cette idée sera marquée « Proposé par {{ auth.displayName() }} » et restera invisible pour
+        {{ memberName() }}.
+      </p>
+    }
+
+    <div class="form-group">
+      <label for="gift-comment">Commentaire</label>
+      <textarea id="gift-comment" [(ngModel)]="newGift.comment" placeholder="Taille, couleur, précisions..."></textarea>
+    </div>
+
+    @if (giftError()) {
+      <p class="form-error" role="alert">{{ giftError() }}</p>
+    }
+
+    <div class="modal-actions">
+      <button class="btn-cancel" (click)="closeGiftModal()">Annuler</button>
+      <button class="btn-save" [disabled]="isSavingGift()" (click)="saveGift()">
+        {{ newGift.id ? 'Modifier' : 'Ajouter à la liste' }}
+      </button>
+    </div>
+  </div>
+</dialog>
+<dialog #detailsModal class="modal details-view" (click)="onBackdropClick($event)">
+  @if (selectedGift(); as gift) {
+    <div class="modal-content">
+      @if (gift.image_url) {
+        <div class="details-image-container">
+          <img [src]="gift.image_url" alt="Aperçu du cadeau">
+        </div>
+      }
+
+      <h2 tabindex="-1" class="details-title" [class.done]="gift.is_purchased">{{ gift.title }}</h2>
+
+      @if (gift.proposed_by) {
+        <p class="proposed-note">
+          💡 Idée proposée par <strong>{{ gift.proposed_by }}</strong>
+          @if (!isOwnList()) {
+            — invisible pour {{ memberName() }}
+          }
+        </p>
+      }
+
+      <div class="details-info-grid">
+        @if (gift.price) {
+          <div class="detail-item">
+            <span class="detail-label">Prix (€)</span>
+            <span class="price-value">{{ gift.price }}€</span>
+          </div>
+        }
+        @if ((gift.quantity ?? 1) > 1) {
+          <div class="detail-item">
+            <span class="detail-label">Quantité</span>
+            <span class="price-value">×{{ gift.quantity }}</span>
+          </div>
+        }
+      </div>
+
+      <div class="detail-item full-width">
+        <span class="detail-label">Commentaire</span>
+        <p class="comment-text">{{ gift.comment || 'Aucun détail supplémentaire.' }}</p>
+      </div>
+
+      <div class="detail-item full-width">
+        <span class="detail-label">Ajouté le</span>
+        <p class="comment-text">{{ formatDateFr(gift.created_at) }}</p>
+      </div>
+
+      @if (showStatus()) {
+      <div class="detail-item full-width">
+        <span class="detail-label">👥 Participations</span>
+        @if (contributionsFor(gift.id).length === 0) {
+          <p class="no-comments">Personne ne participe encore. Un cadeau à plusieurs ?</p>
+        } @else {
+          <ul class="contribution-list">
+            @for (c of contributionsFor(gift.id); track c.created_at) {
+              <li>
+                <strong>{{ c.contributor_name }}</strong>
+                <span class="contribution-state">
+                  @if (c.amount) {
+                    <span>{{ euros(c.amount) }}</span>
+                  }
+                  @if (advanceFor(gift.id); as advance) {
+                    @if (advance.is_mine && !c.is_mine) {
+                      <label>
+                        <input
+                          #paid
+                          type="checkbox"
+                          [checked]="c.is_reimbursed"
+                          [disabled]="isSavingPot()"
+                          (change)="setReimbursed(c, paid)">
+                        Remboursé
+                      </label>
+                    } @else if (c.is_mine && !advance.is_mine) {
+                      <small>{{ c.is_reimbursed ? '✓ Remboursé' : 'À rembourser à ' + advance.advancer_name }}</small>
+                    }
+                  }
+                </span>
+              </li>
+            }
+          </ul>
+        }
+
+        @if (potGoal(gift); as goal) {
+          <div
+            class="pot-bar"
+            role="progressbar"
+            aria-label="Cagnotte"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            [attr.aria-valuenow]="potPercent(gift)">
+            <span [style.width.%]="potPercent(gift)"></span>
+          </div>
+          <p class="contribution-total">
+            <strong>{{ euros(contributionTotal(gift.id)) }}</strong> sur {{ euros(goal) }} ·
+            @if (potRemaining(gift); as remaining) {
+              reste <strong>{{ euros(remaining) }}</strong>
+            } @else {
+              cagnotte complète 🎉
+            }
+          </p>
+        } @else if (contributionTotal(gift.id) > 0) {
+          <p class="contribution-total">Total : <strong>{{ euros(contributionTotal(gift.id)) }}</strong></p>
+        }
+
+        @if (advanceFor(gift.id); as advance) {
+          <div class="advance">
+            @if (advance.is_mine) {
+              <span>💳 <strong>Tu avances l'argent.</strong> Coche les participants qui t'ont remboursé.</span>
+              <button class="btn-link" [disabled]="isSavingPot()" (click)="setAdvance(gift, false)">Ne plus avancer</button>
+            } @else {
+              <span>💳 <strong>{{ advance.advancer_name }}</strong> avance l'argent.</span>
+            }
+          </div>
+        } @else if (contributionsFor(gift.id).length) {
+          <div class="advance">
+            <span>💳 Personne n'avance encore l'argent.</span>
+            <button class="btn-cancel" [disabled]="isSavingPot()" (click)="setAdvance(gift, true)">J'avance l'argent</button>
+          </div>
+        }
+
+        <div class="contribution-form">
+          <input
+            type="number"
+            min="1"
+            step="1"
+            [(ngModel)]="contributionAmountDraft"
+            [placeholder]="myContribution(gift.id)?.amount ? 'Montant (' + myContribution(gift.id)!.amount + ' €)' : 'Montant (facultatif)'"
+            aria-label="Montant de ma participation en euros">
+          <button class="btn-save" (click)="contribute(gift)">
+            {{ myContribution(gift.id) ? 'Modifier' : 'Je participe' }}
+          </button>
+          @if (myContribution(gift.id)) {
+            <button class="btn-cancel" (click)="withdrawContribution(gift)">Retirer</button>
+          }
+        </div>
+      </div>
+
+      <div class="detail-item full-width">
+        <span class="detail-label">Commentaires</span>
+        @if (comments().length === 0) {
+          <p class="no-comments">Aucun commentaire pour l'instant.</p>
+        } @else {
+          <div class="comments-list">
+            @for (comment of comments(); track comment.id) {
+              <div class="comment-item">
+                <div class="comment-meta">
+                  <strong>{{ comment.author }}</strong> · {{ formatCommentDate(comment.created_at) }}
+                </div>
+                <p class="comment-content">{{ comment.content }}</p>
+                @if (canDeleteComment(comment)) {
+                  <button class="comment-delete" aria-label="Supprimer le commentaire" (click)="deleteComment(comment.id!)">&times;</button>
+                }
+              </div>
+            }
+          </div>
+        }
+
+        <div class="form-group comment-form">
+          <textarea [(ngModel)]="newCommentContent" aria-label="Écrire un commentaire" rows="2" placeholder="Écrire un commentaire..."></textarea>
+          <button
+            class="btn-save"
+            [disabled]="!newCommentContent.trim()"
+            (click)="addComment()">
+            Envoyer
+          </button>
+        </div>
+      </div>
+      }
+
+      <div class="modal-actions">
+        @if (gift.url) {
+          <a [href]="gift.url" target="_blank" class="btn-save">
+            Voir sur le site →
+          </a>
+        }
+        <button class="btn-cancel" (click)="closeDetailsModal()">Fermer</button>
+      </div>
+    </div>
+  }
+</dialog>
+
+<dialog #trashModal class="modal" (click)="onBackdropClick($event)">
+  <div class="modal-content">
+    <h2 tabindex="-1" autofocus>Corbeille</h2>
+
+    @if (deletedGifts().length === 0) {
+      <p>Aucun cadeau dans la corbeille.</p>
+    } @else {
+      @for (gift of deletedGifts(); track gift.id) {
+        <div class="trash-item">
+          <span class="name">{{ gift.title }}</span>
+          <div class="trash-actions">
+            <button class="btn-save" (click)="restoreGift(gift.id!)">Restaurer</button>
+            @if (auth.isAdmin() || isOwnList()) {
+              <button class="btn-cancel" (click)="permanentlyDeleteGift(gift.id!)">Supprimer déf.</button>
+            }
+          </div>
+        </div>
+      }
+    }
+
+    <div class="modal-actions">
+      @if ((auth.isAdmin() || isOwnList()) && deletedGifts().length > 0) {
+        <button class="btn-cancel trash-empty" (click)="emptyTrash()">🗑️ Tout supprimer</button>
+      }
+      <button class="btn-cancel" (click)="closeTrash()">Fermer</button>
+    </div>
+  </div>
+</dialog>

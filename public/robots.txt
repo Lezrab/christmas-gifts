@@ -1,0 +1,7 @@
+# Les listes et les pages de compte ne sont pas à indexer
+User-agent: *
+Disallow: /list/
+Disallow: /account
+Disallow: /history
+Disallow: /purchases
+Allow: /

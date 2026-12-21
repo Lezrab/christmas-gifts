@@ -1,0 +1,129 @@
+<div class="history-container">
+  <header class="history-header">
+    <h1>📜 Historique</h1>
+  </header>
+
+  <p class="mode-banner">
+    Toutes les actions sur les cadeaux, avec le compte qui les a faites, et les mails envoyés.
+    Les actions sur ta propre liste sont masquées pour garder la surprise 🤫
+  </p>
+
+  <div class="history-filters">
+    @if (groups().length > 1) {
+      <select [ngModel]="groupFilter()" (ngModelChange)="setGroupFilter($event)" aria-label="Filtrer par groupe">
+        <option value="">Tous les groupes</option>
+        @for (group of groups(); track group.id) {
+          <option [value]="group.id">{{ group.name }}</option>
+        }
+      </select>
+    }
+    <select [ngModel]="actorFilter()" (ngModelChange)="setActorFilter($event)" aria-label="Filtrer par auteur">
+      <option value="">Fait par tout le monde</option>
+      @for (actor of actors(); track actor) {
+        <option [value]="actor">Fait par {{ actorLabel(actor) }}</option>
+      }
+    </select>
+    <select [ngModel]="memberFilter()" (ngModelChange)="setMemberFilter($event)" aria-label="Filtrer par liste">
+      <option value="">Toutes les listes</option>
+      @for (member of members(); track member) {
+        <option [value]="member">Liste de {{ member }}</option>
+      }
+    </select>
+    <select [ngModel]="actionFilter()" (ngModelChange)="setActionFilter($event)" aria-label="Filtrer par action">
+      <option value="">Toutes les actions</option>
+      @for (group of actionGroups; track group.label) {
+        <optgroup [label]="group.label">
+          @for (action of group.actions; track action) {
+            <option [value]="action">{{ actionLabels[action] }}</option>
+          }
+        </optgroup>
+      }
+    </select>
+    @if (hasFilters()) {
+      <button class="btn-link" (click)="resetFilters()">Réinitialiser</button>
+    }
+  </div>
+
+  @if (isLoading()) {
+    <div class="spinner"></div>
+  } @else if (events().length === 0) {
+    <p class="history-empty">{{ hasFilters() ? 'Aucune action ne correspond à ces filtres.' : 'Aucune action enregistrée pour le moment.' }}</p>
+  } @else {
+    <ul class="history-list">
+      @for (event of events(); track event.id) {
+        <li class="history-item" [attr.data-action]="event.action">
+          @if (event.actor_avatar_url) {
+            <img class="actor-avatar" loading="lazy" [src]="event.actor_avatar_url" alt="" width="38" height="38">
+          } @else {
+            <span
+              class="actor-avatar actor-initial"
+              [style.background-color]="actorColor(event)"
+              aria-hidden="true">{{ actorInitial(event) }}</span>
+          }
+          <div class="history-body">
+          <time [attr.datetime]="event.created_at">{{ formatDate(event.created_at) }}</time>
+          <p>
+            <strong>{{ actorLabel(event.actor_name) }}</strong>
+            {{ actionLabels[event.action] ?? event.action }}
+            @switch (kindOf(event)) {
+              @case ('gift') {
+                « {{ event.gift_title ?? 'cadeau inconnu' }} »
+                @if (event.action === 'contribution_added' && event.details?.['amount']) {
+                  ({{ event.details?.['amount'] }} €)
+                }
+                @if (event.member_name) {
+                  dans la liste de
+                  <button class="btn-link" (click)="openList(event)">{{ event.member_name }}</button>
+                }
+              }
+              @case ('profile') {
+                @if (event.action === 'profile_permanently_deleted') {
+                  <strong>{{ event.member_name }}</strong>
+                } @else {
+                  <button class="btn-link" (click)="openList(event)">{{ event.member_name }}</button>
+                }
+                @if (event.action === 'profile_renamed') {
+                  (anciennement « {{ detail(event, 'old_name') }} »)
+                }
+              }
+              @case ('mail') {
+                « {{ mailLabels[detail(event, 'kind')] ?? detail(event, 'kind') }} »
+                à <strong>{{ detail(event, 'recipients') }}</strong>
+                @if (event.gift_title) {
+                  pour « {{ event.gift_title }} »
+                }
+                @if (event.member_name) {
+                  – profil <button class="btn-link" (click)="openList(event)">{{ event.member_name }}</button>
+                }
+                @if (detail(event, 'error')) {
+                  <small class="mail-error">{{ detail(event, 'error') }}</small>
+                }
+              }
+              @case ('membership') {
+                « {{ detail(event, 'group_name') }} » :
+                <button class="btn-link" (click)="openList(event)">{{ event.member_name }}</button>
+                @if (event.action === 'group_role_changed') {
+                  ({{ roleLabel(detail(event, 'old_role')) }} → {{ roleLabel(detail(event, 'role')) }})
+                } @else if (event.action === 'group_joined' && detail(event, 'role') === 'admin') {
+                  (admin)
+                }
+              }
+              @case ('group') {
+                « {{ detail(event, 'group_name') }} »
+                @if (event.action === 'group_renamed') {
+                  (anciennement « {{ detail(event, 'old_name') }} »)
+                }
+              }
+            }
+          </p>
+          </div>
+        </li>
+      }
+    </ul>
+    @if (hasMore()) {
+      <button type="button" class="btn-icon-text history-more" [disabled]="isLoadingMore()" (click)="loadMore()">
+        {{ isLoadingMore() ? 'Chargement…' : 'Charger plus' }}
+      </button>
+    }
+  }
+</div>
