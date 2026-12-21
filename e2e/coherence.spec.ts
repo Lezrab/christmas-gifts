@@ -57,16 +57,12 @@ for (const [name, role, path] of PAGES) {
 
 test('connexion : les liens sont faciles à toucher', async ({ page }) => {
   await page.goto('/login');
-  const box = async (name: string) => (await page.getByRole('button', { name }).boundingBox())!;
-  const forgot = await box('Mot de passe oublié ?');
-  const field = (await page.locator('#password').boundingBox())!;
-  const submit = await box('Se connecter');
-  expect(forgot.height).toBeGreaterThanOrEqual(48);
-  expect(forgot.y, 'sous le champ').toBeGreaterThanOrEqual(field.y + field.height - 0.5);
-  expect(forgot.y + forgot.height, 'au-dessus du bouton').toBeLessThanOrEqual(submit.y + 0.5);
-
-  await page.getByRole('button', { name: 'Mot de passe oublié ?' }).click();
-  expect((await box('Retour à la connexion')).height).toBeGreaterThanOrEqual(48);
+  const height = async (name: string) => (await page.getByRole('button', { name }).boundingBox())!.height;
+  await page.getByLabel('Email').fill('lucie@example.test');
+  expect(await height('J\'ai déjà un code')).toBeGreaterThanOrEqual(48);
+  await page.getByRole('button', { name: 'J\'ai déjà un code' }).click();
+  expect(await height('Renvoyer un code')).toBeGreaterThanOrEqual(48);
+  expect(await height('Changer d\'adresse')).toBeGreaterThanOrEqual(48);
 });
 
 test('le titre de l’accueil et ses emojis tiennent sur une ligne', async ({ page, openAs }) => {

@@ -118,6 +118,13 @@ function supabase(req, url, body) {
 
   if (path === 'auth/v1/user') return user ? [200, db.authUser(user)] : [401, { message: 'non connecté' }];
   if (path === 'auth/v1/logout') return [204, null];
+  if (path === 'auth/v1/otp') return [200, {}]; // Code de connexion « envoyé » : 123456
+  if (path === 'auth/v1/verify') {
+    const { type, email, token: code } = JSON.parse(body);
+    const known = Object.values(db.users).find((u) => u.email === email);
+    if (type === 'email' && code === '123456' && known) return [200, db.session(known)];
+    return [403, { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' }];
+  }
   if (path.startsWith('rest/v1/rpc/')) {
     return [200, rpc(path.slice('rest/v1/rpc/'.length), body ? JSON.parse(body) : {}, user)];
   }

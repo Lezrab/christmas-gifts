@@ -9,9 +9,8 @@ describe('LoginComponent', () => {
 
   beforeEach(async () => {
     authMock = {
-      signInWithPassword: vi.fn().mockResolvedValue(undefined),
-      signUp: vi.fn().mockResolvedValue(false),
-      requestPasswordReset: vi.fn().mockResolvedValue(undefined),
+      sendLoginCode: vi.fn().mockResolvedValue(undefined),
+      verifyLoginCode: vi.fn().mockResolvedValue(undefined),
     };
 
     await TestBed.configureTestingModule({
@@ -29,39 +28,38 @@ describe('LoginComponent', () => {
     expect(component.captchaMissing()).toBe(false);
   });
 
-  it('transmet le jeton du captcha à la connexion', async () => {
-    component.email = 'a@b.fr';
-    component.password = 'secret123';
-    component.captchaToken.set('jeton-1');
+  it('envoie le code puis connecte, même avec des espaces', async () => {
+    component.email = ' a@b.fr ';
+    component.captchaToken.set('jeton-4');
+    await component.sendCode();
+    expect(authMock['sendLoginCode']).toHaveBeenCalledWith('a@b.fr', 'jeton-4');
+    expect(component.codeStep()).toBe(true);
 
-    await component.submit();
-
-    expect(authMock['signInWithPassword']).toHaveBeenCalledWith('a@b.fr', 'secret123', 'jeton-1');
+    component.code = '123 456 ';
+    await component.verifyCode();
+    expect(authMock['verifyLoginCode']).toHaveBeenCalledWith('a@b.fr', '123456');
   });
 
-  it('refuse un mot de passe de moins de 8 caractères à l’inscription', async () => {
-    component.setMode('signup');
+  it('un code incomplet n’est pas envoyé, un code faux laisse réessayer', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     component.email = 'a@b.fr';
-    component.password = 'court12';
-    component.passwordConfirm = 'court12';
+    component.showCodeStep();
+    component.code = '123';
+    await component.verifyCode();
+    expect(authMock['verifyLoginCode']).not.toHaveBeenCalled();
 
-    await component.submit();
-
-    expect(authMock['signUp']).not.toHaveBeenCalled();
+    authMock['verifyLoginCode'].mockRejectedValue(new Error('Token has expired or is invalid'));
+    component.code = '000000';
+    await component.verifyCode();
+    expect(component.codeStep()).toBe(true);
+    expect(component.isLoading()).toBe(false);
   });
 
-  it("transmet le jeton à l'inscription et au mot de passe oublié", async () => {
-    component.setMode('signup');
+  it('reste sur l’adresse si l’envoi échoue', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    authMock['sendLoginCode'].mockRejectedValue(new Error('email rate limit exceeded'));
     component.email = 'a@b.fr';
-    component.password = 'secret123';
-    component.passwordConfirm = 'secret123';
-    component.captchaToken.set('jeton-2');
-    await component.submit();
-    expect(authMock['signUp']).toHaveBeenCalledWith('a@b.fr', 'secret123', 'jeton-2');
-
-    component.setMode('forgot');
-    component.captchaToken.set('jeton-3');
-    await component.submit();
-    expect(authMock['requestPasswordReset']).toHaveBeenCalledWith('a@b.fr', 'jeton-3');
+    await component.sendCode();
+    expect(component.codeStep()).toBe(false);
   });
 });

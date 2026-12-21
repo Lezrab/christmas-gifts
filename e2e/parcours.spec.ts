@@ -8,7 +8,7 @@ test.describe('Accès', () => {
       await page.goto(path);
       await expect(page).toHaveURL('/login');
     }
-    await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Recevoir un code' })).toBeVisible();
     await expect(page.getByText(/visiteur/i)).toHaveCount(0);
   });
 
@@ -23,6 +23,17 @@ test.describe('Accès', () => {
     await expect(page.getByRole('link', { name: 'Hugo' })).toBeVisible();
     await expect(page.getByRole('link', { name: /Anne-Charlotte/ })).toHaveCount(0);
   });
+});
+
+test('connexion avec un code reçu par mail', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill('lucie@example.test');
+  await page.getByRole('button', { name: 'Recevoir un code' }).click();
+  await expect(page.getByLabel('Code reçu par mail')).toBeFocused();
+  await page.getByLabel('Code reçu par mail').fill('123 456');
+  await page.getByRole('button', { name: 'Me connecter' }).click();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('link', { name: 'Hugo' })).toBeVisible();
 });
 
 test('la politique de sécurité bloque un script ajouté à la page', async ({ page, errors }) => {
@@ -306,19 +317,7 @@ test.describe('Thème du site', () => {
   });
 });
 
-test.describe('Mot de passe et corbeille', () => {
-  test('l’œil affiche puis masque le mot de passe', async ({ page }) => {
-    await page.goto('/login');
-    const field = page.locator('#password');
-    await field.fill('secret123');
-    const eye = page.getByRole('button', { name: 'Afficher en clair' });
-    await eye.click();
-    await expect(field).toHaveAttribute('type', 'text');
-    await expect(field).toHaveValue('secret123');
-    await eye.click();
-    await expect(field).toHaveAttribute('type', 'password');
-  });
-
+test.describe('Corbeille', () => {
   test('un admin vide la corbeille d’une liste', async ({ page, openAs }) => {
     await openAs('admin', '/list/p-hugo');
     await page.getByRole('button', { name: 'Corbeille' }).click();

@@ -21,11 +21,6 @@ export const routes: Routes = [
   { path: 'login', component: LoginComponent, canActivate: [loginGuard] },
   // Sans guard : on y arrive depuis le lien du mail, avant d'avoir une session
   {
-    path: 'reset-password',
-    loadComponent: () =>
-      import('./reset-password/reset-password').then((m) => m.ResetPasswordComponent),
-  },
-  {
     path: 'choose-profile',
     canActivate: [chooseProfileGuard],
     loadComponent: () =>

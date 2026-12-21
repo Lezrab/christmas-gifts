@@ -79,6 +79,14 @@ test('connexion', async ({ page }) => {
   await check(page);
 });
 
+test('connexion par code', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill('lucie@example.test');
+  await check(page);
+  await page.getByRole('button', { name: 'J\'ai déjà un code' }).click();
+  await check(page);
+});
+
 test('fenêtres de cadeau', async ({ page, openAs }) => {
   await openAs('membre', '/list/p-hugo');
   await page.getByRole('button', { name: 'Casque de vélo' }).click();

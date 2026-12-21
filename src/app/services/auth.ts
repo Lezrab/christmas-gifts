@@ -6,10 +6,6 @@ import { ProfileGroup } from '../models/group/group';
 
 const VIEW_AS_MEMBER_KEY = 'viewAsMember';
 
-// Longueur minimale des mots de passe (à garder identique au réglage Supabase :
-// Authentication > Sign In / Providers > Email > Minimum password length)
-export const PASSWORD_MIN_LENGTH = 8;
-
 @Injectable({
   providedIn: 'root',
 })
@@ -134,33 +130,26 @@ export class Auth {
     await this.loadUserContext(data.session);
   }
 
-  // captchaToken : jeton Cloudflare Turnstile, exigé par Supabase quand le captcha est activé
-  async signInWithPassword(email: string, password: string, captchaToken?: string | null) {
-    const { data, error } = await this.sb.auth.signInWithPassword({
-      email,
-      password,
-      options: { captchaToken: captchaToken ?? undefined },
-    });
-    if (error) throw error;
-    await this.loadUserContext(data.session);
-  }
+  // --- Code reçu par mail (sans mot de passe) ---
 
-  // Renvoie true si le compte est actif tout de suite, false si un mail de confirmation a été envoyé
-  async signUp(email: string, password: string, captchaToken?: string | null): Promise<boolean> {
-    const { data, error } = await this.sb.auth.signUp({
+  // Crée le compte s'il n'existe pas : il faudra ensuite demander un profil, comme après une inscription.
+  // captchaToken : jeton Cloudflare Turnstile, exigé par Supabase quand le captcha est activé.
+  // Les modèles de mail « Magic link » et « Confirm sign up » de Supabase doivent contenir {{ .Token }}.
+  async sendLoginCode(email: string, captchaToken?: string | null) {
+    const { error } = await this.sb.auth.signInWithOtp({
       email,
-      password,
       options: {
         emailRedirectTo: window.location.origin,
         captchaToken: captchaToken ?? undefined,
       },
     });
     if (error) throw error;
-    if (data.session) {
-      await this.loadUserContext(data.session);
-      return true;
-    }
-    return false;
+  }
+
+  async verifyLoginCode(email: string, code: string) {
+    const { data, error } = await this.sb.auth.verifyOtp({ type: 'email', email, token: code });
+    if (error) throw error;
+    await this.loadUserContext(data.session);
   }
 
   async signInWithGoogle() {
@@ -168,33 +157,6 @@ export class Auth {
       provider: 'google',
       options: { redirectTo: window.location.origin },
     });
-    if (error) throw error;
-  }
-
-  // --- Mot de passe oublié ---
-
-  // Envoie le mail de réinitialisation (le lien ramène sur /reset-password)
-  async requestPasswordReset(email: string, captchaToken?: string | null) {
-    const { error } = await this.sb.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/reset-password`,
-      captchaToken: captchaToken ?? undefined,
-    });
-    if (error) throw error;
-  }
-
-  // Lien du mail au format token_hash (template conseillé, fonctionne depuis n'importe quel appareil)
-  async verifyRecoveryToken(tokenHash: string) {
-    const { data, error } = await this.sb.auth.verifyOtp({
-      type: 'recovery',
-      token_hash: tokenHash,
-    });
-    if (error) throw error;
-    await this.loadUserContext(data.session);
-  }
-
-  // Définit (ou change) le mot de passe du compte connecté
-  async updatePassword(password: string) {
-    const { error } = await this.sb.auth.updateUser({ password });
     if (error) throw error;
   }
 

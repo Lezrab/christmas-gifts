@@ -2,7 +2,7 @@ import { Component, computed, inject, OnInit, signal, ChangeDetectionStrategy } 
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { UserIdentity } from '@supabase/supabase-js';
-import { Auth, PASSWORD_MIN_LENGTH } from '../services/auth';
+import { Auth } from '../services/auth';
 import { Supabase } from '../services/supabase';
 import { Toast } from '../services/toast';
 import { ThemeService } from '../services/theme';
@@ -12,14 +12,13 @@ import { THEME_LABELS, ThemeSetting } from '../theme';
 import { BirthdayInputComponent } from '../birthday-input/birthday-input';
 import { Member } from '../models/member/member';
 import { avatarColor } from '../avatar-color';
-import { PasswordToggleComponent } from '../password-toggle/password-toggle';
 
 @Component({
   selector: 'app-account',
   standalone: true,
   templateUrl: './account.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, BirthdayInputComponent, PasswordToggleComponent],
+  imports: [FormsModule, BirthdayInputComponent],
 })
 export class AccountComponent implements OnInit {
   protected auth = inject(Auth);
@@ -29,25 +28,17 @@ export class AccountComponent implements OnInit {
 
   identities = signal<UserIdentity[]>([]);
   isLoading = signal(true);
-  isSavingPassword = signal(false);
   isSavingBirthday = signal(false);
 
-  readonly passwordMinLength = PASSWORD_MIN_LENGTH;
-  password = '';
-  passwordConfirm = '';
   birthday: string | null | undefined = null;
 
   readonly providerLabels: Partial<Record<string, string>> = {
-    email: '✉️ Email et mot de passe',
+    email: '✉️ Code reçu par mail',
     google: '🟢 Google',
   };
 
   get hasGoogle() {
     return this.identities().some((i) => i.provider === 'google');
-  }
-
-  get hasPassword() {
-    return this.identities().some((i) => i.provider === 'email');
   }
 
   protected installSvc = inject(InstallService);
@@ -198,42 +189,6 @@ export class AccountComponent implements OnInit {
     } catch (err) {
       console.error(err);
       this.toastSvc.show('Impossible de retirer cette méthode de connexion', 'error');
-    }
-  }
-
-  async savePassword() {
-    if (this.password.length < PASSWORD_MIN_LENGTH) {
-      this.toastSvc.show(
-        `Le mot de passe doit faire au moins ${PASSWORD_MIN_LENGTH} caractères`,
-        'error',
-      );
-      return;
-    }
-    if (this.password !== this.passwordConfirm) {
-      this.toastSvc.show('Les mots de passe ne correspondent pas', 'error');
-      return;
-    }
-
-    this.isSavingPassword.set(true);
-    try {
-      await this.auth.updatePassword(this.password);
-      this.password = '';
-      this.passwordConfirm = '';
-      this.toastSvc.show(this.hasPassword ? 'Mot de passe modifié' : 'Mot de passe défini');
-      await this.loadIdentities(); // L'identité « email » apparaît après un premier mot de passe
-    } catch (err: any) {
-      console.error(err);
-      const message: string = err?.message ?? '';
-      this.toastSvc.show(
-        message.includes('different from the old')
-          ? "Choisis un mot de passe différent de l'ancien"
-          : message.includes('reauthentication')
-            ? 'Reconnecte-toi avant de changer ton mot de passe'
-            : 'Impossible de modifier le mot de passe',
-        'error',
-      );
-    } finally {
-      this.isSavingPassword.set(false);
     }
   }
 

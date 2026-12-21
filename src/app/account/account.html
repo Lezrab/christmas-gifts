@@ -32,47 +32,6 @@
       }
     </section>
 
-    <section class="account-section">
-      <h2>{{ hasPassword ? '🔒 Changer de mot de passe' : '🔒 Définir un mot de passe' }}</h2>
-      @if (!hasPassword && !isLoading()) {
-        <p class="account-hint">
-          Optionnel : un mot de passe te permet de te connecter avec ton email sans passer par Google.
-        </p>
-      }
-      <form class="auth-form" (ngSubmit)="savePassword()">
-        <div class="form-group">
-          <label for="account-password">Nouveau mot de passe</label>
-          <small class="field-hint">{{ passwordMinLength }} caractères minimum</small>
-          <div class="password-field">
-            <input
-              #pwd1
-              id="account-password"
-              name="password"
-              type="password"
-              autocomplete="new-password"
-              [(ngModel)]="password">
-            <app-password-toggle [field]="pwd1" />
-          </div>
-        </div>
-        <div class="form-group">
-          <label for="account-password-confirm">Confirmer</label>
-          <div class="password-field">
-            <input
-              #pwd2
-              id="account-password-confirm"
-              name="passwordConfirm"
-              type="password"
-              autocomplete="new-password"
-              [(ngModel)]="passwordConfirm">
-            <app-password-toggle [field]="pwd2" />
-          </div>
-        </div>
-        <button class="btn-save" type="submit" [disabled]="isSavingPassword() || !password || !passwordConfirm">
-          {{ isSavingPassword() ? '...' : 'Enregistrer' }}
-        </button>
-      </form>
-    </section>
-
     @if (auth.myProfile(); as profile) {
       <section class="account-section">
         <h2>🎂 Anniversaire</h2>

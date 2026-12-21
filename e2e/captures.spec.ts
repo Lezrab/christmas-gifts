@@ -36,6 +36,10 @@ test('connexion', async ({ page }) => {
   await page.goto('/login');
   await settled(page);
   await expect(page).toHaveScreenshot('connexion.png');
+  await page.getByLabel('Email').fill('lucie@example.test');
+  await page.getByRole('button', { name: 'J\'ai déjà un code' }).click();
+  await expect(page.getByLabel('Code reçu par mail')).toBeFocused();
+  await expect(page).toHaveScreenshot('connexion-code.png');
 });
 
 test('détails d’un cadeau', async ({ page, openAs }) => {
