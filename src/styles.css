@@ -19,6 +19,11 @@
   --color-teal-dark: #4a686d;
   --color-teal-soft: #d9e4e6;
   --color-mustard: #d9a441; /* favoris */
+
+  --color-on: #ffffff; /* texte sur un fond teal ou accent-dark */
+  --color-soft: #f4f6f7; /* zones en retrait dans une carte */
+  --color-float: rgba(255, 255, 255, 0.9); /* boutons posés sur une photo */
+  --color-hover: rgba(46, 52, 64, 0.06);
 }
 
 /* Thèmes saisonniers — activés par la classe posée sur <body> (voir app/theme.ts) */
@@ -39,10 +44,11 @@ body.theme-christmas {
   --color-mustard: #d4a017; /* or */
 
   background-image:
-    radial-gradient(circle at 20% 0%, rgba(184, 50, 58, 0.08), transparent 45%),
-    radial-gradient(circle at 80% 100%, rgba(47, 107, 79, 0.08), transparent 45%);
+    radial-gradient(circle at 10% 0%, rgba(184, 50, 58, 0.26), transparent 42%),
+    radial-gradient(circle at 92% 8%, rgba(47, 107, 79, 0.24), transparent 42%),
+    linear-gradient(transparent 55%, #dbe8f1);
   background-attachment: fixed;
-  padding-top: 12px;
+  padding-top: 22px;
   --title-emoji: '🎄';
 }
 
@@ -143,58 +149,31 @@ body.theme-easter {
   --title-emoji: '🐣';
 }
 
-/* --- Fête des mères (10 jours avant → jour J) --- */
-body.theme-mothersday {
-  --color-bg: #f7f0f6;
-  --color-ink: #33283a;
-  --color-muted: #6c5f73;
-  --color-line: #eadcea;
+/* --- Printemps (20 mars → 20 juin, sauf autour de Pâques) --- */
+body.theme-spring {
+  --color-bg: #edf6fa; /* ciel clair */
+  --color-ink: #26352b;
+  --color-muted: #54665a;
+  --color-line: #d3e5dc;
 
-  --color-accent: #c2507a; /* pivoine */
-  --color-accent-dark: #9e3e62;
-  --color-accent-soft: #f6dbe5;
-  --color-teal: #7d5ba6; /* lilas */
-  --color-teal-dark: #664a88;
-  --color-teal-soft: #e7dff2;
-  --color-mustard: #e0a84a;
-
-  background-image:
-    radial-gradient(circle at 20% 0%, rgba(194, 80, 122, 0.1), transparent 45%),
-    radial-gradient(circle at 80% 100%, rgba(125, 91, 166, 0.1), transparent 45%);
-  background-attachment: fixed;
-  --title-emoji: '💐';
-}
-
-/* --- Fête des pères (10 jours avant → jour J) --- */
-body.theme-fathersday {
-  --color-bg: #edf1f5;
-  --color-ink: #1e2a38;
-  --color-muted: #53606f;
-  --color-line: #d5dde6;
-
-  --color-accent: #2f6fb0; /* bleu chemise */
-  --color-accent-dark: #245789;
-  --color-accent-soft: #d9e6f4;
-  --color-teal: #3d4f63; /* ardoise */
-  --color-teal-dark: #2f3e4f;
-  --color-teal-soft: #dbe2ea;
-  --color-mustard: #d39b2a;
-
-  --bunting-1: #2f6fb0;
-  --bunting-2: #d39b2a;
-  --bunting-3: #3d4f63;
+  --color-accent: #c9507f; /* fleur de cerisier */
+  --color-accent-dark: #9c3a60;
+  --color-accent-soft: #fbdfea;
+  --color-teal: #3f7d3a; /* herbe fraîche */
+  --color-teal-dark: #33672f;
+  --color-teal-soft: #dcefd6;
+  --color-mustard: #e8b730;
 
   background-image:
-    radial-gradient(circle at 20% 0%, rgba(47, 111, 176, 0.1), transparent 45%),
-    radial-gradient(circle at 80% 100%, rgba(61, 79, 99, 0.08), transparent 45%);
+    radial-gradient(circle at 15% 0%, rgba(242, 166, 196, 0.28), transparent 45%),
+    linear-gradient(#d8eefa, transparent 60%);
   background-attachment: fixed;
-  padding-top: 12px;
-  --title-emoji: '👔';
+  --title-emoji: '🌷';
 }
 
-/* --- Été (juillet → août) --- */
+/* --- Été (21 juin → 31 août) --- */
 body.theme-summer {
-  --color-bg: #eef7f6; /* lagon */
+  --color-bg: #fdf6e6; /* sable au soleil */
   --color-ink: #1d3436;
   --color-muted: #4f6a6c;
   --color-line: #d2e6e4;
@@ -208,8 +187,8 @@ body.theme-summer {
   --color-mustard: #f0b429;
 
   background-image:
-    radial-gradient(circle at 90% 0%, rgba(240, 180, 41, 0.18), transparent 40%),
-    radial-gradient(circle at 10% 100%, rgba(31, 138, 138, 0.12), transparent 45%);
+    radial-gradient(circle at 92% 0%, rgba(255, 196, 61, 0.55), transparent 38%),
+    linear-gradient(#bfe8f5, #e6f5f2 45%, transparent 85%);
   background-attachment: fixed;
   --title-emoji: '🌴';
 }
@@ -241,11 +220,227 @@ body.theme-birthday {
   --title-emoji: '🎂';
 }
 
+/* =========================================================
+   Mode sombre : classe « dark » sur <html> (voir public/mode.js et services/mode.ts).
+   À l'écran seulement : une liste s'imprime toujours en clair.
+   ========================================================= */
+@media screen {
+  html.dark {
+    color-scheme: dark;
+  }
+
+  html.dark body {
+    --color-float: rgba(28, 32, 40, 0.9);
+    --color-hover: rgba(255, 255, 255, 0.1);
+  }
+
+  /* Classique */
+  html.dark body {
+    --color-bg: #131820;
+    --color-surface: #1f252e;
+    --color-soft: #282f39;
+    --color-ink: #e9ecf2;
+    --color-muted: #aeb6c2;
+    --color-line: #3c4553;
+    --color-on: #0f161f;
+    --color-accent: #e26971;
+    --color-accent-dark: #f0989e;
+    --color-accent-soft: #472427;
+    --color-teal: #88c5ce;
+    --color-teal-dark: #a8d9e1;
+    --color-teal-soft: #274145;
+  }
+
+  /* Noël : nuit d’hiver */
+  html.dark body.theme-christmas {
+    --color-bg: #131920;
+    --color-surface: #1f262e;
+    --color-soft: #283039;
+    --color-ink: #e9edf2;
+    --color-muted: #aeb7c2;
+    --color-line: #3c4753;
+    --color-on: #0f161f;
+    --color-accent: #e26971;
+    --color-accent-dark: #f0989e;
+    --color-accent-soft: #472427;
+    --color-teal: #88cea8;
+    --color-teal-dark: #a8e1c2;
+    --color-teal-soft: #274535;
+
+    background-image: radial-gradient(circle at 10% 0%, rgba(184, 50, 58, 0.34), transparent 42%),
+      radial-gradient(circle at 92% 8%, rgba(47, 107, 79, 0.36), transparent 42%),
+      linear-gradient(transparent 55%, #1d3044);
+  }
+
+  /* Halloween */
+  html.dark body.theme-halloween {
+    --color-bg: #1b1320;
+    --color-surface: #281f2e;
+    --color-soft: #322839;
+    --color-ink: #eee9f2;
+    --color-muted: #b9aec2;
+    --color-line: #493c53;
+    --color-on: #180f1f;
+    --color-accent: #e29c69;
+    --color-accent-dark: #f0bd98;
+    --color-accent-soft: #473324;
+    --color-teal: #ad88ce;
+    --color-teal-dark: #c6a8e1;
+    --color-teal-soft: #372745;
+
+    background-image: radial-gradient(circle at 15% 0%, rgba(133, 51, 204, 0.2), transparent 45%),
+      radial-gradient(circle at 85% 100%, rgba(172, 105, 57, 0.16), transparent 45%);
+  }
+
+  /* Nouvel An */
+  html.dark body.theme-newyear {
+    --color-bg: #131520;
+    --color-surface: #1f212e;
+    --color-soft: #282b39;
+    --color-ink: #e9eaf2;
+    --color-muted: #aeb1c2;
+    --color-line: #3c4053;
+    --color-on: #0f121f;
+    --color-accent: #e2c069;
+    --color-accent-dark: #f0d798;
+    --color-accent-soft: #473d24;
+    --color-teal: #8899ce;
+    --color-teal-dark: #a8b6e1;
+    --color-teal-soft: #272e45;
+
+    background-image: radial-gradient(circle at 15% 0%, rgba(204, 161, 51, 0.2), transparent 45%),
+      radial-gradient(circle at 85% 100%, rgba(57, 86, 172, 0.16), transparent 45%);
+  }
+
+  /* Saint-Valentin */
+  html.dark body.theme-valentine {
+    --color-bg: #201317;
+    --color-surface: #2e1f24;
+    --color-soft: #39282e;
+    --color-ink: #f2e9ec;
+    --color-muted: #c2aeb4;
+    --color-line: #533c44;
+    --color-on: #1f0f14;
+    --color-accent: #e2697d;
+    --color-accent-dark: #f098a7;
+    --color-accent-soft: #47242a;
+    --color-teal: #ce88b1;
+    --color-teal-dark: #e1a8c9;
+    --color-teal-soft: #452738;
+
+    background-image: radial-gradient(circle at 15% 0%, rgba(204, 51, 77, 0.2), transparent 45%),
+      radial-gradient(circle at 85% 100%, rgba(172, 57, 124, 0.16), transparent 45%);
+  }
+
+  /* Pâques */
+  html.dark body.theme-easter {
+    --color-bg: #172013;
+    --color-surface: #242e1f;
+    --color-soft: #2e3928;
+    --color-ink: #ecf2e9;
+    --color-muted: #b4c2ae;
+    --color-line: #44533c;
+    --color-on: #141f0f;
+    --color-accent: #e269aa;
+    --color-accent-dark: #f098c7;
+    --color-accent-soft: #472437;
+    --color-teal: #99ce88;
+    --color-teal-dark: #b6e1a8;
+    --color-teal-soft: #2e4527;
+
+    background-image: radial-gradient(circle at 15% 0%, rgba(204, 51, 133, 0.2), transparent 45%),
+      radial-gradient(circle at 85% 100%, rgba(86, 172, 57, 0.16), transparent 45%);
+  }
+
+  /* Printemps : soir au jardin */
+  html.dark body.theme-spring {
+    --color-bg: #131b20;
+    --color-surface: #1f282e;
+    --color-soft: #283239;
+    --color-ink: #e9eef2;
+    --color-muted: #aeb9c2;
+    --color-line: #3c4953;
+    --color-on: #0f181f;
+    --color-accent: #e26996;
+    --color-accent-dark: #f098b9;
+    --color-accent-soft: #472431;
+    --color-teal: #8dce88;
+    --color-teal-dark: #ade1a8;
+    --color-teal-soft: #294527;
+
+    background-image: radial-gradient(circle at 15% 0%, rgba(201, 80, 127, 0.22), transparent 45%),
+      linear-gradient(#16283a, transparent 60%);
+  }
+
+  /* Été : nuit sur la plage */
+  html.dark body.theme-summer {
+    --color-bg: #131920;
+    --color-surface: #1f262e;
+    --color-soft: #283039;
+    --color-ink: #e9edf2;
+    --color-muted: #aeb7c2;
+    --color-line: #3c4753;
+    --color-on: #0f161f;
+    --color-accent: #e28569;
+    --color-accent-dark: #f0ad98;
+    --color-accent-soft: #472c24;
+    --color-teal: #88cecc;
+    --color-teal-dark: #a8e1df;
+    --color-teal-soft: #274544;
+
+    background-image: radial-gradient(circle at 92% 0%, rgba(214, 224, 255, 0.2), transparent 32%),
+      linear-gradient(#0d1b33, #15304a 60%, #1b3b4d);
+  }
+
+  /* Anniversaire */
+  html.dark body.theme-birthday {
+    --color-bg: #191320;
+    --color-surface: #261f2e;
+    --color-soft: #302839;
+    --color-ink: #ede9f2;
+    --color-muted: #b7aec2;
+    --color-line: #473c53;
+    --color-on: #160f1f;
+    --color-accent: #e26996;
+    --color-accent-dark: #f098b9;
+    --color-accent-soft: #472431;
+    --color-teal: #8f88ce;
+    --color-teal-dark: #aea8e1;
+    --color-teal-soft: #2a2745;
+
+    background-image: radial-gradient(circle at 15% 0%, rgba(204, 51, 107, 0.2), transparent 45%),
+      radial-gradient(circle at 85% 100%, rgba(69, 57, 172, 0.16), transparent 45%);
+  }
+
+  /* Paysages et bande de sucre d'orge : lumière du soir */
+  html.dark .scene {
+    filter: brightness(0.66);
+  }
+
+  html.dark .garland::before {
+    border-bottom-color: #8b9a8f;
+  }
+
+  html.dark .sleigh {
+    filter: brightness(0.9);
+  }
+}
+
 /* --- Commun aux thèmes saisonniers --- */
 body[class*='theme-'] .landing-container h1::before,
-body[class*='theme-'] .landing-container h1::after {
+body[class*='theme-'] .landing-container h1::after,
+body[class*='theme-'] .list-header h1::before,
+body[class*='theme-'] .list-header h1::after {
   content: var(--title-emoji);
   margin: 0 0.35em;
+}
+
+/* Titre d'une liste : souvent sur deux lignes sur téléphone, les emojis le décentreraient */
+@media (max-width: 600px) {
+  body[class*='theme-'] .list-header h1::before,
+  body[class*='theme-'] .list-header h1::after {
+    content: none;
+  }
 }
 
 /* Liseré aux couleurs du thème, en alternance, sur les cartes de profil */
@@ -255,6 +450,21 @@ body[class*='theme-'] .card.profile {
 
 body[class*='theme-'] .card.profile:nth-child(even) {
   border-top-color: var(--color-teal);
+}
+
+/* Noël : sucre d'orge en haut des cartes de profil */
+body.theme-christmas .card.profile,
+body.theme-christmas .card.profile:nth-child(even) {
+  border-top-color: transparent;
+  background:
+    linear-gradient(var(--color-surface), var(--color-surface)) padding-box,
+    repeating-linear-gradient(-45deg, var(--color-accent) 0 10px, #fff 10px 20px) border-box;
+}
+
+body.theme-christmas .card.profile:nth-child(even) {
+  background:
+    linear-gradient(var(--color-surface), var(--color-surface)) padding-box,
+    repeating-linear-gradient(-45deg, var(--color-teal) 0 10px, #fff 10px 20px) border-box;
 }
 
 body {
@@ -279,6 +489,11 @@ h1, h2, h3 {
 
 textarea {
   resize: none;
+}
+
+::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
 }
 
 /* iOS zoome automatiquement sur un champ dont le texte fait moins de 16px :
@@ -359,13 +574,13 @@ textarea {
 .btn-save {
   background: var(--color-teal);
   border-color: var(--color-teal);
-  color: white;
+  color: var(--color-on);
 }
 
 .btn-save:hover:not(:disabled) {
   background: var(--color-teal-dark);
   border-color: var(--color-teal-dark);
-  color: white;
+  color: var(--color-on);
 }
 
 /* Sélectionné (filtre, bascule) : même rendu que le principal */
@@ -373,14 +588,14 @@ textarea {
 .bar-btn.active {
   background: var(--color-teal);
   border-color: var(--color-teal);
-  color: white;
+  color: var(--color-on);
 }
 
 .btn-year.active:hover,
 .bar-btn.active:hover {
   background: var(--color-teal-dark);
   border-color: var(--color-teal-dark);
-  color: white;
+  color: var(--color-on);
 }
 
 .btn-save:disabled,
@@ -617,7 +832,7 @@ textarea {
   padding: 11px 20px;
   border: 1.5px solid var(--color-line);
   border-radius: 30px;
-  background: white;
+  background: var(--color-surface);
   font-family: var(--font-body);
   font-size: 16px;
   font-weight: 600;
@@ -663,6 +878,13 @@ textarea {
   font-size: 0.95rem;
   color: var(--color-muted);
   cursor: pointer;
+}
+
+/* Mon compte : trois choix, sur une seule ligne même sur téléphone */
+.account-card .auth-tabs button {
+  padding: 8px 2px;
+  font-size: 0.88rem;
+  white-space: nowrap;
 }
 
 .auth-tabs button.active {
@@ -724,7 +946,7 @@ textarea {
   align-items: center;
   justify-content: center;
   background: var(--color-teal);
-  color: white;
+  color: var(--color-on);
   font-family: var(--font-title);
   font-size: 36px;
   font-weight: 700;
@@ -736,8 +958,15 @@ textarea {
   color: var(--color-muted);
 }
 
+/* Assez haut pour être touché sans viser (48px, recommandation Lighthouse) */
+.auth-card > .btn-link,
+.btn-link.btn-forgot {
+  min-height: 48px;
+}
+
 .btn-link.btn-forgot {
   align-self: flex-end;
+  margin: -6px 0 -8px; /* La hauteur ajoutée n'écarte pas trop le formulaire */
   padding: 0;
   font-size: 0.8rem;
 }

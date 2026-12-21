@@ -6,10 +6,13 @@
       }
     </div>
 
+    <div class="sky" aria-hidden="true"><span class="sleigh">🦌🦌🦌🛷🎅</span></div>
+
     <div class="snow" aria-hidden="true">
       @for (flake of snowflakes; track $index) {
         <span
           class="flake"
+          [class.crystal]="$index % 3 === 0"
           [style.left.%]="flake.left"
           [style.width.px]="flake.size"
           [style.height.px]="flake.size"
@@ -44,8 +47,12 @@
   }
 
   @case ('summer') {
-    <div class="sun" aria-hidden="true">☀️</div>
+    <div class="sun" [class.moon]="dark()" aria-hidden="true">{{ dark() ? '🌙' : '☀️' }}</div>
   }
+}
+
+@if (hasScene()) {
+  <div class="scene" [class]="theme()" aria-hidden="true"></div>
 }
 
 @if (hasBunting()) {

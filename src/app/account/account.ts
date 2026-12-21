@@ -6,6 +6,7 @@ import { Auth, PASSWORD_MIN_LENGTH } from '../services/auth';
 import { Supabase } from '../services/supabase';
 import { Toast } from '../services/toast';
 import { ThemeService } from '../services/theme';
+import { Mode, MODE_LABELS, ModeService } from '../services/mode';
 import { THEME_LABELS, ThemeSetting } from '../theme';
 import { BirthdayInputComponent } from '../birthday-input/birthday-input';
 import { Member } from '../models/member/member';
@@ -46,6 +47,10 @@ export class AccountComponent implements OnInit {
   get hasPassword() {
     return this.identities().some((i) => i.provider === 'email');
   }
+
+  // Clair / sombre / système, sur cet appareil
+  protected modeSvc = inject(ModeService);
+  readonly modeOptions = Object.entries(MODE_LABELS) as [Mode, string][];
 
   // Thème du site (admin) : le même pour tout le monde
   private themeSvc = inject(ThemeService);

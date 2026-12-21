@@ -92,6 +92,22 @@
       </section>
     }
 
+    <section class="account-section">
+      <h2 id="mode-title">🌓 Apparence</h2>
+      <p class="account-hint">Sur cet appareil seulement. « Système » suit le réglage du téléphone ou de l'ordinateur.</p>
+      <div class="auth-tabs" role="group" aria-labelledby="mode-title">
+        @for (option of modeOptions; track option[0]) {
+          <button
+            type="button"
+            [class.active]="modeSvc.mode() === option[0]"
+            [attr.aria-pressed]="modeSvc.mode() === option[0]"
+            (click)="modeSvc.set(option[0])">
+            {{ option[1] }}
+          </button>
+        }
+      </div>
+    </section>
+
     @if (auth.isAdmin()) {
       <section class="account-section">
         <h2>🎨 Thème du site</h2>

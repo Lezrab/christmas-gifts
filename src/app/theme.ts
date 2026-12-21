@@ -3,8 +3,7 @@ export type Theme =
   | 'newyear'
   | 'valentine'
   | 'easter'
-  | 'mothersday'
-  | 'fathersday'
+  | 'spring'
   | 'summer'
   | 'halloween'
   | 'christmas'
@@ -16,8 +15,7 @@ export const THEMES: Theme[] = [
   'newyear',
   'valentine',
   'easter',
-  'mothersday',
-  'fathersday',
+  'spring',
   'summer',
   'halloween',
   'christmas',
@@ -30,8 +28,7 @@ export const THEME_LABELS: Record<ThemeSetting, string> = {
   newyear: '✨ Nouvel An',
   valentine: '💕 Saint-Valentin',
   easter: '🐣 Pâques',
-  mothersday: '🌷 Fête des mères',
-  fathersday: '🏆 Fête des pères',
+  spring: '🌷 Printemps',
   summer: '☀️ Été',
   halloween: '🎃 Halloween',
   christmas: '🎄 Noël',
@@ -42,9 +39,8 @@ export const THEME_LABELS: Record<ThemeSetting, string> = {
 // - 1er → 6 janvier            : Nouvel An / Épiphanie
 // - 1er → 14 février           : Saint-Valentin
 // - Pâques - 14 j → lundi de Pâques : Pâques
-// - 10 j avant → fête des mères (dernier dimanche de mai, 1er dimanche de juin si Pentecôte)
-// - 10 j avant → fête des pères (3e dimanche de juin)
-// - juillet → août             : Été
+// - 20 mars → 20 juin          : Printemps (sauf autour de Pâques)
+// - 21 juin → 31 août          : Été
 // - octobre                    : Halloween
 // - 15 novembre → 31 décembre  : Noël
 // - le reste de l'année        : classique
@@ -64,13 +60,8 @@ export function resolveTheme(setting: ThemeSetting, date = new Date()): Theme {
   const easter = easterSunday(year);
   if (isBetween(today, addDays(easter, -14), addDays(easter, 1))) return 'easter';
 
-  const mothersDay = mothersDayFr(year);
-  if (isBetween(today, addDays(mothersDay, -10), mothersDay)) return 'mothersday';
-
-  const fathersDay = fathersDayFr(year);
-  if (isBetween(today, addDays(fathersDay, -10), fathersDay)) return 'fathersday';
-
-  if (month === 6 || month === 7) return 'summer';
+  if ((month === 2 && day >= 20) || month === 3 || month === 4 || (month === 5 && day <= 20)) return 'spring';
+  if (month >= 5 && month <= 7) return 'summer';
   if (month === 9) return 'halloween';
   if (month === 11 || (month === 10 && day >= 15)) return 'christmas';
 
@@ -119,20 +110,6 @@ export function easterSunday(year: number): Date {
   return new Date(year, month, day);
 }
 
-// Fête des mères en France : dernier dimanche de mai,
-// décalée au premier dimanche de juin si elle tombe le jour de la Pentecôte
-export function mothersDayFr(year: number): Date {
-  const lastSundayOfMay = lastWeekdayOfMonth(year, 4, 0);
-  const pentecost = addDays(easterSunday(year), 49);
-  if (sameDay(lastSundayOfMay, pentecost)) return addDays(lastSundayOfMay, 7);
-  return lastSundayOfMay;
-}
-
-// Fête des pères en France : troisième dimanche de juin
-export function fathersDayFr(year: number): Date {
-  return nthWeekdayOfMonth(year, 5, 0, 3);
-}
-
 // --- Utilitaires de dates (heure locale, à minuit) ---
 
 function startOfDay(date: Date): Date {
@@ -143,10 +120,6 @@ function addDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
-function sameDay(a: Date, b: Date): boolean {
-  return a.getTime() === b.getTime();
-}
-
 function isBetween(date: Date, start: Date, end: Date): boolean {
   return date >= start && date <= end;
 }
@@ -155,15 +128,4 @@ function isBetween(date: Date, start: Date, end: Date): boolean {
 function birthdayInYear(year: number, month: number, day: number): Date {
   const date = new Date(year, month, day);
   return date.getMonth() === month ? date : new Date(year, month, day - 1);
-}
-
-function lastWeekdayOfMonth(year: number, month: number, weekday: number): Date {
-  const last = new Date(year, month + 1, 0);
-  return addDays(last, -((last.getDay() - weekday + 7) % 7));
-}
-
-function nthWeekdayOfMonth(year: number, month: number, weekday: number, n: number): Date {
-  const first = new Date(year, month, 1);
-  const offset = (weekday - first.getDay() + 7) % 7;
-  return new Date(year, month, 1 + offset + (n - 1) * 7);
 }

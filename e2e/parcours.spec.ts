@@ -1,3 +1,4 @@
+import { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
 test.describe('Accès', () => {
@@ -228,6 +229,54 @@ test.describe('Notifications par mail', () => {
     await page.getByRole('button', { name: 'Me désabonner de toutes les listes' }).click();
     await expect(page.getByLabel('Camille')).not.toBeChecked();
     await expect(page.getByLabel('Hugo')).not.toBeChecked();
+  });
+});
+
+test.describe('Mode clair ou sombre', () => {
+  const background = (page: Page) =>
+    page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+
+  test('suit le système par défaut, puis garde le choix après rechargement', async ({ page, openAs }) => {
+    await page.emulateMedia({ colorScheme: 'light' });
+    await openAs('membre', '/account');
+    const html = page.locator('html');
+    await expect(page.getByRole('button', { name: 'Système' })).toHaveAttribute('aria-pressed', 'true');
+    const light = await background(page);
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await expect(html).toHaveClass(/dark/);
+    expect(await background(page)).not.toBe(light);
+
+    await page.getByRole('button', { name: '☀️ Clair' }).click();
+    await expect(html).not.toHaveClass(/dark/);
+    await page.reload();
+    await expect(page.getByRole('button', { name: '☀️ Clair' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await background(page)).toBe(light);
+  });
+
+  test('le mode sombre est appliqué avant le démarrage du site', async ({ page }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.route(/main-.*\.js/, (route) => route.abort());
+    await page.goto('/login');
+    await expect(page.locator('html')).toHaveClass(/dark/);
+  });
+
+  test('une liste s’imprime en clair', async ({ page, openAs }) => {
+    await openAs('membre', '/account');
+    await page.getByRole('button', { name: '☀️ Clair' }).click();
+    await page.goto('/list/p-hugo');
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('h1')).toBeVisible();
+    const ink = () => page.evaluate(() => getComputedStyle(document.querySelector('h1')!).color);
+    const light = await ink();
+    await page.emulateMedia({ media: 'screen' });
+    await page.goto('/account');
+    await page.getByRole('button', { name: '🌙 Sombre' }).click();
+    await page.goto('/list/p-hugo');
+    await expect(page.locator('html')).toHaveClass(/dark/);
+    await expect(page.locator('h1')).toBeVisible();
+    expect(await ink(), 'clair sur fond sombre à l’écran').not.toBe(light);
+    await page.emulateMedia({ media: 'print' });
+    expect(await ink()).toBe(light);
   });
 });
 

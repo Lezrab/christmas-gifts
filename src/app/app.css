@@ -22,7 +22,7 @@
 
 .toast {
   background: var(--color-teal);
-  color: white;
+  color: var(--color-on);
   padding: 12px 22px;
   border-radius: 30px;
   font-family: var(--font-body);
@@ -47,9 +47,9 @@
 
 .toast-action {
   background: rgba(255, 255, 255, 0.2);
-  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  border: 1.5px solid currentColor;
   border-radius: 20px;
-  color: white;
+  color: var(--color-on);
   font-family: var(--font-body);
   font-weight: 700;
   font-size: 0.85rem;
@@ -61,7 +61,65 @@
   background: rgba(255, 255, 255, 0.35);
 }
 
-/* --- FANIONS (Pâques, fête des pères, anniversaire, Nouvel An) --- */
+/* --- PAYSAGES (Noël, printemps, été) : en bas de l'écran, derrière le contenu --- */
+.scene {
+  --size: 230px; /* Largeur des dessins de chaque côté */
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 230px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: -1;
+}
+
+.scene::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat, no-repeat, repeat-x;
+  background-position: left 0 bottom 14px, right 0 bottom 14px, left bottom;
+  background-size: var(--size) auto, var(--size) auto, max(100%, 600px) 60px;
+}
+
+.scene.christmas::after {
+  background-image: url('/themes/noel-gauche.svg'), url('/themes/noel-droite.svg'), url('/themes/noel-sol.svg');
+}
+
+.scene.spring::after {
+  background-image: url('/themes/printemps-gauche.svg'), url('/themes/printemps-droite.svg'),
+    url('/themes/printemps-sol.svg');
+}
+
+.scene.summer::after {
+  background-image: url('/themes/ete-gauche.svg'), url('/themes/ete-droite.svg'), url('/themes/ete-sable.svg');
+  background-size: var(--size) auto, var(--size) auto, max(100%, 600px) 40px;
+}
+
+/* La mer, derrière les palmiers et le sable : elle glisse d'une vague (240px) puis recommence */
+.scene.summer::before {
+  content: '';
+  position: absolute;
+  left: -240px;
+  right: 0;
+  bottom: 22px;
+  height: 60px;
+  background: url('/themes/ete-vagues.svg') repeat-x;
+  animation: waves 9s linear infinite;
+}
+
+@keyframes waves {
+  to { transform: translateX(240px); }
+}
+
+@media (max-width: 600px) {
+  .scene {
+    --size: 128px;
+  }
+}
+
+/* --- FANIONS (Pâques, anniversaire, Nouvel An) --- */
 .bunting {
   position: absolute;
   top: 0;
@@ -162,21 +220,27 @@
 /* --- SOLEIL (été) --- */
 .sun {
   position: absolute;
-  top: 8px;
-  right: 16px;
-  font-size: 48px;
+  top: 58px; /* Sous les boutons du haut */
+  right: 24px;
+  font-size: 84px;
   line-height: 1;
   pointer-events: none;
-  z-index: 1;
+  z-index: -1;
   filter: drop-shadow(0 0 14px rgba(240, 180, 41, 0.7));
   animation: sun-spin 40s linear infinite;
 }
 
 @media (max-width: 600px) {
   .sun {
-    font-size: 32px;
+    top: 8px;
+    font-size: 60px;
     right: 8px;
   }
+}
+
+.sun.moon {
+  filter: drop-shadow(0 0 14px rgba(214, 224, 255, 0.5));
+  animation: none;
 }
 
 @keyframes sun-spin {
@@ -185,13 +249,54 @@
 
 /* --- THÈME NOËL --- */
 
+/* Bande façon sucre d'orge, tout en haut */
+.garland {
+  background: repeating-linear-gradient(-45deg, #b8323a 0 12px, #fff 12px 24px) top / 100% 8px no-repeat;
+}
+
+/* Le traîneau du Père Noël passe de droite à gauche, derrière le contenu */
+.sky {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 160px;
+  overflow: hidden; /* Il attend hors de l'écran sans élargir la page */
+  pointer-events: none;
+  z-index: -1;
+}
+
+.sleigh {
+  --drift: 40px;
+  position: absolute;
+  top: 74px;
+  left: 100%;
+  font-size: 30px;
+  line-height: 1;
+  white-space: nowrap;
+  animation: sleigh 26s linear infinite;
+}
+
+@keyframes sleigh {
+  0% { transform: translate(0, var(--drift)); }
+  35% { transform: translate(-60vw, calc(var(--drift) * -0.35)); }
+  70%, 100% { transform: translate(calc(-100vw - 100% - 20px), calc(var(--drift) * 0.5)); }
+}
+
+/* Téléphone : entre les boutons et le titre */
+@media (max-width: 600px) {
+  .sleigh {
+    --drift: 4px;
+    top: 80px;
+    font-size: 18px;
+  }
+}
+
 /* Guirlande lumineuse en haut de page */
 .garland {
   position: absolute;
   top: 0;
   left: 0;
   right: 0;
-  height: 34px;
+  height: 46px;
   display: flex;
   justify-content: space-around;
   overflow: hidden;
@@ -203,7 +308,7 @@
 .garland::before {
   content: '';
   position: absolute;
-  top: -10px;
+  top: -2px;
   left: 0;
   right: 0;
   height: 22px;
@@ -213,9 +318,9 @@
 
 .bulb {
   position: relative;
-  top: 10px;
-  width: 9px;
-  height: 15px;
+  top: 18px;
+  width: 11px;
+  height: 18px;
   border-radius: 50%;
   background: var(--bulb-color);
   box-shadow: 0 2px 10px 2px var(--bulb-color);
@@ -227,7 +332,7 @@
   content: '';
   position: absolute;
   top: -3px;
-  left: 2px;
+  left: 3px;
   width: 5px;
   height: 4px;
   border-radius: 2px;
@@ -270,10 +375,22 @@
   top: -10px;
   border-radius: 50%;
   background: white;
-  box-shadow: 0 0 4px rgba(150, 170, 190, 0.6);
+  box-shadow: 0 0 5px 1px rgba(95, 140, 180, 0.65); /* Visible aussi sur fond clair */
   animation-name: snowfall;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
+}
+
+.flake.crystal {
+  background: none;
+  box-shadow: none;
+}
+
+.flake.crystal::before {
+  content: '❄';
+  font-size: 20px;
+  line-height: 1;
+  color: #7fa9cc;
 }
 
 /* Un flocon sur deux sur petit écran */
@@ -383,11 +500,13 @@
 
 @media (prefers-reduced-motion: reduce) {
   .snow,
+  .sky,
   .bats,
   .particles {
     display: none;
   }
 
+  .scene.summer::before,
   .bulb,
   .spider,
   .flag,
@@ -398,6 +517,8 @@
 
 @media print {
   .garland,
+  .scene,
+  .sky,
   .snow,
   .spiders,
   .bats,

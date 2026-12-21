@@ -55,6 +55,20 @@ for (const [name, role, path] of PAGES) {
   });
 }
 
+test('connexion : les liens sont faciles à toucher', async ({ page }) => {
+  await page.goto('/login');
+  const box = async (name: string) => (await page.getByRole('button', { name }).boundingBox())!;
+  const forgot = await box('Mot de passe oublié ?');
+  const field = (await page.locator('#password').boundingBox())!;
+  const submit = await box('Se connecter');
+  expect(forgot.height).toBeGreaterThanOrEqual(48);
+  expect(forgot.y, 'sous le champ').toBeGreaterThanOrEqual(field.y + field.height - 0.5);
+  expect(forgot.y + forgot.height, 'au-dessus du bouton').toBeLessThanOrEqual(submit.y + 0.5);
+
+  await page.getByRole('button', { name: 'Mot de passe oublié ?' }).click();
+  expect((await box('Retour à la connexion')).height).toBeGreaterThanOrEqual(48);
+});
+
 test('le champ de recherche affiche tout son texte', async ({ page, openAs }) => {
   await openAs('membre', '/list/p-hugo');
   const box = (await page.getByLabel('Rechercher un cadeau').boundingBox())!;

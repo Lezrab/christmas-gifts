@@ -10,12 +10,24 @@ const PAGES: [string, Role, string, string?][] = [
   ['compte-admin', 'admin', '/account'],
   ['achats', 'membre', '/purchases'],
   ['liste-classique', 'membre', '/list/p-hugo', '2026-09-15T12:00:00Z'],
+  ['accueil-printemps', 'membre', '/', '2026-05-10T12:00:00Z'],
+  ['accueil-ete', 'membre', '/', '2026-07-20T12:00:00Z'],
 ];
 
 for (const [name, role, path, date] of PAGES) {
   test(name, async ({ page, openAs }) => {
     await openAs(role, path, date);
+    if (path === '/account') await expect(page.getByText('Notifications par mail')).toBeVisible();
     await expect(page).toHaveScreenshot(`${name}.png`, { fullPage: true });
+  });
+}
+
+for (const [name, role, path, date] of PAGES.filter(([n]) => /^(accueil|liste|compte)(-ete|-printemps)?$/.test(n))) {
+  test(`${name}, mode sombre`, async ({ page, openAs }) => {
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await openAs(role, path, date);
+    if (path === '/account') await expect(page.getByText('Notifications par mail')).toBeVisible();
+    await expect(page).toHaveScreenshot(`${name}-sombre.png`, { fullPage: true });
   });
 }
 

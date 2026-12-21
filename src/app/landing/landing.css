@@ -198,7 +198,7 @@
   position: absolute;
   top: 8px;
   right: 8px;
-  background: rgba(46, 52, 64, 0.06);
+  background: var(--color-hover);
   border: none;
   border-radius: 50%;
   width: 24px;
@@ -217,7 +217,7 @@
   position: absolute;
   top: 8px;
   right: 36px;
-  background: rgba(46, 52, 64, 0.06);
+  background: var(--color-hover);
   border: none;
   border-radius: 50%;
   width: 24px;
@@ -234,13 +234,13 @@
 
 .edit-btn:hover {
   background: var(--color-teal);
-  color: white;
+  color: var(--color-on);
   transform: scale(1.1);
 }
 
 .delete-btn:hover {
   background: var(--color-accent-dark);
-  color: white;
+  color: var(--color-on);
   transform: scale(1.1);
 }
 

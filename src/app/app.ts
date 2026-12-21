@@ -14,6 +14,7 @@ import { filter, map } from 'rxjs';
 import { Toast } from './services/toast';
 import { Auth } from './services/auth';
 import { ThemeService } from './services/theme';
+import { ModeService } from './services/mode';
 import { Theme } from './theme';
 
 interface Particle {
@@ -33,14 +34,16 @@ const PARTICLES: Partial<
   newyear: { glyphs: ['', '', '', '✨'], count: 36, direction: 'fall' },
   valentine: { glyphs: ['❤️', '💕', '💗'], count: 16, direction: 'rise' },
   easter: { glyphs: ['🌸', '🥚', '🌷', '🐣'], count: 14, direction: 'fall' },
-  mothersday: { glyphs: ['🌸', '🌷', '🌹', '💐'], count: 16, direction: 'fall' },
-  fathersday: { glyphs: ['⭐', '🏆', '⭐'], count: 10, direction: 'fall' },
+  spring: { glyphs: ['🌸', '🌸', '🦋', '🌸', '🍃'], count: 20, direction: 'fall' },
   summer: { glyphs: ['🫧', '🫧', '🐚'], count: 12, direction: 'rise' },
   birthday: { glyphs: ['🎈', '🎈', '🎉', '🎊'], count: 18, direction: 'rise' },
 };
 
 // Fanion en haut de page
-const BUNTING_THEMES: Theme[] = ['easter', 'fathersday', 'birthday', 'newyear'];
+const BUNTING_THEMES: Theme[] = ['easter', 'birthday', 'newyear'];
+
+// Paysage en bas de l'écran, derrière le contenu (images dans public/themes)
+const SCENE_THEMES: Theme[] = ['christmas', 'spring', 'summer'];
 
 @Component({
   selector: 'app-root',
@@ -65,6 +68,7 @@ export class App {
   private readonly router = inject(Router);
   private readonly themeSvc = inject(ThemeService);
   protected readonly theme = this.themeSvc.theme;
+  protected readonly dark = inject(ModeService).dark;
 
   constructor() {
     this.themeSvc.load();
@@ -104,8 +108,9 @@ export class App {
   // Ampoules de la guirlande en haut de page
   protected readonly bulbs = Array.from({ length: 30 }, (_, i) => i);
 
-  // Fanions des thèmes Pâques, fête des pères, anniversaire, Nouvel An
+  // Fanions des thèmes Pâques, anniversaire, Nouvel An
   protected readonly flags = Array.from({ length: 24 }, (_, i) => i);
+  protected readonly hasScene = computed(() => SCENE_THEMES.includes(this.theme()));
   protected readonly hasBunting = computed(() => BUNTING_THEMES.includes(this.theme()));
 
   // Araignées suspendues en haut de page (position et longueur du fil)

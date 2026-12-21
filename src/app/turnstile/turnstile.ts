@@ -82,7 +82,7 @@ export class TurnstileComponent implements AfterViewInit, OnDestroy {
       this.widgetId = this.api.render(this.container().nativeElement, {
         sitekey: this.siteKey(),
         language: 'fr',
-        theme: 'light',
+        theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light',
         callback: (t: string) => this.zone.run(() => this.token.set(t)),
         'expired-callback': () => this.zone.run(() => this.token.set(null)),
         'error-callback': () => this.zone.run(() => this.token.set(null)),

@@ -8,8 +8,7 @@ const THEMES: Record<string, string> = {
   newyear: '2026-01-03T12:00:00Z',
   valentine: '2026-02-10T12:00:00Z',
   easter: '2026-04-03T12:00:00Z',
-  mothersday: '2026-05-28T12:00:00Z',
-  fathersday: '2026-06-18T12:00:00Z',
+  spring: '2026-05-10T12:00:00Z',
   summer: '2026-07-20T12:00:00Z',
   halloween: '2026-10-20T12:00:00Z',
   christmas: '2026-12-10T12:00:00Z',
@@ -40,6 +39,34 @@ for (const [theme, date] of Object.entries(THEMES)) {
     });
   }
 }
+
+// Couleurs identiques dans tous les navigateurs : un seul suffit pour les contrastes
+for (const [theme, date] of Object.entries(THEMES)) {
+  test(`mode sombre, thème ${theme}`, async ({ page, openAs }, { project }) => {
+    test.skip(project.name !== 'chrome');
+    test.slow();
+    await page.emulateMedia({ colorScheme: 'dark' });
+    for (const [, role, path] of PAGES) {
+      await openAs(role, path, date);
+      await expect(page.locator('html')).toHaveClass(/dark/);
+      await check(page);
+    }
+  });
+}
+
+test('mode sombre : connexion et fenêtres', async ({ page, openAs }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('/login');
+  await settled(page);
+  await check(page);
+  await openAs('membre', '/list/p-hugo');
+  await page.getByRole('button', { name: 'Casque de vélo' }).click();
+  await expect(page.getByText('Je l’ai vu en promo !')).toBeVisible();
+  await check(page);
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.getByRole('button', { name: 'Ajouter une idée' }).click();
+  await check(page);
+});
 
 test('compte admin', async ({ page, openAs }) => {
   await openAs('admin', '/account');
