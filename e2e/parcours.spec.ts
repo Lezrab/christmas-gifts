@@ -70,9 +70,17 @@ test('connexion : « Précédent » ramène du code à l’adresse', async ({ pa
     await page.getByLabel('Email').fill('lucie@example.test');
     await page.getByRole('button', { name: 'Recevoir un code' }).click();
     await expect(page.getByLabel('Code reçu par mail')).toBeFocused();
-    await page.getByRole('button', { name: 'Renvoyer un code' }).click(); // N'ajoute pas d'étape
-    await expect(page.getByRole('button', { name: 'Renvoyer un code' })).toBeEnabled();
+    // Renvoi lent, et on revient en arrière sans attendre : l'écran du code ne doit pas se rouvrir
+    await page.route('**/auth/v1/otp*', async (route) => {
+      await new Promise((done) => setTimeout(done, 500));
+      await route.continue();
+    });
+    const resent = page.waitForResponse('**/auth/v1/otp*');
+    await page.getByRole('button', { name: 'Renvoyer un code' }).click();
     await back();
+    await resent;
+    await page.unroute('**/auth/v1/otp*');
+    await expect(page.getByRole('button', { name: 'Recevoir un code' })).toBeEnabled();
     await expect(page).toHaveURL('/login');
     await expect(page.getByLabel('Email')).toHaveValue('lucie@example.test');
   }

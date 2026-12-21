@@ -46,11 +46,13 @@ export class LoginComponent {
     const email = this.email.trim();
     if (!email || this.captchaMissing()) return;
 
+    const resending = this.codeStep();
     this.isLoading.set(true);
     try {
       await this.auth.sendLoginCode(email, this.captchaToken());
       this.toastSvc.show('Code envoyé 📬');
-      this.showCodeStep();
+      // Revenu à l'adresse pendant un renvoi : on ne rouvre pas l'écran du code
+      if (!resending || this.codeStep()) this.showCodeStep();
     } catch (err: any) {
       console.error(err);
       this.toastSvc.show(this.translateError(err?.message), 'error');
