@@ -122,6 +122,27 @@
   <router-outlet />
 </main>
 
+<!-- Téléphone : proposer d'installer le site, seulement sur l'accueil -->
+@if (auth.isLoggedIn() && isHome() && installSvc.showBanner()) {
+  <section class="install-banner" aria-label="Installer l’application">
+    <img src="icons/icon-192.png" alt="" width="44" height="44">
+    <p>
+      <strong>Installe l'application</strong>
+      @if (installSvc.method() === 'ios') {
+        Touche <strong>Partager</strong>, puis <strong>Sur l’écran d’accueil</strong>.
+      } @else {
+        Le site à portée de main, sur ton écran d'accueil.
+      }
+    </p>
+    <div class="install-actions">
+      @if (installSvc.method() === 'button') {
+        <button type="button" class="btn-save" (click)="installSvc.install()">Installer</button>
+      }
+      <button type="button" class="btn-cancel" (click)="installSvc.dismiss()">Non merci</button>
+    </div>
+  </section>
+}
+
 <div #toasts class="toast-container" popover="manual" role="status" aria-live="polite">
   @for (toast of toastSvc.messages(); track toast.id) {
     <div class="toast" [class.error]="toast.type === 'error'" (click)="toastSvc.dismiss(toast.id)">

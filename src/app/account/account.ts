@@ -7,6 +7,7 @@ import { Supabase } from '../services/supabase';
 import { Toast } from '../services/toast';
 import { ThemeService } from '../services/theme';
 import { Mode, MODE_LABELS, ModeService } from '../services/mode';
+import { InstallService } from '../services/install';
 import { THEME_LABELS, ThemeSetting } from '../theme';
 import { BirthdayInputComponent } from '../birthday-input/birthday-input';
 import { Member } from '../models/member/member';
@@ -47,6 +48,8 @@ export class AccountComponent implements OnInit {
   get hasPassword() {
     return this.identities().some((i) => i.provider === 'email');
   }
+
+  protected installSvc = inject(InstallService);
 
   // Clair / sombre / système, sur cet appareil
   protected modeSvc = inject(ModeService);

@@ -16,6 +16,7 @@ import { Toast } from './services/toast';
 import { Auth } from './services/auth';
 import { ThemeService } from './services/theme';
 import { ModeService } from './services/mode';
+import { InstallService } from './services/install';
 import { Theme } from './theme';
 
 interface Particle {
@@ -70,6 +71,7 @@ export class App {
   private readonly themeSvc = inject(ThemeService);
   protected readonly theme = this.themeSvc.theme;
   protected readonly dark = inject(ModeService).dark;
+  protected readonly installSvc = inject(InstallService);
 
   constructor() {
     this.themeSvc.load();

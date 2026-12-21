@@ -69,6 +69,13 @@ test('connexion : les liens sont faciles à toucher', async ({ page }) => {
   expect((await box('Retour à la connexion')).height).toBeGreaterThanOrEqual(48);
 });
 
+test('le titre de l’accueil et ses emojis tiennent sur une ligne', async ({ page, openAs }) => {
+  await openAs('membre', '/');
+  const title = page.locator('h1');
+  expect((await title.boundingBox())!.height).toBeLessThan(60);
+  expect(await title.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+});
+
 test('le champ de recherche affiche tout son texte', async ({ page, openAs }) => {
   await openAs('membre', '/list/p-hugo');
   const box = (await page.getByLabel('Rechercher un cadeau').boundingBox())!;

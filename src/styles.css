@@ -435,6 +435,19 @@ body[class*='theme-'] .list-header h1::after {
   margin: 0 0.35em;
 }
 
+/* Accueil sur petit téléphone : le titre et ses deux emojis tiennent sur une ligne */
+@media (max-width: 400px) {
+  body[class*='theme-'] .landing-container h1 {
+    font-size: 1.7rem;
+    white-space: nowrap;
+  }
+
+  body[class*='theme-'] .landing-container h1::before,
+  body[class*='theme-'] .landing-container h1::after {
+    margin: 0 0.15em;
+  }
+}
+
 /* Titre d'une liste : souvent sur deux lignes sur téléphone, les emojis le décentreraient */
 @media (max-width: 600px) {
   body[class*='theme-'] .list-header h1::before,

@@ -92,6 +92,21 @@
       </section>
     }
 
+    @if (installSvc.method(); as method) {
+      <section class="account-section">
+        <h2>📲 Application</h2>
+        @if (method === 'ios') {
+          <p class="account-hint">
+            Pour ajouter le site à ton écran d'accueil : touche <strong>Partager</strong>, puis
+            <strong>Sur l’écran d’accueil</strong>.
+          </p>
+        } @else {
+          <p class="account-hint">Ajoute le site à cet appareil, avec sa propre icône.</p>
+          <button type="button" class="btn-save" (click)="installSvc.install()">Installer l’application</button>
+        }
+      </section>
+    }
+
     <section class="account-section">
       <h2 id="mode-title">🌓 Apparence</h2>
       <p class="account-hint">Sur cet appareil seulement. « Système » suit le réglage du téléphone ou de l'ordinateur.</p>
