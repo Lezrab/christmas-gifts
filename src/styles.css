@@ -735,6 +735,12 @@ textarea {
   box-sizing: border-box;
 }
 
+/* Connexion : carte à hauteur fixe, elle ne bouge pas quand son contenu change */
+.login-page {
+  align-items: flex-start;
+  padding-top: clamp(20px, 14vh, 150px);
+}
+
 .auth-card {
   width: 100%;
   max-width: 400px;

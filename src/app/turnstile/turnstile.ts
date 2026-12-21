@@ -61,7 +61,8 @@ function loadTurnstile(): Promise<TurnstileApi> {
     .turnstile {
       display: flex;
       justify-content: center;
-      min-height: 65px;
+      height: 65px; /* Taille du captcha : rien ne bouge quand il arrive */
+      line-height: 0;
     }
   `,
 })

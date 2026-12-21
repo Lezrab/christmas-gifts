@@ -65,6 +65,17 @@ test('connexion : les liens sont faciles à toucher', async ({ page }) => {
   expect(await height('Changer d\'adresse')).toBeGreaterThanOrEqual(48);
 });
 
+test('connexion : la carte ne bouge pas quand son contenu change', async ({ page }) => {
+  await page.goto('/login');
+  const top = async () => (await page.locator('.auth-card').boundingBox())!.y;
+  const before = await top();
+  await page.getByLabel('Email').fill('lucie@example.test');
+  expect(await top()).toBe(before);
+  await page.getByRole('button', { name: 'J\'ai déjà un code' }).click();
+  await expect(page.getByLabel('Code reçu par mail')).toBeVisible();
+  expect(await page.evaluate(() => document.querySelector('.auth-card')!.getBoundingClientRect().top + scrollY)).toBe(before);
+});
+
 test('le titre de l’accueil et ses emojis tiennent sur une ligne', async ({ page, openAs }) => {
   await openAs('membre', '/');
   const title = page.locator('h1');
