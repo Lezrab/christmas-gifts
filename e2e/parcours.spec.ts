@@ -212,7 +212,7 @@ test.describe('Notifications par mail', () => {
   test('Mon compte : les listes de ses groupes, aucune cochée', async ({ page, openAs }) => {
     await openAs('membre', '/account');
     const boxes = page.getByRole('checkbox');
-    await expect(page.locator('.subscription-list li')).toHaveText(['Camille', 'Hugo']);
+    await expect(page.locator('.subscription-name')).toHaveText(['Camille', 'Hugo']);
     for (const box of await boxes.all()) await expect(box).not.toBeChecked();
     await page.getByLabel('Hugo').check();
     await expect(page.getByText('Abonné à la liste de Hugo')).toBeVisible();

@@ -157,7 +157,7 @@
       <section class="account-section">
         <h2>🔔 Notifications par mail</h2>
         <p class="account-hint">
-          Coche les listes à suivre : tu recevras un seul mail par jour, vers 18 h, avec les idées, achats,
+          Choisis les listes à suivre : tu recevras un seul mail par jour, vers 18 h, avec les idées, achats,
           commentaires et participations de la journée. Rien de neuf, pas de mail.
           Il te rappelle aussi leur anniversaire, un mois puis deux semaines avant.
           La personne concernée n'est jamais prévenue.
@@ -171,23 +171,32 @@
             {{ followsAll() ? "🔕 Me désabonner de toutes les listes" : "🔔 M'abonner à toutes les listes" }}
           </button>
         }
-        <ul class="subscription-list">
-          @for (member of lists; track member.id) {
-            <li>
-              <label>
-                <input
-                  #box
-                  type="checkbox"
-                  [checked]="subscriptions().includes(member.id)"
-                  [disabled]="savingSubscription() !== null"
-                  (change)="toggleSubscription(member, box)">
-                {{ member.name }}
-              </label>
-            </li>
-          } @empty {
-            <li>Aucune liste à suivre pour l'instant.</li>
-          }
-        </ul>
+        @if (lists.length) {
+          <ul class="subscription-list">
+            @for (member of lists; track member.id) {
+              <li>
+                <label>
+                  @if (member.avatar_url) {
+                    <img class="subscription-avatar" [src]="member.avatar_url" alt="">
+                  } @else {
+                    <span class="subscription-avatar" [style.background-color]="avatarColor(member.id)" aria-hidden="true">{{
+                      member.name.charAt(0).toUpperCase()
+                    }}</span>
+                  }
+                  <span class="subscription-name">{{ member.name }}</span>
+                  <input
+                    #box
+                    type="checkbox"
+                    [checked]="subscriptions().includes(member.id)"
+                    [disabled]="savingSubscription() !== null"
+                    (change)="toggleSubscription(member, box)">
+                </label>
+              </li>
+            }
+          </ul>
+        } @else {
+          <p class="account-hint">Aucune liste à suivre pour l'instant.</p>
+        }
       </section>
     }
   </div>

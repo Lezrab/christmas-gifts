@@ -9,6 +9,7 @@ import {
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { Supabase } from '../services/supabase';
+import { avatarColor } from '../avatar-color';
 import { RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Member } from '../models/member/member';
@@ -61,16 +62,6 @@ export class LandingComponent implements OnInit {
   protected auth = inject(Auth);
 
   // Palette d'avatars par défaut
-  private avatarColors = [
-    '#c1666b',
-    '#5b7c82',
-    '#d9a441',
-    '#8a7ca8',
-    '#4c6b70',
-    '#a34e53',
-    '#7a8fa6',
-    '#b8894a',
-  ];
 
   // On ne voit que ses groupes, sauf le super-admin qui voit tout
   private readonly restricted = computed(() => !this.auth.isAdmin());
@@ -532,11 +523,6 @@ export class LandingComponent implements OnInit {
   // Couleur stable par membre : dérivée de son id, pas recalculée à chaque
   // cycle de détection de changement (sinon elle "clignote" à l'écran).
   getAvatarColor(member: Member): string {
-    let hash = 0;
-    for (let i = 0; i < member.id.length; i++) {
-      hash = member.id.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    const index = Math.abs(hash) % this.avatarColors.length;
-    return this.avatarColors[index];
+    return avatarColor(member.id);
   }
 }

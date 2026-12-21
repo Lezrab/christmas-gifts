@@ -11,6 +11,7 @@ import { InstallService } from '../services/install';
 import { THEME_LABELS, ThemeSetting } from '../theme';
 import { BirthdayInputComponent } from '../birthday-input/birthday-input';
 import { Member } from '../models/member/member';
+import { avatarColor } from '../avatar-color';
 import { PasswordToggleComponent } from '../password-toggle/password-toggle';
 
 @Component({
@@ -81,6 +82,7 @@ export class AccountComponent implements OnInit {
   followableLists = signal<Member[] | null>(null);
   subscriptions = signal<string[]>([]);
   savingSubscription = signal<string | null>(null); // id du profil, ou 'all'
+  protected readonly avatarColor = avatarColor;
   readonly followsAll = computed(() =>
     (this.followableLists() ?? []).every((m) => this.subscriptions().includes(m.id)),
   );
