@@ -36,22 +36,42 @@ test('connexion avec un code reçu par mail', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Hugo' })).toBeVisible();
 });
 
-test('passkey : ajoutée dans Mon compte, elle permet de se reconnecter', async ({ page, openAs }, { project }) => {
+test('passkey : ajoutée dans Mon compte, puis utilisée toute seule à l’arrivée', async ({ page, context, openAs }, { project }) => {
   test.skip(project.name !== 'chrome', 'Lecteur d’empreinte simulé : Chrome seulement');
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('WebAuthn.enable');
-  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
-    options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true },
-  });
+  const reader = async (target: Page) => {
+    const cdp = await context.newCDPSession(target);
+    await cdp.send('WebAuthn.enable');
+    const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
+      options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true },
+    });
+    return { cdp, authenticatorId };
+  };
+  const first = await reader(page);
   await openAs('membre', '/account');
   await page.getByRole('button', { name: 'Ajouter une passkey' }).click();
   await expect(page.getByText('Passkey ajoutée')).toBeVisible();
-  expect((await cdp.send('WebAuthn.getCredentials', { authenticatorId })).credentials).toHaveLength(1);
+  const { credentials } = await first.cdp.send('WebAuthn.getCredentials', { authenticatorId: first.authenticatorId });
+  expect(credentials).toHaveLength(1);
 
+  // Après une déconnexion voulue : pas d'ouverture automatique de la fenêtre
+  await first.cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId: first.authenticatorId });
   await page.getByRole('button', { name: 'Se déconnecter' }).click();
-  await page.getByRole('button', { name: 'Utiliser ma passkey' }).click();
-  await expect(page).toHaveURL('/');
-  await expect(page.getByRole('link', { name: 'Hugo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Utiliser ma passkey' })).toBeEnabled();
+
+  // Nouvelle visite sur le même appareil : connecté sans rien toucher
+  const visit = await context.newPage();
+  const second = await reader(visit);
+  await second.cdp.send('WebAuthn.addCredential', { authenticatorId: second.authenticatorId, credential: credentials[0] });
+  await visit.goto('/');
+  await expect(visit.getByRole('link', { name: 'Hugo' })).toBeVisible();
+  await expect(visit).toHaveURL('/');
+});
+
+test('passkey : aucun bouton sur un appareil qui n’en a pas utilisé', async ({ page }) => {
+  await page.goto('/login');
+  await expect(page.getByRole('button', { name: 'Continuer avec Google' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Utiliser ma passkey' })).toHaveCount(0);
+  await expect(page.getByLabel('Email')).toHaveAttribute('autocomplete', /webauthn$/);
 });
 
 test('passkey : on peut la retirer', async ({ page, openAs }) => {
@@ -66,19 +86,19 @@ test('passkey : on peut la retirer', async ({ page, openAs }) => {
 
 test('connexion : un bouton bloqué est grisé', async ({ page }) => {
   await page.goto('/login');
-  const passkey = page.getByRole('button', { name: 'Utiliser ma passkey' });
-  test.skip(!(await page.evaluate(() => 'PublicKeyCredential' in window)), 'Navigateur sans passkeys');
-  const cursor = () => passkey.evaluate((button) => getComputedStyle(button).cursor);
+  await page.getByLabel('Email').fill('lucie@example.test');
+  await page.getByRole('button', { name: 'J\'ai déjà un code' }).click();
+  const resend = page.getByRole('button', { name: 'Renvoyer un code' });
+  const cursor = () => resend.evaluate((button) => getComputedStyle(button).cursor);
   expect(await cursor()).toBe('pointer');
   await page.route('**/auth/v1/otp*', async (route) => {
     await new Promise((done) => setTimeout(done, 1500));
     await route.continue();
   });
-  await page.getByLabel('Email').fill('lucie@example.test');
-  await page.getByRole('button', { name: 'Recevoir un code' }).click();
-  await expect(passkey).toBeDisabled();
+  await resend.click();
+  await expect(resend).toBeDisabled();
   expect(await cursor()).toBe('not-allowed');
-  await expect(page.getByLabel('Code reçu par mail')).toBeFocused();
+  await expect(resend).toBeEnabled();
 });
 
 test('connexion : « Précédent » ramène du code à l’adresse', async ({ page }) => {

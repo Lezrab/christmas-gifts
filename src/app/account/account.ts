@@ -13,7 +13,7 @@ import { THEME_LABELS, ThemeSetting } from '../theme';
 import { BirthdayInputComponent } from '../birthday-input/birthday-input';
 import { Member } from '../models/member/member';
 import { avatarColor } from '../avatar-color';
-import { passkeyAvailable, passkeyError } from '../passkey';
+import { passkeyAvailable, passkeyError, rememberPasskey } from '../passkey';
 
 @Component({
   selector: 'app-account',
@@ -177,9 +177,11 @@ export class AccountComponent implements OnInit {
     this.isSavingPasskey.set(true);
     try {
       await this.auth.addPasskey();
+      rememberPasskey(true);
       this.toastSvc.show('Passkey ajoutée 🔑');
       await this.loadPasskeys();
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED') rememberPasskey(true);
       const message = passkeyError(err);
       if (message) {
         console.error(err);

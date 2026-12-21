@@ -155,9 +155,18 @@ export class Auth {
 
   // --- Passkeys (Face ID, empreinte, code de l'appareil) : voir passkey.ts ---
 
-  async signInWithPasskey(captchaToken?: string | null) {
+  // inField : la passkey est proposée dans le champ Email, sinon le navigateur ouvre sa fenêtre
+  async signInWithPasskey(options: {
+    captchaToken?: string | null;
+    signal: AbortSignal;
+    inField: boolean;
+  }) {
     const { data, error } = await this.sb.auth.signInWithPasskey({
-      options: { captchaToken: captchaToken ?? undefined },
+      options: {
+        captchaToken: options.captchaToken ?? undefined,
+        signal: options.signal,
+        mediation: options.inField ? 'conditional' : undefined,
+      },
     });
     if (error) throw error;
     await this.loadUserContext(data.session);
@@ -212,7 +221,11 @@ export class Auth {
     await this.sb.auth.refreshSession();
   }
 
+  // Vient de se déconnecter : la page de connexion ne rouvre pas Face ID aussitôt
+  justSignedOut = false;
+
   async signOut() {
+    this.justSignedOut = true;
     await this.sb.auth.signOut();
     this.setViewAsMember(false); // Le prochain compte connecté repart en vue normale
     await this.loadUserContext(null);

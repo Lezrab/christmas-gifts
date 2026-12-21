@@ -1,9 +1,12 @@
 import {
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
+  OnDestroy,
   signal,
+  untracked,
   viewChild,
   ChangeDetectionStrategy,
 } from '@angular/core';
@@ -11,7 +14,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Auth } from '../services/auth';
 import { Toast } from '../services/toast';
-import { passkeyAvailable, passkeyError } from '../passkey';
+import { deviceHasPasskey, passkeyAvailable, passkeyError, rememberPasskey } from '../passkey';
 import { TURNSTILE_SITE_KEY, TurnstileComponent } from '../turnstile/turnstile';
 
 // Connexion et inscription : Google, ou un code reçu par mail (pas de mot de passe).
@@ -24,7 +27,7 @@ import { TURNSTILE_SITE_KEY, TurnstileComponent } from '../turnstile/turnstile';
   imports: [FormsModule, TurnstileComponent],
   host: { '(window:popstate)': 'codeStep.set(false)' },
 })
-export class LoginComponent {
+export class LoginComponent implements OnDestroy {
   private auth = inject(Auth);
   private router = inject(Router);
   private toastSvc = inject(Toast);
@@ -94,23 +97,60 @@ export class LoginComponent {
     }
   }
 
-  readonly hasPasskeys = passkeyAvailable();
+  // --- Passkey ---
+  // Appareil connu : Face ID s'ouvre tout seul à l'arrivée, avec un bouton de secours.
+  // Sinon, le navigateur propose la passkey quand on touche le champ Email.
+  readonly passkeyKnown = signal(passkeyAvailable() && deviceHasPasskey());
+  private passkeyAttempt: AbortController | null = null;
 
-  async signInWithPasskey() {
+  constructor() {
+    let started = false;
+    effect(() => {
+      if (started || !passkeyAvailable() || this.captchaMissing()) return;
+      started = true;
+      untracked(() => {
+        if (this.passkeyKnown() && !this.auth.justSignedOut) this.openPasskey();
+        else this.offerPasskeyInField();
+      });
+    });
+  }
+
+  ngOnDestroy() {
+    this.passkeyAttempt?.abort();
+  }
+
+  async openPasskey() {
     if (this.captchaMissing()) return;
     this.isLoading.set(true);
+    await this.tryPasskey(false);
+    this.isLoading.set(false);
+  }
+
+  private async offerPasskeyInField() {
+    const supported = await PublicKeyCredential.isConditionalMediationAvailable?.().catch(() => false);
+    if (supported && !this.captchaMissing() && !this.isLoading()) await this.tryPasskey(true);
+  }
+
+  private async tryPasskey(inField: boolean) {
+    this.passkeyAttempt?.abort(); // Une seule demande à la fois
+    const { signal } = (this.passkeyAttempt = new AbortController());
+    const attempt = this.auth.signInWithPasskey({ captchaToken: this.captchaToken(), signal, inField });
+    this.captcha()?.reset(); // Un jeton ne sert qu'une fois
     try {
-      await this.auth.signInWithPasskey(this.captchaToken());
+      await attempt;
+      rememberPasskey(true);
       await this.goToSite();
-    } catch (err) {
-      const message = passkeyError(err);
-      if (message) {
-        console.error(err);
-        this.toastSvc.show(message, 'error');
+    } catch (err: any) {
+      if (signal.aborted) return;
+      if (err?.code === 'webauthn_credential_not_found') {
+        rememberPasskey(false);
+        this.passkeyKnown.set(false);
       }
-    } finally {
-      this.isLoading.set(false);
-      this.captcha()?.reset(); // Un jeton ne sert qu'une fois
+      const message = passkeyError(err);
+      if (!message) return;
+      console.error(err);
+      // Proposée dans le champ : une panne avant que la personne choisisse sa passkey reste muette
+      if (!inField || err?.code?.startsWith('webauthn_')) this.toastSvc.show(message, 'error');
     }
   }
 

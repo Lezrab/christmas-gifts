@@ -8,6 +8,24 @@ export function passkeyAvailable(hostname = location.hostname): boolean {
   return 'PublicKeyCredential' in window && [PASSKEY_DOMAIN, 'localhost'].includes(hostname);
 }
 
+// Un navigateur ne dit pas si une passkey existe : on retient qu'elle a servi sur cet appareil
+const DEVICE_KEY = 'passkey';
+
+export function deviceHasPasskey(): boolean {
+  try {
+    return localStorage.getItem(DEVICE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function rememberPasskey(known: boolean) {
+  try {
+    if (known) localStorage.setItem(DEVICE_KEY, '1');
+    else localStorage.removeItem(DEVICE_KEY);
+  } catch {}
+}
+
 // Message à afficher, ou null si la personne a simplement fermé la fenêtre
 export function passkeyError(err: any): string | null {
   if (err?.name === 'NotAllowedError' || err?.cause?.name === 'NotAllowedError') return null;

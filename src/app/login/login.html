@@ -41,8 +41,8 @@
         Continuer avec Google
       </button>
 
-      @if (hasPasskeys) {
-        <button class="btn-google" type="button" [disabled]="isLoading() || captchaMissing()" (click)="signInWithPasskey()">
+      @if (passkeyKnown()) {
+        <button class="btn-google" type="button" [disabled]="isLoading() || captchaMissing()" (click)="openPasskey()">
           <span aria-hidden="true">🔑</span> Utiliser ma passkey
         </button>
       }
@@ -52,7 +52,7 @@
       <form class="auth-form" (ngSubmit)="sendCode()">
         <div class="form-group">
           <label for="email">Email</label>
-          <input id="email" name="email" type="email" autocomplete="email" [(ngModel)]="email" required>
+          <input id="email" name="email" type="email" autocomplete="username webauthn" [(ngModel)]="email" required>
         </div>
         <button class="btn-save" type="submit" [disabled]="isLoading() || !email || captchaMissing()">
           {{ isLoading() ? '...' : captchaMissing() ? 'Vérification anti-robot…' : 'Recevoir un code' }}

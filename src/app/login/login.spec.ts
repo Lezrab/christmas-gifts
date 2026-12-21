@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { LoginComponent } from './login';
 import { Auth } from '../services/auth';
+import { deviceHasPasskey, rememberPasskey } from '../passkey';
 
 describe('LoginComponent', () => {
   let component: LoginComponent;
@@ -32,13 +33,25 @@ describe('LoginComponent', () => {
   it('passkey : transmet le jeton ; fermer la fenêtre n’est pas une erreur', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     component.captchaToken.set('jeton-5');
-    await component.signInWithPasskey();
-    expect(authMock['signInWithPasskey']).toHaveBeenCalledWith('jeton-5');
+    await component.openPasskey();
+    expect(authMock['signInWithPasskey']).toHaveBeenCalledWith(
+      expect.objectContaining({ captchaToken: 'jeton-5', inField: false }),
+    );
+    expect(deviceHasPasskey()).toBe(true);
 
     authMock['signInWithPasskey'].mockRejectedValue({ cause: { name: 'NotAllowedError' } });
-    await component.signInWithPasskey();
+    await component.openPasskey();
     expect(log).not.toHaveBeenCalled();
     expect(component.isLoading()).toBe(false);
+  });
+
+  it('passkey retirée du compte : l’appareil l’oublie', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    rememberPasskey(true);
+    authMock['signInWithPasskey'].mockRejectedValue({ code: 'webauthn_credential_not_found' });
+    await component.openPasskey();
+    expect(deviceHasPasskey()).toBe(false);
+    expect(component.passkeyKnown()).toBe(false);
   });
 
   it('envoie le code puis connecte, même avec des espaces', async () => {
