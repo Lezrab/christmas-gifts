@@ -246,13 +246,13 @@
   }
 }
 
+/* Opacité seulement : animer l'ombre obligerait à redessiner la page en continu */
 @keyframes twinkle {
   from {
     opacity: 1;
   }
   to {
     opacity: 0.35;
-    box-shadow: none;
   }
 }
 
@@ -274,6 +274,13 @@
   animation-name: snowfall;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
+}
+
+/* Un flocon sur deux sur petit écran */
+@media (max-width: 600px) {
+  .flake:nth-child(2n) {
+    display: none;
+  }
 }
 
 @keyframes snowfall {

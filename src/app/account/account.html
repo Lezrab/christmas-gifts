@@ -92,6 +92,36 @@
       </section>
     }
 
+    @if (auth.isAdmin()) {
+      <section class="account-section">
+        <h2>🎨 Thème du site</h2>
+        <p class="account-hint">
+          Il s'applique à tout le monde, au prochain chargement de la page. Une liste dont l'anniversaire approche
+          garde son thème Anniversaire.
+        </p>
+        <form class="auth-form" (ngSubmit)="saveTheme()">
+          <div class="form-group">
+            <label for="site-theme">Thème</label>
+            <select
+              id="site-theme"
+              name="siteTheme"
+              [ngModel]="themeDraft ?? siteTheme()"
+              (ngModelChange)="themeDraft = $event">
+              @for (option of themeOptions; track option[0]) {
+                <option [value]="option[0]">{{ option[1] }}</option>
+              }
+            </select>
+          </div>
+          <button
+            class="btn-save"
+            type="submit"
+            [disabled]="isSavingTheme() || !themeDraft || themeDraft === siteTheme()">
+            {{ isSavingTheme() ? '...' : 'Appliquer à tout le monde' }}
+          </button>
+        </form>
+      </section>
+    }
+
     @if (followableLists(); as lists) {
       <section class="account-section">
         <h2>🔔 Notifications par mail</h2>

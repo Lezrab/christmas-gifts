@@ -5,6 +5,8 @@ import { UserIdentity } from '@supabase/supabase-js';
 import { Auth, PASSWORD_MIN_LENGTH } from '../services/auth';
 import { Supabase } from '../services/supabase';
 import { Toast } from '../services/toast';
+import { ThemeService } from '../services/theme';
+import { THEME_LABELS, ThemeSetting } from '../theme';
 import { BirthdayInputComponent } from '../birthday-input/birthday-input';
 import { Member } from '../models/member/member';
 import { PasswordToggleComponent } from '../password-toggle/password-toggle';
@@ -43,6 +45,28 @@ export class AccountComponent implements OnInit {
 
   get hasPassword() {
     return this.identities().some((i) => i.provider === 'email');
+  }
+
+  // Thème du site (admin) : le même pour tout le monde
+  private themeSvc = inject(ThemeService);
+  readonly themeOptions = Object.entries(THEME_LABELS) as [ThemeSetting, string][];
+  readonly siteTheme = this.themeSvc.setting;
+  themeDraft: ThemeSetting | null = null; // Choix pas encore appliqué
+  isSavingTheme = signal(false);
+
+  async saveTheme() {
+    if (!this.themeDraft) return;
+    this.isSavingTheme.set(true);
+    try {
+      await this.themeSvc.save(this.themeDraft);
+      this.themeDraft = null;
+      this.toastSvc.show('Thème appliqué à tout le monde 🎨');
+    } catch (err: any) {
+      console.error(err);
+      this.toastSvc.show(err?.message ?? "Erreur lors de l'enregistrement du thème", 'error');
+    } finally {
+      this.isSavingTheme.set(false);
+    }
   }
 
   // Listes que l'on peut suivre par mail (null = pas encore chargées ou indisponibles)

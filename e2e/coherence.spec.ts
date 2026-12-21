@@ -8,6 +8,7 @@ const PAGES: [string, Role, string][] = [
   ['liste', 'membre', '/list/p-hugo'],
   ['sa liste', 'membre', '/list/p-lucie'],
   ['compte', 'membre', '/account'],
+  ['compte admin', 'admin', '/account'],
   ['achats', 'membre', '/purchases'],
   ['historique', 'admin', '/history'],
 ];

@@ -1,15 +1,22 @@
 import { Routes } from '@angular/router';
-import { LandingComponent } from './landing/landing';
 import { LoginComponent } from './login/login';
-import { ChooseProfileComponent } from './choose-profile/choose-profile';
 import {
   accountGuard,
   adminGuard,
   chooseProfileGuard,
   loginGuard,
+  preload,
   siteGuard,
 } from './services/auth.guards';
 
+const landing = () => import('./landing/landing').then((m) => m.LandingComponent);
+const account = () => import('./account/account').then((m) => m.AccountComponent);
+const purchases = () => import('./purchases/purchases').then((m) => m.PurchasesComponent);
+const history = () => import('./history/history').then((m) => m.HistoryComponent);
+const list = () =>
+  import('./member-list-component/member-list-component').then((m) => m.MemberListComponent);
+
+// La page de connexion est la seule chargée d'office : c'est la première vue sans compte
 export const routes: Routes = [
   { path: 'login', component: LoginComponent, canActivate: [loginGuard] },
   // Sans guard : on y arrive depuis le lien du mail, avant d'avoir une session
@@ -18,28 +25,16 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./reset-password/reset-password').then((m) => m.ResetPasswordComponent),
   },
-  { path: 'choose-profile', component: ChooseProfileComponent, canActivate: [chooseProfileGuard] },
   {
-    path: 'account',
-    canActivate: [accountGuard],
-    loadComponent: () => import('./account/account').then((m) => m.AccountComponent),
-  },
-  {
-    path: 'purchases',
-    canActivate: [accountGuard],
-    loadComponent: () => import('./purchases/purchases').then((m) => m.PurchasesComponent),
-  },
-  {
-    path: 'history',
-    canActivate: [adminGuard],
-    loadComponent: () => import('./history/history').then((m) => m.HistoryComponent),
-  },
-  { path: '', component: LandingComponent, canActivate: [siteGuard] },
-  {
-    path: 'list/:id',
-    canActivate: [siteGuard],
+    path: 'choose-profile',
+    canActivate: [chooseProfileGuard],
     loadComponent: () =>
-      import('./member-list-component/member-list-component').then((m) => m.MemberListComponent),
+      import('./choose-profile/choose-profile').then((m) => m.ChooseProfileComponent),
   },
+  { path: 'account', canActivate: [preload(account), accountGuard], loadComponent: account },
+  { path: 'purchases', canActivate: [preload(purchases), accountGuard], loadComponent: purchases },
+  { path: 'history', canActivate: [preload(history), adminGuard], loadComponent: history },
+  { path: '', pathMatch: 'full', canActivate: [preload(landing), siteGuard], loadComponent: landing },
+  { path: 'list/:id', canActivate: [preload(list), siteGuard], loadComponent: list },
   { path: '**', redirectTo: '' },
 ];

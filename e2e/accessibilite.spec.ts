@@ -41,6 +41,11 @@ for (const [theme, date] of Object.entries(THEMES)) {
   }
 }
 
+test('compte admin', async ({ page, openAs }) => {
+  await openAs('admin', '/account');
+  await check(page);
+});
+
 test('connexion', async ({ page }) => {
   await page.goto('/login');
   await settled(page);

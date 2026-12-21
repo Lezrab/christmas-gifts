@@ -1,5 +1,5 @@
 import { inject, Injectable, InjectionToken } from '@angular/core';
-import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { createSiteClient, SiteClient } from './supabase-client';
 import { environment } from '../../environments/environment';
 import { Gift, GiftAdvance, GiftContribution, GiftEvent, ReceivedGift } from '../models/gift/gift';
 import { Purchase } from '../models/purchase/purchase';
@@ -37,12 +37,9 @@ export interface GiftEventFilters {
 }
 
 // Client Supabase, remplaçable dans les tests
-export const SUPABASE_CLIENT = new InjectionToken<SupabaseClient>('SupabaseClient', {
+export const SUPABASE_CLIENT = new InjectionToken<SiteClient>('SupabaseClient', {
   providedIn: 'root',
-  factory: () =>
-    createClient(environment.supabaseUrl, environment.supabaseKey, {
-      auth: { flowType: 'pkce' },
-    }),
+  factory: () => createSiteClient(environment.supabaseUrl, environment.supabaseKey),
 });
 
 @Injectable({
@@ -58,7 +55,7 @@ export class Supabase {
     'id, created_at, member_id, title, comment, url, price, image_url, is_important, image_from_link_preview, deleted_at, quantity, position, proposed_by';
 
   // Client brut, utilisé par le service d'authentification
-  get client(): SupabaseClient {
+  get client(): SiteClient {
     return this.supabase;
   }
 
@@ -346,12 +343,13 @@ export class Supabase {
   async uploadAvatar(file: File) {
     const filePath = `public/${this.generateFileName(file)}`;
 
-    const { error } = await this.supabase.storage.from('avatars').upload(filePath, file);
+    const bucket = (await this.supabase.storage()).from('avatars');
+    const { error } = await bucket.upload(filePath, file);
 
     if (error) throw error;
 
     // Récupère l'URL publique
-    const { data } = this.supabase.storage.from('avatars').getPublicUrl(filePath);
+    const { data } = bucket.getPublicUrl(filePath);
 
     return data.publicUrl;
   }
@@ -432,13 +430,12 @@ export class Supabase {
   async uploadGiftImage(file: File): Promise<string> {
     const fileName = this.generateFileName(file);
 
-    const { error: uploadError } = await this.supabase.storage
-      .from('human_image_url')
-      .upload(fileName, file);
+    const bucket = (await this.supabase.storage()).from('human_image_url');
+    const { error: uploadError } = await bucket.upload(fileName, file);
 
     if (uploadError) throw uploadError;
 
-    const { data } = this.supabase.storage.from('human_image_url').getPublicUrl(fileName);
+    const { data } = bucket.getPublicUrl(fileName);
 
     return data.publicUrl;
   }
@@ -522,6 +519,19 @@ export class Supabase {
     const { data, error } = await this.supabase.rpc('get_my_purchases');
     if (error) throw error;
     return data || [];
+  }
+
+  // --- Thème du site, commun à tout le monde (null : rien de choisi) ---
+
+  async getSiteTheme(): Promise<string | null> {
+    const { data, error } = await this.supabase.from('site_settings').select('theme').maybeSingle();
+    if (error) throw error;
+    return data?.theme ?? null;
+  }
+
+  async setSiteTheme(theme: string) {
+    const { error } = await this.supabase.rpc('set_site_theme', { p_theme: theme });
+    if (error) throw error;
   }
 
   // --- Notifications par mail : abonnements du compte connecté (aucun par défaut) ---

@@ -2,7 +2,7 @@
 
 This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.
 
-Node 24 est requis (voir `.nvmrc`) : Angular 22 refuse les versions antérieures à 22.22.3.
+Node 24 is required (see `.nvmrc`): Angular 22 rejects versions older than 22.22.3.
 
 ## Development server
 
@@ -46,49 +46,52 @@ To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use th
 ng test
 ```
 
-## Notifications par mail
+## Email notifications
 
-Chacun s'abonne liste par liste (bouton 🔔 sur une liste, ou « Mon compte ») ; aucun abonnement par défaut.
-Chaque abonné reçoit au plus un récapitulatif par jour, à 18 h (fonction planifiée `daily-recap`).
-Il rappelle aussi les anniversaires des listes suivies, un mois puis deux semaines avant.
-La base choisit les destinataires et remplit `public.notifications` ; un Database Webhook Supabase (INSERT)
-appelle `netlify/functions/notify.js`, qui envoie les mails avec Resend.
-
-```bash
-npm run test:functions   # teste la fonction sans envoyer de mail
-```
-
-## Mise en ligne
-
-Pousser sur `master` lance les tests (GitHub Actions). S'ils passent tous, le commit est copié sur la branche
-`production`, que Netlify met en ligne. S'ils échouent, le site en ligne ne change pas.
-Ne pas travailler directement sur `production`.
-
-## Sauvegarde de la base
-
-Chaque nuit, dans un dépôt privé séparé : voir [docs/sauvegarde](docs/sauvegarde/README.md).
-
-## Tests navigateur (Playwright)
-
-Les tests ouvrent le vrai site compilé dans Chrome, Firefox et Safari (ordinateur et téléphone).
-Supabase est remplacé par un faux serveur (`e2e/server.mjs`) : la vraie base n'est jamais touchée.
+People subscribe list by list (🔔 button on a list, or the « Mon compte » page); there are no subscriptions by default.
+Each subscriber gets at most one summary per day, at 6 pm (scheduled function `daily-recap`).
+It also gives birthday reminders for the lists they follow, one month and then two weeks ahead.
+The database picks the recipients and fills `public.notifications`; a Supabase Database Webhook (INSERT)
+calls `netlify/functions/notify.js`, which sends the emails through Resend.
 
 ```bash
-npx playwright install   # une seule fois : télécharge les navigateurs
-npm run e2e              # tous les tests
-npm run e2e:update       # accepte les nouvelles captures d'écran après un changement voulu
+npm run test:functions   # tests the functions without sending any email
 ```
 
-- `parcours` : connexion, ajout d'idée, participation, surprise gardée, historique
-- `coherence` : rien ne dépasse de l'écran, les boutons se ressemblent
-- `accessibilite` : règles axe sur chaque page et chaque thème de saison
-- `captures` : comparaison avec les images de `e2e/captures` (en local seulement, le rendu dépend du système)
+## Deployment
+
+1. Push to `master`: the tests run (GitHub Actions), and the live site does not change.
+2. Once they are green: **Actions > Mise en ligne > Run workflow**. The latest `master` commit is copied
+   to the `production` branch, which Netlify publishes. If the tests are not green, nothing is deployed.
+
+Do not work directly on `production`. SQL migrations still have to be run by hand in Supabase.
+
+## Database backup
+
+Every night, in a separate private repository: see [docs/sauvegarde](docs/sauvegarde/README.md).
+
+## Browser tests (Playwright)
+
+The tests open the real compiled site in Chrome, Firefox and Safari (desktop and phone).
+Supabase is replaced by a fake server (`e2e/server.mjs`): the real database is never touched.
+
+```bash
+npx playwright install   # once only: downloads the browsers
+npm run e2e              # all tests
+npm run e2e:update       # accepts the new screenshots after an intended change
+```
+
+- `parcours`: login, adding an idea, contributing, keeping the surprise, history
+- `coherence`: nothing overflows the screen, buttons look alike
+- `accessibilite`: axe rules on every page and every seasonal theme
+- `captures`: comparison with the images in `e2e/captures` (local only, as rendering depends on the system)
 
 ## Lighthouse
 
 ```bash
-npm run lighthouse       # notes mobiles + rapports détaillés dans lighthouse/
+npm run lighthouse       # mobile scores + detailed reports in lighthouse/
 ```
+
 ## Additional Resources
 
 For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.

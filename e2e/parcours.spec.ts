@@ -231,6 +231,32 @@ test.describe('Notifications par mail', () => {
   });
 });
 
+test.describe('Thème du site', () => {
+  test('le thème choisi par l’admin s’applique à tous, même sur la page de connexion', async ({ page }) => {
+    await page.route(/rest\/v1\/site_settings/, (route) => route.fulfill({ json: [{ theme: 'halloween' }] }));
+    await page.goto('/login');
+    await expect(page.locator('body')).toHaveClass('theme-halloween');
+  });
+
+  test('un admin change le thème pour tout le monde', async ({ page, openAs }) => {
+    await openAs('admin', '/account');
+    const apply = page.getByRole('button', { name: 'Appliquer à tout le monde' });
+    await expect(apply).toBeDisabled();
+    await page.getByLabel('Thème').selectOption('summer');
+    const sent = page.waitForRequest(/rpc\/set_site_theme/);
+    await apply.click();
+    expect((await sent).postDataJSON()).toEqual({ p_theme: 'summer' });
+    await expect(page.locator('body')).toHaveClass('theme-summer');
+    await expect(apply).toBeDisabled();
+  });
+
+  test('un membre ne peut pas changer le thème', async ({ page, openAs }) => {
+    await openAs('membre', '/account');
+    await expect(page.getByRole('heading', { name: 'Mon compte' })).toBeVisible();
+    await expect(page.getByText('Thème du site')).toHaveCount(0);
+  });
+});
+
 test.describe('Mot de passe et corbeille', () => {
   test('l’œil affiche puis masque le mot de passe', async ({ page }) => {
     await page.goto('/login');

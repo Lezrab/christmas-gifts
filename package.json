@@ -24,7 +24,9 @@
     "@angular/router": "^22.3.4",
     "@fontsource-variable/karla": "^5.3.1",
     "@fontsource-variable/schibsted-grotesk": "^5.3.1",
-    "@supabase/supabase-js": "^2.120.1",
+    "@supabase/auth-js": "^2.120.1",
+    "@supabase/postgrest-js": "^2.120.1",
+    "@supabase/storage-js": "^2.120.1",
     "rxjs": "^7.8.2",
     "tslib": "^2.9.1"
   },
@@ -34,6 +36,7 @@
     "@angular/compiler-cli": "^22.3.4",
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.66.1",
+    "@supabase/supabase-js": "^2.120.1",
     "@types/node": "^24.19.5",
     "jsdom": "^31.3.0",
     "lighthouse": "^13.9.1",

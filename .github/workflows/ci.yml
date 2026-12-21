@@ -1,6 +1,5 @@
 # Vérifie chaque push et chaque pull request : build de production + tests unitaires.
-# Sur master, si tout est vert, le commit testé est copié sur la branche « production »,
-# la seule que Netlify met en ligne (Netlify > Build & deploy > Branches and deploy contexts).
+# La mise en ligne se lance ensuite à la main : voir mise-en-ligne.yml.
 name: CI
 
 on:
@@ -83,21 +82,3 @@ jobs:
           path: |
             playwright-report
             test-results
-
-  # Mise en ligne : seulement si tous les tests ci-dessus ont réussi
-  mise-en-ligne:
-    needs: [build-and-test, navigateurs]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write # Pour pousser sur la branche production
-
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      # Sans --force : refuse de revenir en arrière si un commit plus récent est déjà en ligne
-      - name: Publier le commit testé
-        run: git push origin "$GITHUB_SHA:refs/heads/production"

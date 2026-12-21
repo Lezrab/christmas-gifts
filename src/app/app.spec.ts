@@ -12,6 +12,7 @@ import { ThemeService } from './services/theme';
 
 // Client Supabase minimal pour le service Auth (personne n'est connecté)
 const supabaseMock = {
+  getSiteTheme: () => Promise.resolve(null),
   client: {
     auth: {
       getSession: () => Promise.resolve({ data: { session: null } }),

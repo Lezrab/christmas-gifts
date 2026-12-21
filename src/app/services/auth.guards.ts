@@ -1,6 +1,19 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { Auth } from './auth';
+import { Supabase } from './supabase';
+
+// Télécharge la page pendant la vérification du compte, au lieu d'attendre qu'elle soit finie.
+// Seulement avec une session : sinon on part vers la page de connexion.
+export const preload =
+  (load: () => Promise<unknown>): CanActivateFn =>
+  () => {
+    inject(Supabase)
+      .client.auth.getSession()
+      .then(({ data }) => data.session && load())
+      .catch(() => {}); // Le routeur réessaiera et signalera l'erreur
+    return true;
+  };
 
 // Pages du site : accessibles une fois connecté, avec un profil
 export const siteGuard: CanActivateFn = async () => {

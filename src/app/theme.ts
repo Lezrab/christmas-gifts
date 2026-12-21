@@ -24,6 +24,20 @@ export const THEMES: Theme[] = [
   'birthday',
 ];
 
+export const THEME_LABELS: Record<ThemeSetting, string> = {
+  auto: '📅 Automatique, selon la date',
+  classic: '🎁 Classique',
+  newyear: '✨ Nouvel An',
+  valentine: '💕 Saint-Valentin',
+  easter: '🐣 Pâques',
+  mothersday: '🌷 Fête des mères',
+  fathersday: '🏆 Fête des pères',
+  summer: '☀️ Été',
+  halloween: '🎃 Halloween',
+  christmas: '🎄 Noël',
+  birthday: '🎈 Anniversaire',
+};
+
 // En mode auto, le thème dépend de la date (calendrier français) :
 // - 1er → 6 janvier            : Nouvel An / Épiphanie
 // - 1er → 14 février           : Saint-Valentin

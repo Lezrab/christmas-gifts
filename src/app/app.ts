@@ -66,6 +66,10 @@ export class App {
   private readonly themeSvc = inject(ThemeService);
   protected readonly theme = this.themeSvc.theme;
 
+  constructor() {
+    this.themeSvc.load();
+  }
+
   // Page actuelle : le bouton maison est masqué sur l'accueil
   private readonly currentUrl = toSignal(
     this.router.events.pipe(

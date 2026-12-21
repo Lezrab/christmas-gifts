@@ -1,0 +1,44 @@
+# Mise en ligne manuelle : Actions > Mise en ligne > Run workflow.
+# Copie le dernier commit de master sur la branche « production », la seule que Netlify publie.
+# Refuse si les tests (ci.yml) de ce commit ne sont pas tous verts.
+name: Mise en ligne
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: mise-en-ligne
+
+permissions:
+  actions: read # Pour lire le résultat des tests
+  contents: write # Pour pousser sur la branche production
+
+jobs:
+  publier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Vérifier les tests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/master" ]; then
+            echo "::error::Choisis la branche master avant de lancer la mise en ligne."
+            exit 1
+          fi
+          resultat=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" \
+            --event push --limit 1 --json status,conclusion --jq '.[0] | .status + " " + (.conclusion // "")')
+          echo "Tests de $GITHUB_SHA : ${resultat:-aucun}"
+          if [ "$resultat" != "completed success" ]; then
+            echo "::error::Les tests de ce commit ne sont pas (encore) tous verts : rien n'a été mis en ligne."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Sans --force : refuse de revenir en arrière
+      - name: Publier le commit testé
+        run: git push origin "$GITHUB_SHA:refs/heads/production"

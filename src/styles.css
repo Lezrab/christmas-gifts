@@ -554,12 +554,15 @@ textarea {
   gap: 6px;
 }
 
-.auth-page .form-group input {
+.auth-page .form-group input,
+.auth-page .form-group select {
   padding: 10px;
   border: 1px solid var(--color-line);
   border-radius: 8px;
   font-size: 16px;
   font-family: var(--font-body);
+  background-color: var(--color-surface);
+  color: var(--color-ink);
 }
 
 /* Champ mot de passe avec l'œil à droite */

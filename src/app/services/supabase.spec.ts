@@ -38,7 +38,7 @@ describe('Supabase', () => {
       providers: [
         {
           provide: SUPABASE_CLIENT,
-          useValue: { from: fromMock, storage: { from: storageFromMock } },
+          useValue: { from: fromMock, storage: async () => ({ from: storageFromMock }) },
         },
       ],
     });

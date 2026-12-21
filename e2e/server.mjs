@@ -98,6 +98,7 @@ function rpc(name, args, user) {
       };
     case 'contribute_to_gift':
     case 'withdraw_contribution':
+    case 'set_site_theme':
     case 'set_advance':
     case 'set_reimbursed':
     case 'reorder_gifts':
@@ -128,6 +129,7 @@ function supabase(req, url, body) {
   }
   if (req.method !== 'GET') return [req.method === 'POST' ? 201 : 204, null];
 
+  if (table === 'site_settings') return [200, []]; // Lisible par tous ; aucun thème choisi
   // Comme la base : aucune lecture sans compte
   if (!user) return [401, { code: '42501', message: `permission denied for table ${table}` }];
 
