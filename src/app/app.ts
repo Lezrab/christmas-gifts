@@ -136,6 +136,12 @@ export class App {
     window.location.reload();
   }
 
+  // Fin de « Voir comme » : retour à l'accueil en vue admin (page rechargée, comme ci-dessus)
+  stopPreview() {
+    this.auth.setPreviewId(null);
+    window.location.assign('/');
+  }
+
   // Flocons générés une seule fois : position, taille et vitesse aléatoires
   protected readonly snowflakes = Array.from({ length: 40 }, () => ({
     left: Math.random() * 100,

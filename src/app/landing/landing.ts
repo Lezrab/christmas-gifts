@@ -149,7 +149,14 @@ export class LandingComponent implements OnInit {
 
   // Super-admin, admin d'un de ses groupes, ou soi-même
   canEditMember(member: Member): boolean {
+    if (this.auth.previewProfile()) return false; // « Voir comme » : lecture seule
     return this.isMe(member) || this.auth.canManage(this.groupIdsOf(member.id));
+  }
+
+  // « Voir comme » (super-admin) : le site tel que ce profil le voit, en lecture seule
+  previewAs(member: Member) {
+    this.auth.setPreviewId(member.id);
+    window.location.reload();
   }
 
   async unlinkAccount() {

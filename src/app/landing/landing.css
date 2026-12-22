@@ -157,6 +157,12 @@
   z-index: 1;
 }
 
+.profile .preview-btn {
+  position: relative;
+  z-index: 1;
+  margin-top: 10px;
+}
+
 /* Style bouton ajouter */
 .add-card {
   font-family: var(--font-body);

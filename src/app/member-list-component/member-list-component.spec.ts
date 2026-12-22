@@ -237,6 +237,64 @@ describe('MemberListComponent', () => {
     });
   });
 
+  describe('« Voir comme » (super-admin)', () => {
+    // Le super-admin (profil « admin ») regarde le site comme ce profil
+    const previewAs = async (profileId: string, name: string) => {
+      logInAs(profileId, name, [{ profile_id: profileId, group_id: 'fam', role: 'member' }], true);
+      auth.previewProfile.set({ id: profileId, name, avatar_url: '', user_id: 'user-' + profileId });
+      await component.loadMemberData();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    it('sur la liste du profil regardé : idées proposées et achats cachés, rien à modifier', async () => {
+      supabaseMock['getGiftsByMember'].mockResolvedValue([gifts[0], { ...gifts[1], proposed_by: 'Bob' }]);
+      supabaseMock['getGiftStatuses'].mockClear();
+      await previewAs('member-1', 'Alice');
+
+      expect(component.isOwnList()).toBe(true);
+      expect(component.gifts().map((g) => g.id)).toEqual(['g1']);
+      expect(supabaseMock['getGiftStatuses']).not.toHaveBeenCalled();
+      expect(component.canEdit()).toBe(false);
+      expect(component.canEditInfos()).toBe(false);
+    });
+
+    it('sur la liste d’un autre : achats visibles du point de vue du profil, en lecture seule', async () => {
+      const lot = { gift_id: 'g1', units: 1, reveal_on: '2999-12-25', reveal_chosen: false, can_change: true };
+      supabaseMock['getGiftPurchases'].mockResolvedValue([
+        { ...lot, id: 'l1', buyer_name: 'Bob', user_id: 'user-bob', is_mine: false },
+        { ...lot, id: 'l2', buyer_name: 'Admin', user_id: 'user-admin', is_mine: true },
+        { ...lot, id: 'l3', buyer_name: 'Mamie', user_id: null, is_mine: false },
+      ]);
+      supabaseMock['getMySubscriptions'].mockClear();
+      await previewAs('bob', 'Bob');
+
+      expect(component.showStatus()).toBe(true);
+      expect(component.canEdit()).toBe(false);
+      expect(component.lots().map((l) => l.is_mine)).toEqual([true, false, false]);
+      expect(supabaseMock['getMySubscriptions']).not.toHaveBeenCalled();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('.add-gift-card')).toBeNull();
+      expect([...el.querySelectorAll<HTMLButtonElement>('.found-toggle')].every((b) => b.disabled)).toBe(true);
+
+      component.openDetailsModal(component.gifts()[0]);
+      await fixture.whenStable();
+      fixture.detectChanges();
+      expect(el.querySelector('.comment-form')).toBeNull();
+      expect(el.querySelector('.purchases input')).toBeNull();
+    });
+
+    it('sur la vraie liste du super-admin : sa surprise reste gardée', async () => {
+      auth.ownProfileId.set('member-1');
+      supabaseMock['getGiftStatuses'].mockClear();
+      await previewAs('bob', 'Bob');
+
+      expect(component.showStatus()).toBe(false);
+      expect(supabaseMock['getGiftStatuses']).not.toHaveBeenCalled();
+      expect((fixture.nativeElement as HTMLElement).textContent).toContain("C'est ta vraie liste");
+    });
+  });
+
   it('loads the member name and sorts gifts with favorites first', () => {
     expect(component.memberName()).toBe('Alice');
     expect(component.gifts().map((g) => g.title)).toEqual(['Appareil photo', 'Zebre en peluche']);

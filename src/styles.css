@@ -555,6 +555,17 @@ textarea {
   color: var(--color-teal-dark);
 }
 
+/* « Voir comme » : à droite, un prénom long est coupé plutôt que de pousser le menu */
+.bar-preview {
+  margin-left: auto;
+  min-width: 0;
+}
+
+.bar-preview-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .menu-button {
   gap: 6px;
 }

@@ -6,6 +6,7 @@ import { Member } from '../models/member/member';
 import { ProfileGroup } from '../models/group/group';
 
 const VIEW_AS_MEMBER_KEY = 'viewAsMember';
+const PREVIEW_PROFILE_KEY = 'previewProfileId';
 
 @Injectable({
   providedIn: 'root',
@@ -21,7 +22,13 @@ export class Auth {
   // « Vue membre » : un admin voit et utilise le site exactement comme un membre simple
   // (choix mémorisé dans le navigateur). La base garde ses droits : c'est un mode d'affichage.
   readonly viewAsMember = signal(this.readViewAsMember());
-  readonly isAdmin = computed(() => this.isSuperAdmin() && !this.viewAsMember());
+  // « Voir comme » : le super-admin voit le site comme ce profil, en lecture seule (gardé le temps de
+  // l'onglet). myProfile et myMemberships sont alors ceux du profil regardé, pas les siens.
+  readonly previewProfile = signal<Member | null>(null);
+  // Son vrai profil, même pendant « Voir comme » : sa propre liste reste une surprise
+  readonly ownProfileId = signal<string | null>(null);
+  private readonly asMember = computed(() => this.viewAsMember() || !!this.previewProfile());
+  readonly isAdmin = computed(() => this.isSuperAdmin() && !this.asMember());
   // L'admin (super ou de groupe) a-t-il une vue membre à proposer ?
   readonly canSwitchView = computed(
     () =>
@@ -34,7 +41,7 @@ export class Auth {
   // Groupes dont on est admin (super-admin : voir isAdmin, qui vaut pour tous).
   // En vue membre, on n'est admin d'aucun groupe.
   readonly adminGroupIds = computed(() =>
-    this.viewAsMember()
+    this.asMember()
       ? []
       : this.myMemberships()
           .filter((m) => m.role === 'admin')
@@ -44,7 +51,9 @@ export class Auth {
   readonly isLoggedIn = computed(() => !!this.session());
   // Mode éditeur : connecté ET associé à un profil (ou admin).
   // Les droits sur une liste précise se vérifient avec canActOn().
-  readonly canEdit = computed(() => this.isLoggedIn() && (!!this.myProfile() || this.isAdmin()));
+  readonly canEdit = computed(
+    () => this.isLoggedIn() && !this.previewProfile() && (!!this.myProfile() || this.isAdmin()),
+  );
   readonly displayName = computed(
     () => this.myProfile()?.name ?? this.session()?.user.email ?? '',
   );
@@ -82,6 +91,8 @@ export class Auth {
     this.loadedUserId = session?.user.id ?? null;
 
     if (!session) {
+      this.previewProfile.set(null);
+      this.ownProfileId.set(null);
       this.myProfile.set(null);
       this.isSuperAdmin.set(false);
       this.myMemberships.set([]);
@@ -93,17 +104,37 @@ export class Auth {
         this.supabaseSvc.getProfileByUserId(session.user.id),
         this.supabaseSvc.isAdmin(),
       ]);
-      this.myProfile.set(profile);
+      const previewed = admin ? await this.loadPreviewProfile(profile?.id) : null;
+      const shown = previewed ?? profile;
+      this.ownProfileId.set(profile?.id ?? null);
+      this.previewProfile.set(previewed);
+      this.myProfile.set(shown);
       this.isSuperAdmin.set(admin);
       this.myMemberships.set(
-        profile ? await this.supabaseSvc.getMemberships(profile.id).catch(() => []) : [],
+        shown ? await this.supabaseSvc.getMemberships(shown.id).catch(() => []) : [],
       );
     } catch (err) {
       console.error(err);
+      this.previewProfile.set(null);
+      this.ownProfileId.set(null);
       this.myProfile.set(null);
       this.isSuperAdmin.set(false);
       this.myMemberships.set([]);
     }
+  }
+
+  // Profil choisi avec « Voir comme » ; introuvable ou à la corbeille : retour à la vue normale
+  private async loadPreviewProfile(ownId: string | undefined): Promise<Member | null> {
+    const id = this.readPreviewId();
+    if (!id || id === ownId) return null;
+    try {
+      const profile = await this.supabaseSvc.getProfileById(id);
+      if (profile && !profile.deleted_at) return profile;
+    } catch (err) {
+      console.error(err);
+    }
+    this.setPreviewId(null);
+    return null;
   }
 
   // Peut agir sur la liste d'un profil (idées, achats, participations, commentaires) :
@@ -228,6 +259,7 @@ export class Auth {
     this.justSignedOut = true;
     await this.sb.auth.signOut();
     this.setViewAsMember(false); // Le prochain compte connecté repart en vue normale
+    this.setPreviewId(null);
     await this.loadUserContext(null);
   }
 
@@ -238,6 +270,22 @@ export class Auth {
       if (value) localStorage.setItem(VIEW_AS_MEMBER_KEY, '1');
       else localStorage.removeItem(VIEW_AS_MEMBER_KEY);
     } catch {}
+  }
+
+  // Profil à regarder avec « Voir comme » (null : arrêter). Pris en compte au rechargement de la page.
+  setPreviewId(profileId: string | null) {
+    try {
+      if (profileId) sessionStorage.setItem(PREVIEW_PROFILE_KEY, profileId);
+      else sessionStorage.removeItem(PREVIEW_PROFILE_KEY);
+    } catch {}
+  }
+
+  private readPreviewId(): string | null {
+    try {
+      return sessionStorage.getItem(PREVIEW_PROFILE_KEY);
+    } catch {
+      return null;
+    }
   }
 
   private readViewAsMember(): boolean {

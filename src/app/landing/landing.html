@@ -75,6 +75,15 @@
               <a class="name profile-link" [routerLink]="['/list', member.id]">{{ member.name }}{{ isMe(member) ? ' (moi)' : '' }}</a>
               @if (auth.isAdmin()) {
                 <span class="account-status">{{ member.user_id ? '🔗 Compte associé' : 'Aucun compte' }}</span>
+                @if (!isMe(member)) {
+                  <button
+                    type="button"
+                    class="btn-cancel preview-btn"
+                    [attr.aria-label]="'Voir le site comme ' + member.name"
+                    (click)="previewAs(member)">
+                    👁️ Voir comme
+                  </button>
+                }
               }
             </div>
           }

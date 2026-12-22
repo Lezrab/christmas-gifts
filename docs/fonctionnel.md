@@ -23,6 +23,11 @@ Un cadeau acheté n'apparaît chez son destinataire que le jour où il lui est o
 - Un profil peut exister **sans compte** (ex. un enfant, Mamie) : les autres tiennent sa liste pour lui.
 - **Vue membre** : un admin peut basculer pour voir et utiliser le site exactement comme un membre simple.
   C'est un mode d'affichage, ses droits en base ne changent pas.
+- **👁️ Voir comme** (super-admin) : sur l'accueil, le bouton de chaque profil montre le site tel que cette personne
+  le voit comme membre (ses groupes, sa liste sans les surprises, les listes des autres), avec ou sans compte.
+  - **Lecture seule** : rien ne peut être modifié au nom de quelqu'un d'autre. « Mes achats » et « Mon compte » sont fermés.
+  - « Vue de X × », en haut, revient à la vue admin. La vue s'arrête aussi en fermant l'onglet.
+  - Sur sa propre liste, le super-admin ne voit toujours pas les achats ni les idées proposées : la surprise est gardée.
 
 ## 3. Se connecter
 

@@ -762,6 +762,10 @@ span.favorite-toggle {
   color: var(--color-muted);
 }
 
+.found-toggle:disabled {
+  pointer-events: none; /* « Voir comme » : lecture seule */
+}
+
 .found-toggle:hover {
   background: var(--color-teal-soft);
   color: var(--color-ink);

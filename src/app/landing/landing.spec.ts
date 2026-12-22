@@ -295,6 +295,32 @@ describe('Landing', () => {
       expect(sectionNames()).toEqual(['Famille', 'Amis', 'Sans groupe']);
     });
 
+    it('« Voir comme » : proposé au super-admin pour tous les autres profils, à personne d’autre', async () => {
+      const buttons = () => {
+        fixture.detectChanges();
+        return [...(fixture.nativeElement as HTMLElement).querySelectorAll('.preview-btn')].map((b) =>
+          b.getAttribute('aria-label'),
+        );
+      };
+      logInAs('2');
+      expect(buttons()).toEqual([]);
+      logInAs('2', { admin: true }); // Alice est dans deux groupes, Chloé dans aucun
+      expect(buttons()).toEqual([
+        'Voir le site comme Alice',
+        'Voir le site comme Alice',
+        'Voir le site comme Chloé',
+      ]);
+    });
+
+    it('« Voir comme » : les groupes du profil regardé, sans rien pouvoir modifier', () => {
+      logInAs('2', { admin: true });
+      auth.previewProfile.set(members[1]);
+
+      expect(sectionNames()).toEqual(['Famille']);
+      expect(component.canAddSomewhere()).toBe(false);
+      expect(component.canEditMember(members[1])).toBe(false); // Même « son » profil
+    });
+
     it('en vue membre, un admin de groupe perd aussi ses droits de groupe', () => {
       logInAs('1', { groups: [{ profile_id: '1', group_id: 'amis', role: 'admin' }] });
       expect(component.editableGroups().map((g) => g.id)).toEqual(['amis']);

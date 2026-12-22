@@ -87,7 +87,18 @@
     @if (!isHome()) {
       <a routerLink="/" class="bar-btn home-button" title="Accueil" aria-label="Retour à l'accueil">🏠</a>
     }
-    @if (auth.viewAsMember()) {
+    @if (auth.previewProfile(); as previewed) {
+      <button
+        type="button"
+        class="bar-btn bar-preview"
+        [attr.aria-label]="'Quitter la vue de ' + previewed.name"
+        title="Lecture seule : revenir à la vue admin"
+        (click)="stopPreview()">
+        <span aria-hidden="true">👁️</span>
+        <span class="bar-preview-name">Vue de {{ previewed.name }}</span>
+        <span aria-hidden="true">×</span>
+      </button>
+    } @else if (auth.viewAsMember()) {
       <span class="bar-mode">👁️ Vue membre</span>
     }
     <button
@@ -116,11 +127,17 @@
     } @else {
       <span class="menu-item menu-name static"><span aria-hidden="true">👤</span>{{ auth.displayName() }}</span>
     }
-    <a role="menuitem" routerLink="/purchases" class="menu-item"><span aria-hidden="true">🛍️</span>Mes achats</a>
+    @if (!auth.previewProfile()) {
+      <a role="menuitem" routerLink="/purchases" class="menu-item"><span aria-hidden="true">🛍️</span>Mes achats</a>
+    }
     @if (auth.isAdmin()) {
       <a role="menuitem" routerLink="/history" class="menu-item"><span aria-hidden="true">📜</span>Historique</a>
     }
-    @if (auth.canSwitchView()) {
+    @if (auth.previewProfile(); as previewed) {
+      <button type="button" role="menuitem" class="menu-item" (click)="stopPreview()">
+        <span aria-hidden="true">👁️</span>Quitter la vue de {{ previewed.name }}
+      </button>
+    } @else if (auth.canSwitchView()) {
       <button
         type="button"
         role="menuitemcheckbox"
@@ -130,7 +147,9 @@
         <span aria-hidden="true">👁️</span>Vue membre {{ auth.viewAsMember() ? '✓' : '' }}
       </button>
     }
-    <a role="menuitem" routerLink="/account" class="menu-item"><span aria-hidden="true">⚙️</span>Mon compte</a>
+    @if (!auth.previewProfile()) {
+      <a role="menuitem" routerLink="/account" class="menu-item"><span aria-hidden="true">⚙️</span>Mon compte</a>
+    }
     <button type="button" role="menuitem" class="menu-item" (click)="signOut()"><span aria-hidden="true">🚪</span>Se déconnecter</button>
   </div>
 }
@@ -161,7 +180,7 @@
 }
 
 <!-- Après l'installation (un bandeau à la fois) : proposer Face ID, l'empreinte ou Windows Hello -->
-@if (isHome() && !installSvc.showBanner() && passkeyOffer.show()) {
+@if (isHome() && !installSvc.showBanner() && !auth.previewProfile() && passkeyOffer.show()) {
   <section class="install-banner" aria-label="Se connecter plus vite">
     <span class="banner-icon"><app-unlock-icon /></span>
     <p>

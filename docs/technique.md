@@ -86,14 +86,15 @@ docs/                 cette documentation (ignorée par Git)
 | `/choose-profile` | `chooseProfileGuard` : connecté sans profil | Qui es-tu ? |
 | `/` | `siteGuard` : connecté avec profil (ou admin) | Accueil |
 | `/list/:id` | `siteGuard` | Liste d'un profil |
-| `/purchases` | `accountGuard` : connecté | Mes achats |
+| `/purchases` | `accountGuard` : connecté, hors « Voir comme » | Mes achats |
 | `/account` | `accountGuard` | Mon compte |
 | `/history` | `adminGuard` : super-admin hors vue membre | Historique |
 | `**` | | → `/` |
 
 ### 3.3 Services principaux
 
-- **`Auth`** : session, profil connecté, super-admin, groupes et rôles, vue membre (`localStorage`), connexion
+- **`Auth`** : session, profil connecté, super-admin, groupes et rôles, vue membre (`localStorage`),
+  « Voir comme » (`sessionStorage` ; `myProfile` et `myMemberships` sont alors ceux de `previewProfile`), connexion
   (code OTP, Google, passkeys), liaison d'identités. `canActOn()` et `canManage()` reflètent les règles de la base.
 - **`Supabase`** : toutes les lectures et écritures, une méthode par besoin (tables ou fonctions RPC).
 - **`ThemeService`** : thème choisi par l'admin (table `site_settings`, mis en cache dans le navigateur), sinon

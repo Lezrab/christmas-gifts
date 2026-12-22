@@ -56,6 +56,13 @@
     </p>
   }
 
+  @if (isSurpriseForMe()) {
+    <p class="mode-banner">
+      🤫 C'est ta vraie liste : {{ auth.displayName() }} y voit aussi les achats, participations, commentaires
+      et idées proposées, cachés ici pour garder ta surprise.
+    </p>
+  }
+
   @if (isReordering()) {
     <p class="mode-banner">
       ↕️ Classe les idées par ordre de préférence : avec ▲ ▼, ou en les faisant glisser à la souris.
@@ -283,6 +290,7 @@
             class="found-toggle"
             [class.active]="gift.is_purchased"
             [attr.aria-pressed]="gift.is_purchased"
+            [disabled]="!!auth.previewProfile()"
             (click)="togglePurchased($event, gift)">
             {{ purchaseLabel(gift) }}
           </button>
@@ -790,7 +798,7 @@
                     @if ((gift.quantity ?? 1) > 1) {
                       <span>×{{ lot.units }}</span>
                     }
-                    @if (lot.is_mine && (gift.quantity ?? 1) > 1) {
+                    @if (!auth.previewProfile() && lot.is_mine && (gift.quantity ?? 1) > 1) {
                       <button
                         type="button"
                         class="contribution-btn"
@@ -799,7 +807,7 @@
                         (click)="changeMyPurchase(gift, -lot.units)">×</button>
                     }
                   </div>
-                  @if (lot.can_change && lot.reveal_on > revealedUntil) {
+                  @if (!auth.previewProfile() && lot.can_change && lot.reveal_on > revealedUntil) {
                     <div class="reveal-field">
                       <span aria-hidden="true">🎁 offert le</span>
                       <input
@@ -831,7 +839,7 @@
             <small class="reveal-hint">{{ memberName() }} découvre chaque achat dans sa liste le jour où il est offert.</small>
           }
 
-          @if ((gift.quantity ?? 1) > 1 && remainingUnits(gift); as remaining) {
+          @if (!auth.previewProfile() && (gift.quantity ?? 1) > 1 && remainingUnits(gift); as remaining) {
             <form class="buy-units" (ngSubmit)="changeMyPurchase(gift, unitsDraft, true, revealDraft)">
               <label for="buy-units">J'en achète</label>
               <input
@@ -879,15 +887,17 @@
           </div>
         }
 
-        <div class="form-group comment-form">
-          <textarea [(ngModel)]="newCommentContent" aria-label="Écrire un commentaire" rows="2" placeholder="Écrire un commentaire..."></textarea>
-          <button
-            class="btn-save"
-            [disabled]="!newCommentContent.trim()"
-            (click)="addComment()">
-            Envoyer
-          </button>
-        </div>
+        @if (!auth.previewProfile()) {
+          <div class="form-group comment-form">
+            <textarea [(ngModel)]="newCommentContent" aria-label="Écrire un commentaire" rows="2" placeholder="Écrire un commentaire..."></textarea>
+            <button
+              class="btn-save"
+              [disabled]="!newCommentContent.trim()"
+              (click)="addComment()">
+              Envoyer
+            </button>
+          </div>
+        }
       </div>
       }
 

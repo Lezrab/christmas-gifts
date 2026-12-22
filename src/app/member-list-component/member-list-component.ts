@@ -87,13 +87,25 @@ export class MemberListComponent implements OnInit {
     () => this.auth.canEdit() && this.auth.canActOn(this.currentMemberId(), this.memberGroupIds()),
   );
   // Infos acheté / participations / commentaires : jamais hors de ses groupes ni sur sa propre liste
-  readonly showStatus = computed(() => this.canEdit() && !this.isOwnList());
+  // (« Voir comme » : visibles sans pouvoir agir, donc showStatus sans canEdit)
+  readonly showStatus = computed(
+    () =>
+      this.auth.canActOn(this.currentMemberId(), this.memberGroupIds()) &&
+      !this.isOwnList() &&
+      !this.isSurpriseForMe(),
+  );
+  // « Voir comme » quelqu'un, sur la vraie liste du super-admin : la base lui en cache les achats
+  readonly isSurpriseForMe = computed(
+    () => !!this.auth.previewProfile() && this.auth.ownProfileId() === this.currentMemberId(),
+  );
   // Profil hors de ses groupes (ex : la famille vue par un ami, via un lien) : liste fermée.
   // Un profil présent dans deux groupes reste visible des deux. La base fait la même vérification.
   readonly noAccess = signal(false);
   // Tailles & précisions : propriétaire du profil, admin de son groupe ou super-admin
   readonly canEditInfos = computed(
-    () => this.isOwnList() || this.auth.canManage(this.memberGroupIds()),
+    () =>
+      !this.auth.previewProfile() &&
+      (this.isOwnList() || this.auth.canManage(this.memberGroupIds())),
   );
   // Ordre de préférence : mêmes droits que les infos du profil
   readonly canReorder = this.canEditInfos;
@@ -258,6 +270,8 @@ export class MemberListComponent implements OnInit {
       // Sa propre liste : les cadeaux révélés partent dans la section « Reçus ».
       // La base renvoie leurs détails complets, y compris les idées proposées qui étaient cachées.
       if (this.isOwnList()) {
+        // « Voir comme » : la base répond au super-admin, on cache ici ce qu'elle cache au titulaire
+        if (this.auth.previewProfile()) data = data.filter((g) => !g.proposed_by);
         const received = await this.supabaseSvc.getReceivedGifts(this.memberId).catch((err) => {
           console.error(err); // Migration SQL pas encore passée : on garde la liste telle quelle
           return [] as ReceivedGift[];
@@ -305,10 +319,13 @@ export class MemberListComponent implements OnInit {
             console.error(err); // Migration SQL pas encore passée
             return [] as GiftAdvance[];
           }),
-          this.supabaseSvc.getMySubscriptions().catch((err) => {
-            console.error(err); // Migration SQL pas encore passée
-            return null;
-          }),
+          // « Voir comme » : ce seraient les abonnements du super-admin
+          this.auth.previewProfile()
+            ? null
+            : this.supabaseSvc.getMySubscriptions().catch((err) => {
+                console.error(err); // Migration SQL pas encore passée
+                return null;
+              }),
         ]);
         if (stale()) return;
         this.isSubscribed.set(subscriptions && subscriptions.includes(this.memberId));
@@ -316,8 +333,8 @@ export class MemberListComponent implements OnInit {
         for (const gift of data) {
           gift.is_purchased = byId.get(gift.id!)?.is_purchased ?? false;
         }
-        this.contributions.set(contributions);
-        this.advances.set(advances);
+        this.contributions.set(this.asViewer(contributions));
+        this.advances.set(this.asViewer(advances));
         void this.loadLots();
         void this.loadPotSplits();
       } else {
@@ -337,6 +354,13 @@ export class MemberListComponent implements OnInit {
     } finally {
       if (!stale()) this.isLoading.set(false);
     }
+  }
+
+  // « Voir comme » : la base calcule is_mine pour le super-admin, on le refait pour le profil regardé
+  private asViewer<T extends { is_mine: boolean; user_id?: string | null }>(rows: T[]): T[] {
+    const viewer = this.auth.previewProfile();
+    if (!viewer) return rows;
+    return rows.map((r) => ({ ...r, is_mine: !!r.user_id && r.user_id === viewer.user_id }));
   }
 
   async toggleSubscription() {
@@ -610,6 +634,7 @@ export class MemberListComponent implements OnInit {
   }
 
   canDeleteComment(comment: GiftComment): boolean {
+    if (this.auth.previewProfile()) return false;
     const userId = this.auth.session()?.user.id;
     return this.auth.isAdmin() || (!!userId && comment.user_id === userId);
   }
@@ -1093,7 +1118,7 @@ export class MemberListComponent implements OnInit {
       console.error(err); // Migration SQL pas encore passée
       return [] as GiftPurchaseLot[];
     });
-    if (memberId === this.memberId) this.lots.set(lots);
+    if (memberId === this.memberId) this.lots.set(this.asViewer(lots));
   }
 
   lotsFor(giftId: string | undefined): GiftPurchaseLot[] {

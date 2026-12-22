@@ -36,11 +36,13 @@ export const loginGuard: CanActivateFn = async () => {
   return auth.isLoggedIn() ? router.parseUrl('/') : true;
 };
 
-// Mon compte : il suffit d'être connecté
+// Mon compte, Mes achats : il suffit d'être connecté. Fermés pendant « Voir comme » : ce sont les
+// données du compte connecté, pas celles du profil regardé.
 export const accountGuard: CanActivateFn = async () => {
   const auth = inject(Auth);
   const router = inject(Router);
   await auth.ready();
+  if (auth.previewProfile()) return router.parseUrl('/');
   return auth.isLoggedIn() ? true : router.parseUrl('/login');
 };
 
