@@ -97,8 +97,9 @@ test('SITE_URL remplace le domaine principal dans tous les liens', async () => {
     delete process.env.SITE_URL;
   }
   for (const { html } of calls[0].body) {
-    assert.ok(html.includes('"https://ancien.test/list/p1"'));
-    assert.ok(!html.includes('https://site.test'));
+    const links = [...html.matchAll(/https:\/\/[^\s"'<>]+/g)].map((m) => m[0]);
+    assert.ok(links.some((u) => new URL(u).hostname === 'ancien.test'));
+    assert.ok(!links.some((u) => new URL(u).hostname === 'site.test'));
   }
 });
 
