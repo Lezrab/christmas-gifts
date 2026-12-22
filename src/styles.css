@@ -1111,6 +1111,9 @@ textarea {
 .modal[open] > .modal-content {
   min-height: 0;
   overflow-y: auto;
+  /* Barre de défilement fine et discrète (≤ 11 px) : elle passe à droite de la croix, sans la toucher */
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
 }
 
 .modal-content > h2 {
@@ -1120,7 +1123,7 @@ textarea {
 .modal-close {
   position: absolute;
   top: 8px;
-  right: 8px;
+  right: 16px; /* Laisse la place à la barre de défilement */
   z-index: 1;
   display: grid;
   place-items: center;
