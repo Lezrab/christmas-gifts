@@ -158,6 +158,16 @@ test('aucune fenêtre ne défile de côté', async ({ page, openAs }) => {
   await check(() => page.getByRole('button', { name: 'Groupes' }).click());
 });
 
+test('un clic à côté d’une fenêtre ne la ferme pas : la saisie est gardée', async ({ page, openAs }) => {
+  await openAs('membre', '/list/p-hugo');
+  const dialog = page.locator('dialog[open]');
+  await page.getByRole('button', { name: 'Ajouter une idée' }).click();
+  await dialog.getByLabel(/^Titre/).fill('Gants en laine');
+  await page.mouse.click(5, 5); // Sur le fond assombri, hors de la fenêtre
+  await expect(dialog).toHaveCount(1);
+  await expect(dialog.getByLabel(/^Titre/)).toHaveValue('Gants en laine');
+});
+
 test('la croix ferme une fenêtre sans avoir à descendre', async ({ page, openAs }) => {
   await openAs('membre', '/list/p-hugo');
   const dialog = page.locator('dialog[open]');
