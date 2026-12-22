@@ -12,6 +12,10 @@ const MAX_REDIRECTS = 3;
 
 // --- Adresses autorisées -----------------------------------------------------------------
 
+// Recherche DNS, remplaçable dans les tests (pas de réseau)
+let resolveHost = lookup;
+export const setResolverForTests = (fn) => (resolveHost = fn ?? lookup);
+
 // Adresse IP privée, locale ou réservée : refusée
 export function isPrivateAddress(ip) {
   if (isIP(ip) === 4) {
@@ -43,7 +47,7 @@ async function assertPublicUrl(url) {
   if (url.port && !['80', '443'].includes(url.port)) throw new Error('port refusé');
   if (url.username || url.password) throw new Error('identifiants refusés');
   const host = url.hostname.replace(/^\[|\]$/g, '');
-  const addresses = isIP(host) ? [{ address: host }] : await lookup(host, { all: true });
+  const addresses = isIP(host) ? [{ address: host }] : await resolveHost(host, { all: true });
   if (!addresses.length || addresses.some(({ address }) => isPrivateAddress(address))) {
     throw new Error('adresse non publique');
   }

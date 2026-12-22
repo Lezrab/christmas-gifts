@@ -2,6 +2,13 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import linkPreview from '../functions/link-preview.js';
+import { setResolverForTests } from '../lib/product-page.mjs';
+
+// Seul nom résolu pendant les tests : le service d'icônes de Google (adresse publique fictive)
+setResolverForTests(async (host) => {
+  if (host === 'www.google.com') return [{ address: '203.0.113.50' }];
+  throw new Error(`DNS hors test : ${host}`);
+});
 
 let calls;
 let access; // Réponse de Supabase (use_link_preview) pour le compte qui appelle, null = jeton refusé
@@ -11,6 +18,8 @@ let remembered; // Logos gardés en base (remember_site_icon)
 let photo; // Photo du produit chez la boutique : { type, body }, null = introuvable
 let uploads; // Photos copiées dans le stockage Supabase
 let storageStatus; // Réponse du stockage à la copie
+let googleIcon; // Google connaît-il le logo du site ?
+let googleAsked; // Sites demandés à Google
 const realFetch = globalThis.fetch;
 
 // Adresses publiques écrites en chiffres : pas de recherche DNS pendant les tests
@@ -31,6 +40,8 @@ beforeEach(() => {
   photo = { type: 'image/jpeg', body: new Uint8Array([0xff, 0xd8, 0xff, 1, 2, 3]) };
   uploads = [];
   storageStatus = 200;
+  googleIcon = true;
+  googleAsked = [];
   Object.assign(process.env, {
     SUPABASE_URL: 'https://base.test',
     SUPABASE_KEY: 'anon',
@@ -48,6 +59,12 @@ beforeEach(() => {
     if (hostname === 'base.test' && pathname.startsWith('/storage/v1/object/')) {
       uploads.push({ path: pathname, type: init.headers['Content-Type'], size: init.body.length, authorization: init.headers.Authorization });
       return new Response('{}', { status: storageStatus });
+    }
+    if (hostname === 'www.google.com') {
+      googleAsked.push(new URL(url).searchParams.get('domain'));
+      return googleIcon
+        ? new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), { headers: { 'Content-Type': 'image/png' } })
+        : new Response('', { status: 404, headers: { 'Content-Type': 'image/png' } });
     }
     if (hostname === '203.0.113.9') {
       return photo
@@ -134,17 +151,32 @@ test('garde le logo en base pour tout le site, avec le jeton de la personne', as
   ]);
 });
 
-test('page sans icône déclarée : rien à garder', async () => {
-  page = '<html><head><title>Casque</title></head></html>';
-  assert.equal((await (await get()).json()).icon, null);
-  assert.deepEqual(remembered, []);
+test('page avec son logo : Google n’est pas sollicité', async () => {
+  await get();
+  assert.deepEqual(googleAsked, []);
 });
 
-test('page illisible : garde l’aperçu de LinkPreview, sans prix ni logo', async () => {
+const LOGO_COPY = /^https:\/\/base\.test\/storage\/v1\/object\/public\/human_image_url\/logo\/[\w-]+\.png$/;
+
+test('page sans icône déclarée : logo de secours de Google, copié chez nous et gardé', async () => {
+  page = '<html><head><title>Casque</title></head></html>';
+  const { icon } = await (await get()).json();
+  assert.match(icon, LOGO_COPY);
+  assert.deepEqual(googleAsked, ['203.0.113.7']);
+  assert.deepEqual(remembered.map((r) => r.p_icon), [icon]);
+});
+
+test('boutique qui bloque le serveur : logo de secours ; Google ne le connaît pas : rien', async () => {
   page = null;
   const data = await (await get()).json();
   assert.match(data.image, COPY);
-  assert.deepEqual({ ...data, image: 'copie' }, { title: 'Casque', image: 'copie', price: null, icon: null });
+  assert.match(data.icon, LOGO_COPY);
+  assert.deepEqual({ ...data, image: 'copie', icon: 'logo' }, { title: 'Casque', image: 'copie', price: null, icon: 'logo' });
+
+  googleIcon = false;
+  remembered = [];
+  assert.equal((await (await get()).json()).icon, null);
+  assert.deepEqual(remembered, []);
 });
 
 test('LinkPreview en panne : le titre vient de la page', async () => {

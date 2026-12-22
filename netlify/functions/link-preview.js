@@ -3,7 +3,8 @@
 // Réservé aux comptes associés à un profil (ou admin), 20 aperçus par heure : vérifié auprès
 // de Supabase à chaque appel.
 //
-// Le prix et le logo du site, absents de LinkPreview gratuit, sont lus sur la page elle-même.
+// Le prix et le logo du site, absents de LinkPreview gratuit, sont lus sur la page elle-même
+// (logo de secours : celui que Google connaît pour le site, si la boutique bloque les serveurs).
 // La photo du produit est copiée dans le stockage Supabase (comme les photos envoyées à la main) :
 // elle reste visible si la boutique la retire, et la boutique ne voit pas qui regarde la liste.
 //
@@ -16,7 +17,9 @@
 //   LINK_PREVIEW_KEY : clé api.linkpreview.net
 //   SUPABASE_URL, SUPABASE_KEY : pour vérifier le jeton de l'utilisateur
 import { randomUUID } from 'node:crypto';
+import { isIP } from 'node:net';
 import {
+  isPrivateAddress,
   fetchImage,
   fetchPage,
   findIcon,
@@ -86,29 +89,45 @@ export default async (req) => {
   const pageOnly = only === 'page';
   const [preview, page] = await Promise.all([pageOnly ? {} : linkPreview(target), readPage(target)]);
 
-  // Logo gardé en base pour tout le site : les autres idées de cette boutique l'auront aussi
-  if (page?.icon) await rememberIcon(authorization, parsed.hostname, page.icon);
-
-  // Photo de la boutique copiée chez nous ; si la copie échoue, on garde l'adresse de la boutique
+  // En même temps : la copie de la photo, et le logo de secours si la page n'en a pas donné
+  // (boutique qui bloque les serveurs, ou sans <link rel="icon">)
   const shopImage = pageOnly ? null : preview.image || page?.image || null;
-  const image = shopImage && ((await copyImage(authorization, shopImage)) ?? shopImage);
+  const [copied, icon] = await Promise.all([
+    shopImage ? copyImage(authorization, shopImage) : null,
+    page?.icon ?? backupIcon(authorization, parsed.hostname),
+  ]);
+  // Si la copie échoue, on garde l'adresse de la photo chez la boutique
+  const image = copied ?? shopImage;
+
+  // Logo gardé en base pour tout le site : les autres idées de cette boutique l'auront aussi
+  if (icon) await rememberIcon(authorization, parsed.hostname, icon);
 
   // On ne renvoie que ce qui sert au site
   return json({
     title: preview.title || page?.title || null,
     image,
     price: page?.price ?? null,
-    icon: page?.icon ?? null,
+    icon,
   });
 };
 
+// Logo de secours : celui que Google connaît pour le site (404 s'il n'en connaît pas), copié
+// dans notre stockage pour que les navigateurs n'aient pas à appeler Google
+async function backupIcon(authorization, hostname) {
+  const host = hostname.replace(/^www\./, '').replace(/^\[|\]$/g, '');
+  // Adresse du réseau interne : pas une boutique, rien à demander
+  if (host === 'localhost' || (isIP(host) && isPrivateAddress(host))) return null;
+  const google = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=64`;
+  return copyImage(authorization, google, 'logo');
+}
+
 // Copie d'une photo dans le stockage Supabase, avec le jeton de la personne (mêmes règles que
 // l'envoi à la main) : adresse publique de la copie, ou null
-async function copyImage(authorization, imageUrl) {
+async function copyImage(authorization, imageUrl, folder = 'lien') {
   try {
     const image = await fetchImage(imageUrl, AbortSignal.timeout(IMAGE_TIMEOUT_MS));
     if (!image) return null;
-    const name = `lien/${randomUUID()}.${IMAGE_TYPES[image.type]}`;
+    const name = `${folder}/${randomUUID()}.${IMAGE_TYPES[image.type]}`;
     const res = await fetch(`${process.env.SUPABASE_URL}/storage/v1/object/${BUCKET}/${name}`, {
       method: 'POST',
       headers: {

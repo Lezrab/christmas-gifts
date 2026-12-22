@@ -588,6 +588,46 @@ test('le logo de la boutique s’affiche en vignette sur la carte', async ({ pag
   await expect(dialog.locator('.input-suffix')).toContainText('€');
 });
 
+test.describe('Logo trouvé sur la page (<link rel="icon" href>)', () => {
+  const ICON = '/mock-images/logo-trouve.svg';
+
+  test.beforeEach(async ({ page }) => {
+    // Fonction Netlify imitée : le logo n'est connu qu'après la lecture de la page
+    await page.route('**/.netlify/functions/link-preview*', (route) =>
+      route.fulfill({ json: { title: 'Bonnet', image: null, price: 15, icon: ICON } }),
+    );
+    // La boutique n'a pas de /favicon.ico (comme beaucoup de boutiques Shopify)
+    await page.route('**/favicon.ico', (route) => route.fulfill({ status: 404, body: '' }));
+  });
+
+  test('ajout : le logo apparaît sous la photo dès que le lien est lu', async ({ page, openAs }) => {
+    await openAs('membre', '/list/p-hugo');
+    await page.getByRole('button', { name: 'Ajouter une idée' }).click();
+    const dialog = page.locator('dialog[open]');
+    await dialog.getByLabel('Lien du produit').fill('http://localhost:4210/boutique/bonnet');
+    await dialog.getByLabel('Lien du produit').blur();
+    await expect(dialog.locator('img.site-icon')).toHaveAttribute('src', ICON);
+    await expect(dialog.locator('img.site-icon')).toBeVisible();
+  });
+
+  test('modification d’une idée sans logo : il apparaît tout seul, sur la carte aussi', async ({ page, openAs }) => {
+    // Idée enregistrée avant les logos, d'une boutique encore inconnue
+    await page.route('**/rest/v1/gifts?*', async (route) => {
+      const gifts = await (await route.fetch()).json();
+      for (const gift of gifts) if (gift.id === 'c-livre') gift.url = 'http://localhost:4210/boutique/livre';
+      await route.fulfill({ json: gifts });
+    });
+    await openAs('membre', '/list/p-hugo');
+    const card = page.locator('.gift-card', { hasText: 'Un très long titre' });
+    await card.getByRole('button', { name: 'Modifier le cadeau' }).click();
+    const dialog = page.locator('dialog[open]');
+    await expect(dialog.locator('img.site-icon')).toHaveAttribute('src', ICON);
+    await expect(dialog.locator('img.site-icon')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Fermer', exact: true }).click();
+    await expect(card.locator('img.site-icon')).toBeVisible(); // Gardé pour tout le site
+  });
+});
+
 test('une idée sans logo prend celui gardé en base pour sa boutique', async ({ page, openAs }) => {
   const lookups: string[] = [];
   page.on('request', (r) => r.url().includes('link-preview') && lookups.push(r.url()));
