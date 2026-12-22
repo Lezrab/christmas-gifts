@@ -519,6 +519,42 @@ describe('MemberListComponent', () => {
 
       expect(fetchSpy).not.toHaveBeenCalled();
     });
+
+    it('remplit le prix et garde le logo du site', async () => {
+      preview({ title: 'Casque', price: 59.9, icon: 'https://boutique.fr/logo.png' });
+      component.openGiftModal();
+      component.newGift.url = 'https://boutique.fr/casque';
+
+      await component.onUrlPaste();
+
+      expect(component.newGift).toMatchObject({ price: 59.9, site_icon: 'https://boutique.fr/logo.png' });
+    });
+
+    it('ne remplace pas un prix saisi, et oublie le logo de l’ancien lien', async () => {
+      preview({ price: 59.9 }); // Aperçu sans logo
+      component.openGiftUpdateModal({
+        ...gifts[0],
+        price: 45,
+        url: 'https://autre.fr/a',
+        site_icon: 'https://autre.fr/logo.png',
+      });
+      component.newGift.url = 'https://boutique.fr/casque';
+
+      await component.onUrlPaste();
+
+      expect(component.newGift.price).toBe(45);
+      expect(component.newGift.site_icon).toBeNull();
+    });
+  });
+
+  it('logo du site : celui trouvé, sinon l’icône habituelle du site', () => {
+    expect(component.siteIcon({ ...gifts[0], url: 'https://b.fr/x', site_icon: 'https://cdn.b.fr/l.png' })).toBe(
+      'https://cdn.b.fr/l.png',
+    );
+    expect(component.siteIcon({ ...gifts[0], url: 'https://www.b.fr/x?y=1' })).toBe('https://www.b.fr/favicon.ico');
+    expect(component.siteIcon({ ...gifts[0], url: '' })).toBeNull();
+    expect(component.siteIcon({ ...gifts[0], url: 'javascript:alert(1)' })).toBeNull();
+    expect(component.siteName({ ...gifts[0], url: 'https://www.b.fr/x' })).toBe('b.fr');
   });
 
   it('validates URLs before accepting them', () => {

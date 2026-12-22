@@ -3,12 +3,17 @@
 // Réservé aux comptes associés à un profil (ou admin), 20 aperçus par heure : vérifié auprès
 // de Supabase à chaque appel.
 //
+// Le prix et le logo du site, absents de LinkPreview gratuit, sont lus sur la page elle-même.
+//
 // Appel : GET /.netlify/functions/link-preview?q=<url>  avec  Authorization: Bearer <jeton Supabase>
-// Réponse : { title, image } (ou { } si rien trouvé)
+// Réponse : { title, image, price, icon } (null pour ce qui n'a pas été trouvé)
 //
 // Variables d'environnement Netlify (déjà présentes) :
 //   LINK_PREVIEW_KEY : clé api.linkpreview.net
 //   SUPABASE_URL, SUPABASE_KEY : pour vérifier le jeton de l'utilisateur
+import { fetchPage, findIcon, findImage, findPrice, findTitle } from '../lib/product-page.mjs';
+
+const PAGE_TIMEOUT_MS = 6000; // Les fonctions Netlify s'arrêtent à 10 s
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -52,15 +57,45 @@ export default async (req) => {
   if (status === 'limit') return json({ error: 'Trop d’aperçus : réessaie dans une heure' }, 429);
   if (status !== 'ok') return json({ error: 'Unauthorized' }, 401);
 
-  const res = await fetch(`https://api.linkpreview.net/?q=${encodeURIComponent(target)}`, {
-    headers: { 'X-Linkpreview-Api-Key': process.env.LINK_PREVIEW_KEY ?? '' },
-  });
-  if (!res.ok) {
-    console.error('LinkPreview KO :', res.status);
-    return json({}, 200); // Pas d'aperçu : le site continue sans image
-  }
+  // Les deux en même temps : LinkPreview (titre, photo) et la page elle-même (prix, logo)
+  const [preview, page] = await Promise.all([linkPreview(target), readPage(target)]);
 
-  const data = await res.json();
   // On ne renvoie que ce qui sert au site
-  return json({ title: data?.title ?? null, image: data?.image ?? null });
+  return json({
+    title: preview.title || page?.title || null,
+    image: preview.image || page?.image || null,
+    price: page?.price ?? null,
+    icon: page?.icon ?? null,
+  });
 };
+
+async function linkPreview(target) {
+  try {
+    const res = await fetch(`https://api.linkpreview.net/?q=${encodeURIComponent(target)}`, {
+      headers: { 'X-Linkpreview-Api-Key': process.env.LINK_PREVIEW_KEY ?? '' },
+      signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
+    });
+    if (res.ok) return (await res.json()) ?? {};
+    console.error('LinkPreview KO :', res.status);
+  } catch (err) {
+    console.error('LinkPreview KO :', err.message);
+  }
+  return {}; // Pas d'aperçu : le site continue sans image
+}
+
+// Prix et logo lus sur la page (voir netlify/lib/product-page.mjs), ou null
+async function readPage(target) {
+  try {
+    const page = await fetchPage(target, AbortSignal.timeout(PAGE_TIMEOUT_MS));
+    if (!page) return null;
+    return {
+      price: findPrice(page.html),
+      icon: findIcon(page.html, page.url),
+      title: findTitle(page.html),
+      image: findImage(page.html, page.url),
+    };
+  } catch (err) {
+    console.error('Page produit illisible :', err.message); // Boutique qui bloque les robots, délai dépassé…
+    return null;
+  }
+}

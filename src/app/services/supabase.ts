@@ -18,6 +18,7 @@ export type EditableGiftFields = Partial<
     | 'image_url'
     | 'is_important'
     | 'image_from_link_preview'
+    | 'site_icon'
     | 'quantity'
   >
 >;
@@ -52,7 +53,7 @@ export class Supabase {
   // et les idées proposées par d'autres sont filtrées par la base pour le titulaire de la liste
   // (voir supabase/migrations)
   private readonly giftColumns =
-    'id, created_at, member_id, title, comment, url, price, image_url, is_important, image_from_link_preview, deleted_at, quantity, position, proposed_by';
+    'id, created_at, member_id, title, comment, url, price, image_url, is_important, image_from_link_preview, site_icon, deleted_at, quantity, position, proposed_by';
 
   // Sans le droit de modifier une ligne, la base répond « OK » sans rien changer :
   // les modifications demandent donc les lignes touchées, et aucune ligne est une erreur

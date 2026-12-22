@@ -573,6 +573,36 @@ test('la barre reste en haut : on change de page même en bas de la liste', asyn
   await expect(page.getByRole('menu')).toBeHidden(); // Le menu se ferme après le choix
 });
 
+test('le logo de la boutique s’affiche en vignette sur la carte', async ({ page, openAs }) => {
+  await openAs('membre', '/list/p-hugo');
+  const logo = page.locator('.gift-card', { hasText: 'Casque de vélo' }).locator('img.site-icon');
+  await expect(logo).toBeVisible();
+  await expect(logo).toHaveAttribute('title', 'example.test');
+  expect(await logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+});
+
+test('infos utiles : les tailles se choisissent catégorie par catégorie', async ({ page, openAs }) => {
+  await openAs('membre', '/list/p-lucie');
+  const infos = page.locator('.profile-notes');
+  await infos.getByRole('button', { name: /Ajouter/ }).click();
+  await expect(infos.locator('.btn-year')).toHaveCount(0); // Tout est replié au départ
+
+  const haut = infos.getByRole('button', { name: /Haut/ });
+  const chaussures = infos.getByRole('button', { name: /Chaussures/ });
+  await haut.click();
+  await infos.getByRole('button', { name: 'M', exact: true }).click();
+  await expect(haut).toContainText('M');
+  await chaussures.click();
+  await expect(haut).toHaveAttribute('aria-expanded', 'false'); // Une seule catégorie ouverte
+  await infos.getByRole('button', { name: '43', exact: true }).click();
+
+  const saved = page.waitForRequest((r) => r.method() === 'PATCH' && r.url().includes('/profiles'));
+  await infos.getByRole('button', { name: 'Enregistrer' }).click();
+  expect((await saved).postDataJSON()).toMatchObject({ sizes: { haut: ['M'], chaussures: ['43'] } });
+  await expect(infos).toContainText('👕 Haut');
+  await expect(infos.locator('.size-picker')).toHaveCount(0);
+});
+
 test('choisir son profil demande une confirmation, dans le site', async ({ page, openAs }) => {
   await openAs('nouveau', '/');
   await expect(page).toHaveURL('/choose-profile');

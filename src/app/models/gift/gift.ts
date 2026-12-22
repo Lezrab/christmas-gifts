@@ -9,6 +9,7 @@ export interface Gift {
   image_url: string;
   is_important: boolean;
   image_from_link_preview: boolean;
+  site_icon?: string | null; // Logo du site marchand, trouvé avec l'aperçu du lien
   quantity?: number; // Nombre d'exemplaires souhaités (1 par défaut)
   position?: number | null; // Ordre de préférence choisi par le titulaire (null = non classé)
   proposed_by?: string | null; // Prénom de qui a proposé l'idée (invisible pour le titulaire)

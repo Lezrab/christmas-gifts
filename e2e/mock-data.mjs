@@ -100,6 +100,7 @@ export const gifts = [
     is_important: true,
     image_url: '/mock-images/casque.svg',
     url: 'https://example.test/casque',
+    site_icon: '/mock-images/logo.svg', // Logo de la boutique, servi par le faux serveur
     comment: 'Taille M, plutôt bleu',
   }),
   gift('c-livre', 'p-hugo', 'Un très long titre de livre pour vérifier que la carte garde sa forme quoi qu’il arrive', {
@@ -227,6 +228,9 @@ Object.assign(events[1], {
 });
 
 export const image = (path) => {
+  if (path.includes('logo')) {
+    return '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><circle cx="32" cy="32" r="30" fill="#d9822b"/></svg>';
+  }
   const color = path.includes('avatar') ? '#8a7ca8' : '#5b7c82';
   return `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect width="400" height="400" fill="${color}"/><circle cx="200" cy="200" r="110" fill="#fff"/></svg>`;
 };

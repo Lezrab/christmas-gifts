@@ -173,6 +173,13 @@ test('la croix ferme une fenêtre sans avoir à descendre', async ({ page, openA
   const dialog = page.locator('dialog[open]');
   for (const open of ['Casque de vélo', 'Ajouter une idée']) {
     await page.getByRole('button', { name: open }).click();
+    // La croix ne passe pas sur la photo (ni sur son cadre)
+    const overlap = await dialog.evaluate((modal) => {
+      const cross = modal.querySelector('.modal-close')!.getBoundingClientRect();
+      const photo = modal.querySelector('.details-image-container, .image-preview-wrapper')?.getBoundingClientRect();
+      return photo ? cross.bottom - photo.top : -1;
+    });
+    expect(overlap, 'la croix déborde sur la photo').toBeLessThanOrEqual(0);
     await dialog.locator('.modal-content').evaluate((content) => content.scrollTo(0, content.scrollHeight));
     const cross = dialog.getByRole('button', { name: 'Fermer', exact: true });
     // La croix ne passe pas sur la barre de défilement

@@ -126,6 +126,7 @@ export class MemberListComponent implements OnInit {
     () => !!this.memberNotes() || Object.values(this.memberSizes()).some((s) => s?.length),
   );
   isEditingInfos = signal(false);
+  openSizeCategory = signal<SizeCategory | null>(null);
   sizesDraft: MemberSizes = {};
   notesDraft = '';
 
@@ -329,7 +330,12 @@ export class MemberListComponent implements OnInit {
   startEditingInfos() {
     this.sizesDraft = structuredClone(this.memberSizes());
     this.notesDraft = this.memberNotes();
+    this.openSizeCategory.set(null);
     this.isEditingInfos.set(true);
+  }
+
+  toggleSizeCategory(category: SizeCategory) {
+    this.openSizeCategory.update((open) => (open === category ? null : category));
   }
 
   cancelEditingInfos() {
@@ -499,6 +505,7 @@ export class MemberListComponent implements OnInit {
       image_url: this.newGift.image_url,
       is_important: this.newGift.is_important ?? false,
       image_from_link_preview: this.newGift.image_from_link_preview ?? false,
+      site_icon: this.newGift.site_icon ?? null,
       quantity: Math.min(99, Math.max(1, Math.round(Number(this.newGift.quantity) || 1))),
     };
     const isUpdate = !!this.newGift.id;
@@ -506,6 +513,7 @@ export class MemberListComponent implements OnInit {
     // On ajoute l'URL seulement si elle passe le test
     if (!this.isValidUrl(this.newGift.url)) {
       giftData.url = '';
+      giftData.site_icon = null;
       if (giftData.image_from_link_preview) {
         giftData.image_url = '';
       }
@@ -936,6 +944,7 @@ export class MemberListComponent implements OnInit {
     // Pas de nouvel appel pour le même lien (collage puis sortie du champ)
     if (!this.isValidUrl(url) || url === this.lastPreviewedUrl) return;
     this.lastPreviewedUrl = url;
+    this.newGift.site_icon = null; // Nouveau lien : le logo de l'ancien site ne vaut plus
 
     this.isSearching.set(true);
     this.previewFilled.set(false);
@@ -957,8 +966,14 @@ export class MemberListComponent implements OnInit {
       }
       if (!response.ok) return;
 
-      const data: { title?: string | null; image?: string | null } = await response.json();
+      const data: {
+        title?: string | null;
+        image?: string | null;
+        price?: number | null;
+        icon?: string | null;
+      } = await response.json();
       let filled = false;
+      this.newGift.site_icon = data.icon ?? null;
 
       // On ne remplace jamais ce que la personne a saisi elle-même :
       // photo envoyée à la main, titre déjà renseigné
@@ -971,11 +986,36 @@ export class MemberListComponent implements OnInit {
         this.newGift.title = data.title;
         filled = true;
       }
+      // Prix trouvé sur la page : seulement si le champ est vide
+      if (data.price && (this.newGift.price == null || String(this.newGift.price) === '')) {
+        this.newGift.price = data.price;
+        filled = true;
+      }
       this.previewFilled.set(filled);
     } catch (err) {
       console.error(err); // Pas d'aperçu : la personne remplit à la main
     } finally {
       this.isSearching.set(false);
+    }
+  }
+
+  // Logo du site marchand : celui trouvé avec l'aperçu, sinon l'icône habituelle du site
+  // (idées ajoutées avant les logos, ou aperçu impossible)
+  siteIcon(gift: Gift): string | null {
+    if (gift.site_icon) return gift.site_icon;
+    try {
+      const url = new URL(gift.url ?? '');
+      return /^https?:$/.test(url.protocol) ? `${url.origin}/favicon.ico` : null;
+    } catch {
+      return null;
+    }
+  }
+
+  siteName(gift: Gift): string {
+    try {
+      return new URL(gift.url ?? '').hostname.replace(/^www\./, '');
+    } catch {
+      return '';
     }
   }
 

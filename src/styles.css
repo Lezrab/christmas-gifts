@@ -1143,10 +1143,9 @@ textarea {
   color: var(--color-ink);
 }
 
-/* Détails d'un cadeau : la croix passe sur la photo */
-.details-view .modal-close {
-  background: color-mix(in srgb, var(--color-surface) 90%, transparent);
-  box-shadow: 0 1px 4px rgba(46, 52, 64, 0.25);
+/* Détails d'un cadeau : la photo commence sous la croix, au lieu de passer dessous */
+.details-view .modal-content {
+  padding-top: 52px;
 }
 
 .btn-google {

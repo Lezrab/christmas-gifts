@@ -75,21 +75,38 @@
     </div>
 
     @if (isEditingInfos()) {
-      @for (category of sizeCategories; track category.key) {
-        <div class="size-row">
-          <span class="size-label">{{ category.label }}</span>
-          <div class="year-buttons">
-            @for (size of category.options; track size) {
-              <button
-                class="btn-year"
-                [class.active]="isSizeSelected(category.key, size)"
-                (click)="toggleSize(category.key, size)">
-                {{ size }}
-              </button>
+      <!-- Une ligne par catégorie : on la touche pour choisir, une seule ouverte à la fois -->
+      <ul class="size-picker">
+        @for (category of sizeCategories; track category.key) {
+          @let open = openSizeCategory() === category.key;
+          <li>
+            <button
+              type="button"
+              class="size-toggle"
+              [attr.aria-expanded]="open"
+              [attr.aria-controls]="'sizes-' + category.key"
+              (click)="toggleSizeCategory(category.key)">
+              <span class="size-label">{{ category.label }}</span>
+              <span class="size-chosen" [class.empty]="!sizesDraft[category.key]?.length">{{ sizesDraft[category.key]?.join(', ') || 'Choisir' }}</span>
+              <span class="size-chevron" aria-hidden="true">▾</span>
+            </button>
+            @if (open) {
+              <div class="year-buttons size-options" [id]="'sizes-' + category.key">
+                @for (size of category.options; track size) {
+                  <button
+                    type="button"
+                    class="btn-year"
+                    [class.active]="isSizeSelected(category.key, size)"
+                    [attr.aria-pressed]="isSizeSelected(category.key, size)"
+                    (click)="toggleSize(category.key, size)">
+                    {{ size }}
+                  </button>
+                }
+              </div>
             }
-          </div>
-        </div>
-      }
+          </li>
+        }
+      </ul>
       <div class="form-group">
         <label for="profile-notes">Précisions</label>
         <textarea
@@ -249,6 +266,17 @@
               <span>📸</span>
               <p>Aucune image</p>
             </div>
+          }
+          @if (siteIcon(gift); as icon) {
+            <!-- Logo du site marchand ; caché s'il ne se charge pas -->
+            <img
+              class="site-icon"
+              loading="lazy"
+              referrerpolicy="no-referrer"
+              [src]="icon"
+              [title]="siteName(gift)"
+              alt=""
+              (error)="$any($event.target).hidden = true">
           }
         </div>
 
