@@ -94,6 +94,11 @@ function rpc(name, args, user) {
       return hidden ? [] : db.advances.filter((a) => giftIds.has(a.gift_id)).map((a) => ({ ...a, is_mine: a.advancer_name === me?.name }));
     case 'set_purchase_reveal_on':
       return null;
+    case 'get_pot_splits':
+      // Jamais pour le titulaire de la liste ; aucune cagnotte à parts égales dans les données de test
+      return [];
+    case 'set_pot_split':
+      return null;
     case 'change_my_purchase':
       return Math.max(args.p_delta, 0);
     case 'get_gift_purchases':

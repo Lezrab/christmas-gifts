@@ -64,7 +64,7 @@
                 @if (iOwe(p); as due) {
                   <small class="due">À rembourser à {{ p.advancer_name }} : {{ euros(due) }}</small>
                 }
-                @if (p.is_purchased && p.reveal_on && p.reveal_on < today) {
+                @if (p.is_purchased && p.reveal_on && p.reveal_on <= revealedUntil) {
                   <small>🎁 Révélé à {{ p.member_name }} le {{ longDate(p.reveal_on) }}.</small>
                 } @else if (p.is_purchased && p.reveal_on && !p.purchase_id) {
                   <small>🎁 Offert le {{ longDate(p.reveal_on) }}.</small>

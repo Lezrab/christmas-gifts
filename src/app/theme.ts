@@ -107,6 +107,29 @@ export function nextOccasion(today: string, birthday?: string | null): string {
   return `${soonest.getFullYear()}-${pad(soonest.getMonth() + 1)}-${pad(soonest.getDate())}`;
 }
 
+// Un cadeau est révélé à son destinataire le jour de sa date de remise, à partir de 20 h (heure de Paris).
+// Renvoie le dernier jour déjà révélé (AAAA-MM-JJ) : aujourd'hui à partir de 20 h, sinon la veille.
+// La base fait le même calcul (reveal_today, 20270103_revelation_20h.sql).
+export const REVEAL_HOUR = 20;
+
+export function revealedUntil(now = new Date()): string {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Paris',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(now)
+      .map((p) => [p.type, p.value]),
+  );
+  const day = new Date(Date.UTC(Number(parts['year']), Number(parts['month']) - 1, Number(parts['day'])));
+  if (Number(parts['hour']) < REVEAL_HOUR) day.setUTCDate(day.getUTCDate() - 1);
+  return day.toISOString().slice(0, 10);
+}
+
 // --- Dates des fêtes ---
 
 // Dimanche de Pâques (algorithme de Meeus / Jones / Butcher, calendrier grégorien)

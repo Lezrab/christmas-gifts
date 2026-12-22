@@ -243,8 +243,12 @@
             }
             @if (showStatus() && revealDatesLabel(gift); as days) {
               <!-- Jour où c'est offert (jamais sur sa propre liste) -->
-              <div class="badge reveal-badge" [title]="memberName() + ' le découvre dans sa liste ce jour-là'">
-                <span>🎁</span> Offert le {{ days }}
+              <!-- Juste la date : vaut pour le passé comme pour l'avenir -->
+              <div
+                class="badge reveal-badge"
+                [title]="memberName() + ' le découvre dans sa liste ce jour-là, à 20 h'"
+                [attr.aria-label]="'Offert le ' + days">
+                <span aria-hidden="true">🎁</span> {{ days }}
               </div>
             }
           </div>
@@ -474,6 +478,17 @@
       </div>
     </div>
 
+    <!-- Répartition d'une éventuelle cagnotte : jamais sur sa propre liste -->
+    @if (showPotChoice()) {
+      <div class="form-group">
+        <label for="gift-split">👥 Cadeau à plusieurs</label>
+        <select id="gift-split" [(ngModel)]="splitDraft">
+          <option [ngValue]="false">Montant libre (chacun choisit sa participation)</option>
+          <option [ngValue]="true">À parts égales (le prix est partagé)</option>
+        </select>
+      </div>
+    }
+
     <!-- Date de remise de ses achats : seulement une idée achetée, jamais sur sa propre liste -->
     @for (lot of editableLots(); track lot.id) {
       <div class="form-group">
@@ -592,7 +607,7 @@
                         (click)="changeMyPurchase(gift, -lot.units)">×</button>
                     }
                   </div>
-                  @if (lot.can_change && lot.reveal_on >= today) {
+                  @if (lot.can_change && lot.reveal_on > revealedUntil) {
                     <div class="reveal-field">
                       <span aria-hidden="true">🎁 offert le</span>
                       <input
@@ -612,7 +627,7 @@
                     </div>
                   } @else {
                     <small class="lot-date">
-                      🎁 {{ lot.reveal_on < today ? 'offert le' : 'sera offert le' }} {{ revealLongDate(lot.reveal_on) }}
+                      🎁 {{ lot.reveal_on <= revealedUntil ? 'offert le' : 'sera offert le' }} {{ revealLongDate(lot.reveal_on) }}
                       @if (!lot.reveal_chosen) {
                         ({{ revealOccasion(lot) }})
                       }
@@ -654,6 +669,30 @@
 
       <div class="detail-item full-width">
         <span class="detail-label">👥 Participations</span>
+        <!-- Répartition : à parts égales (la base calcule la part de chacun) ou montant libre -->
+        <div class="pot-split" role="group" aria-label="Répartition de la cagnotte">
+          <button
+            type="button"
+            [class.active]="isEqualSplit(gift.id)"
+            [attr.aria-pressed]="isEqualSplit(gift.id)"
+            [disabled]="isSavingPot()"
+            (click)="setPotSplit(gift, true)">À parts égales</button>
+          <button
+            type="button"
+            [class.active]="!isEqualSplit(gift.id)"
+            [attr.aria-pressed]="!isEqualSplit(gift.id)"
+            [disabled]="isSavingPot()"
+            (click)="setPotSplit(gift, false)">Montant libre</button>
+        </div>
+        @if (isEqualSplit(gift.id)) {
+          <p class="pot-split-hint">
+            @if (potGoal(gift)) {
+              Le prix est partagé entre les participants{{ equalShare(gift) ? ' : ' + euros(equalShare(gift)!) + ' chacun' + (myContribution(gift.id) ? '' : ' en comptant ta part') : '' }}.
+            } @else {
+              Indique un prix à l'idée pour calculer la part de chacun.
+            }
+          </p>
+        }
         @if (contributionsFor(gift.id).length === 0) {
           <p class="no-comments">Personne ne participe encore. Un cadeau à plusieurs ?</p>
         } @else {
@@ -721,6 +760,7 @@
                 }
               </datalist>
             }
+            @if (!isEqualSplit(draft.giftId)) {
             <div class="input-suffix">
               <input
                 name="potAmount"
@@ -733,6 +773,7 @@
                 aria-label="Montant de sa participation en euros">
               <span aria-hidden="true">€</span>
             </div>
+            }
             <label>
               <input name="potReimbursed" type="checkbox" [(ngModel)]="draft.reimbursed">
               Déjà remboursé
@@ -787,16 +828,20 @@
         }
 
         <div class="contribution-form">
-          <input
-            type="number"
-            min="1"
-            step="1"
-            [(ngModel)]="contributionAmountDraft"
-            [placeholder]="myContribution(gift.id)?.amount ? 'Montant (' + myContribution(gift.id)!.amount + ' €)' : 'Montant (facultatif)'"
-            aria-label="Montant de ma participation en euros">
-          <button class="btn-save" (click)="contribute(gift)">
-            {{ myContribution(gift.id) ? 'Modifier' : 'Je participe' }}
-          </button>
+          @if (!isEqualSplit(gift.id)) {
+            <input
+              type="number"
+              min="1"
+              step="1"
+              [(ngModel)]="contributionAmountDraft"
+              [placeholder]="myContribution(gift.id)?.amount ? 'Montant (' + myContribution(gift.id)!.amount + ' €)' : 'Montant (facultatif)'"
+              aria-label="Montant de ma participation en euros">
+            <button class="btn-save" (click)="contribute(gift)">
+              {{ myContribution(gift.id) ? 'Modifier' : 'Je participe' }}
+            </button>
+          } @else if (!myContribution(gift.id)) {
+            <button class="btn-save" (click)="contribute(gift)">Je participe</button>
+          }
           @if (myContribution(gift.id)) {
             <button class="btn-cancel" (click)="withdrawContribution(gift)">Retirer</button>
           }

@@ -3,7 +3,18 @@ import {
   isBirthdaySoon,
   nextOccasion,
   resolveTheme,
+  revealedUntil,
 } from './theme';
+
+describe('révélation à 20 h (heure de Paris)', () => {
+  it('le jour même à partir de 20 h, sinon la veille', () => {
+    expect(revealedUntil(new Date('2026-12-25T18:59:00Z'))).toBe('2026-12-24'); // 19 h 59 à Paris
+    expect(revealedUntil(new Date('2026-12-25T19:00:00Z'))).toBe('2026-12-25'); // 20 h à Paris
+    expect(revealedUntil(new Date('2026-12-25T23:30:00Z'))).toBe('2026-12-25'); // 0 h 30 le 26 à Paris : le 25 reste révélé
+    expect(revealedUntil(new Date('2027-01-01T10:00:00Z'))).toBe('2026-12-31'); // Passage d'année
+    expect(revealedUntil(new Date('2027-07-14T18:00:00Z'))).toBe('2027-07-14'); // Heure d'été : 20 h à Paris
+  });
+});
 
 describe('date de remise habituelle', () => {
   it('le prochain Noël ou anniversaire, le plus proche', () => {

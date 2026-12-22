@@ -81,6 +81,8 @@ describe('MemberListComponent', () => {
       deleteGift: vi.fn().mockResolvedValue(null),
       getContributions: vi.fn().mockResolvedValue([]),
       getAdvances: vi.fn().mockResolvedValue([]),
+      getPotSplits: vi.fn().mockResolvedValue([]),
+      setPotSplit: vi.fn().mockResolvedValue(undefined),
       setAdvance: vi.fn().mockResolvedValue(undefined),
       setReimbursed: vi.fn().mockResolvedValue(undefined),
       saveContribution: vi.fn().mockResolvedValue(undefined),
@@ -269,6 +271,7 @@ describe('MemberListComponent', () => {
 
     expect(supabaseMock['addGift']).toHaveBeenCalledWith(
       expect.objectContaining({ title: 'Chaussettes', member_id: 'member-1' }),
+      false,
     );
     expect(supabaseMock['updateGift']).not.toHaveBeenCalled();
   });
@@ -328,6 +331,10 @@ describe('MemberListComponent', () => {
       expect(component.contributionsFor('g1')).toHaveLength(2);
       expect(component.contributionTotal('g1')).toBe(50);
 
+      // La cagnotte est relue (à parts égales, la part des autres change)
+      supabaseMock['getContributions'].mockResolvedValue([
+        contribution({ contributor_name: 'Zoé', amount: 30, is_mine: false }),
+      ]);
       await component.withdrawContribution(gifts[0]);
 
       expect(supabaseMock['withdrawContribution']).toHaveBeenCalledWith('g1');
@@ -685,7 +692,7 @@ describe('MemberListComponent', () => {
 
     await component.saveGift();
 
-    expect(supabaseMock['addGift']).toHaveBeenCalledWith(expect.objectContaining({ quantity: 99 }));
+    expect(supabaseMock['addGift']).toHaveBeenCalledWith(expect.objectContaining({ quantity: 99 }), false);
   });
 
   describe('aperçu automatique du lien', () => {
@@ -973,6 +980,59 @@ describe('MemberListComponent', () => {
     await component.emptyTrash();
     expect(component.deletedGifts()).toEqual([gifts[0]]);
     expect(TestBed.inject(Toast).messages().at(-1)?.text).toMatch(/déjà acheté ou avec une cagnotte/);
+  });
+
+  describe('cagnotte à parts égales ou à montant libre', () => {
+    it('change la répartition puis relit la cagnotte (parts recalculées par la base)', async () => {
+      supabaseMock['getPotSplits'].mockResolvedValue(['g1']);
+      await component.setPotSplit(gifts[0], true);
+      expect(supabaseMock['setPotSplit']).toHaveBeenCalledWith('g1', true);
+      expect(supabaseMock['getContributions']).toHaveBeenCalled();
+      expect(component.isEqualSplit('g1')).toBe(true);
+
+      // Déjà à parts égales : rien à envoyer
+      supabaseMock['setPotSplit'].mockClear();
+      await component.setPotSplit(gifts[0], true);
+      expect(supabaseMock['setPotSplit']).not.toHaveBeenCalled();
+    });
+
+    it('annonce la part de chacun, en comptant la sienne', () => {
+      const gift = { ...gifts[0], price: 60, quantity: 1 };
+      component.contributions.set([
+        { id: 'c1', gift_id: 'g1', contributor_name: 'Zoé', amount: 60, created_at: '', is_mine: false },
+      ]);
+      expect(component.equalShare(gift)).toBe(30); // Zoé + moi
+      expect(component.equalShare({ ...gift, price: undefined })).toBeNull();
+    });
+
+    it('se choisit dès l’ajout d’une idée sur la liste d’un autre', async () => {
+      vi.spyOn(component, 'showPotChoice').mockReturnValue(true);
+      supabaseMock['addGift'].mockResolvedValue('nouvelle');
+      component.openGiftModal();
+      component.newGift.title = 'Vélo';
+      component.splitDraft = true;
+      await component.saveGift();
+      expect(supabaseMock['addGift']).toHaveBeenCalledWith(expect.objectContaining({ title: 'Vélo' }), true);
+      expect(supabaseMock['setPotSplit']).toHaveBeenCalledWith('nouvelle', true);
+    });
+
+    it('montant libre à l’ajout : rien de plus n’est envoyé', async () => {
+      vi.spyOn(component, 'showPotChoice').mockReturnValue(true);
+      component.openGiftModal();
+      component.newGift.title = 'Vélo';
+      await component.saveGift();
+      expect(supabaseMock['addGift']).toHaveBeenCalledWith(expect.anything(), false);
+      expect(supabaseMock['setPotSplit']).not.toHaveBeenCalled();
+    });
+
+    it('se change aussi dans la fenêtre « Modifier »', async () => {
+      vi.spyOn(component, 'showPotChoice').mockReturnValue(true);
+      component.openGiftUpdateModal(gifts[0]);
+      expect(component.splitDraft).toBe(false);
+      component.splitDraft = true;
+      await component.saveGift();
+      expect(supabaseMock['setPotSplit']).toHaveBeenCalledWith('g1', true);
+    });
   });
 
   it('marqué comme acheté : le message propose de choisir la date, qui ouvre les détails', async () => {

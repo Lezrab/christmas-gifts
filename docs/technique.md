@@ -112,6 +112,7 @@ docs/                 cette documentation (ignorée par Git)
 | `gift_purchases` | Achats par exemplaires : idée, acheteur (`user_id` ou `buyer_name`), `units`, `reveal_on` |
 | `gift_contributions` | Cagnotte : idée, participant (`user_id` ou `contributor_name`), montant, `is_reimbursed`, `added_by` |
 | `gift_advances` | Qui avance l'argent d'une idée |
+| `gift_pot_splits` | Idées dont la cagnotte est à parts égales (aucun droit client) |
 | `gift_comments` | Commentaires (auteur imposé par la base) |
 | `gift_events` | Historique de toutes les actions (`action`, `actor_name`, `details` JSON) |
 | `groups`, `profile_groups` | Groupes et appartenance (rôle `member` ou `admin`) |
@@ -172,6 +173,9 @@ les boutiques). Envoi réservé aux comptes associés à un profil, 5 Mo, images
   renvoie ses exemplaires, note `units_purchased` / `units_returned` dans l'historique.
 - `set_purchase_reveal_on(p_id, p_reveal_on)` : de aujourd'hui à +730 jours ; acheteur, participant, avanceur
   ou super-admin, jamais le titulaire. `null` = date habituelle.
+- Révélation : un achat est révélé quand sa date effective est ≤ `reveal_today()`, le dernier jour déjà révélé
+  (heure de Paris moins 20 h : le jour même à partir de 20 h). Côté site : `revealedUntil()` dans `theme.ts`.
+  Un achat révélé n'accepte plus de changement de date.
 - Date effective : `gift_reveal_on(reveal_on, purchased_at, birthday)` = la date choisie, sinon le prochain Noël ou
   anniversaire après l'achat. Le site fait le même calcul pour préremplir le formulaire (`nextOccasion` dans `theme.ts`).
 - `get_my_purchases` : coût réel, montants dus, achat et date de chacun.
@@ -180,7 +184,9 @@ les boutiques). Envoi réservé aux comptes associés à un profil, 5 Mo, images
 
 `save_contribution` (ajout ou modification, pour soi ou pour un autre : membre ou simple prénom),
 `remove_contribution`, `set_reimbursed`, `contribute_to_gift` / `withdraw_contribution` (pour soi),
-`set_advance`. Une participation ajoutée pour un autre est notée avec `details.contributor` dans l'historique.
+`set_advance`, `set_pot_split` / `get_pot_splits` (répartition). À parts égales, `contribution_amount(c)` calcule
+la part de chacun à la lecture (`pot_goal` divisé par le nombre de participants, centimes restants aux premiers
+inscrits) : `get_contributions` et `get_my_purchases` la renvoient à la place du montant saisi. Une participation ajoutée pour un autre est notée avec `details.contributor` dans l'historique.
 
 ### 4.6 Migrations
 

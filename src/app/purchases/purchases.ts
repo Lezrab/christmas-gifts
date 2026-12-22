@@ -3,6 +3,7 @@ import { RouterLink } from '@angular/router';
 import { euros, iOwe, myCost, owedToMe, Purchase } from '../models/purchase/purchase';
 import { Supabase } from '../services/supabase';
 import { Toast } from '../services/toast';
+import { revealedUntil } from '../theme';
 
 interface PurchaseGroup {
   title: string;
@@ -60,6 +61,8 @@ export class PurchasesComponent implements OnInit {
 
   // Aujourd'hui en heure de Paris, au format des champs date (AAAA-MM-JJ), comme la base
   readonly today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+  // Dernier jour déjà révélé (le jour même à partir de 20 h)
+  readonly revealedUntil = revealedUntil();
   savingReveal = signal<string | null>(null);
 
   // Date habituelle : Noël, sinon l'anniversaire du destinataire

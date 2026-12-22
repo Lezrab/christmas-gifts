@@ -16,7 +16,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EditableGiftFields, GiftPurchaseLot, Supabase } from '../services/supabase';
 import { Gift, GiftAdvance, GiftContribution, ReceivedGift } from '../models/gift/gift';
 import { ThemeService } from '../services/theme';
-import { isBirthdaySoon, nextOccasion } from '../theme';
+import { isBirthdaySoon, nextOccasion, revealedUntil } from '../theme';
 import { GiftComment } from '../models/gift-comment/gift-comment';
 import { FormsModule } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
@@ -98,6 +98,8 @@ export class MemberListComponent implements OnInit {
   // Participations (cagnotte) : visibles comme les statuts, jamais sur sa propre liste
   contributions = signal<GiftContribution[]>([]);
   advances = signal<GiftAdvance[]>([]);
+  // Idées dont la cagnotte est à parts égales (les autres : montant libre)
+  potSplits = signal<Set<string>>(new Set());
   isSavingPot = signal(false); // Enregistrement en cours (avance ou remboursement)
   protected readonly euros = euros;
   contributionAmountDraft: number | null = null;
@@ -305,10 +307,12 @@ export class MemberListComponent implements OnInit {
         this.contributions.set(contributions);
         this.advances.set(advances);
         void this.loadLots();
+        void this.loadPotSplits();
       } else {
         this.contributions.set([]);
         this.advances.set([]);
         this.lots.set([]);
+        this.potSplits.set(new Set());
         this.isSubscribed.set(null);
       }
 
@@ -404,6 +408,7 @@ export class MemberListComponent implements OnInit {
       image_url: '',
       quantity: 1,
     };
+    this.splitDraft = false;
     this.lastPreviewedUrl = '';
     this.previewFilled.set(false);
     this.giftModal.nativeElement.showModal();
@@ -413,7 +418,14 @@ export class MemberListComponent implements OnInit {
   // (jamais sur sa propre liste : les achats n'y sont pas chargés)
   editableLots(): GiftPurchaseLot[] {
     if (!this.newGift.id || !this.showStatus()) return [];
-    return this.lotsFor(this.newGift.id).filter((l) => l.can_change);
+    return this.lotsFor(this.newGift.id).filter((l) => l.can_change && l.reveal_on > this.revealedUntil);
+  }
+
+  // Répartition de la cagnotte choisie dans la fenêtre d'ajout / modification (liste d'un autre seulement)
+  splitDraft = false;
+
+  showPotChoice(): boolean {
+    return this.showStatus() && !this.isOwnList();
   }
 
   // Dates de remise saisies dans la fenêtre « Modifier », par achat ; enregistrées avec « Modifier »
@@ -422,6 +434,7 @@ export class MemberListComponent implements OnInit {
   openGiftUpdateModal(gift: Gift) {
     this.newGift = { ...gift };
     this.revealEdits = {};
+    this.splitDraft = this.isEqualSplit(gift.id);
     // Lien déjà enregistré : pas de nouvel aperçu tant qu'on ne le change pas
     this.lastPreviewedUrl = gift.url?.trim() ?? '';
     this.giftError.set('');
@@ -631,9 +644,14 @@ export class MemberListComponent implements OnInit {
           await this.supabaseSvc.setPurchaseRevealOn(l.id, this.revealEdits[l.id]);
         }
         if (revealChanges.length) await this.loadLots();
+        if (this.showPotChoice() && this.splitDraft !== this.isEqualSplit(this.newGift.id)) {
+          await this.supabaseSvc.setPotSplit(this.newGift.id, this.splitDraft);
+        }
       } else {
-        // AJOUT
-        await this.supabaseSvc.addGift({ ...giftData, member_id: this.memberId });
+        // AJOUT (à parts égales : il faut l'identifiant de l'idée créée)
+        const split = this.showPotChoice() && this.splitDraft;
+        const id = await this.supabaseSvc.addGift({ ...giftData, member_id: this.memberId }, split);
+        if (split && id) await this.supabaseSvc.setPotSplit(id, true);
       }
       this.closeGiftModal();
       await this.loadMemberData(); // Rafraîchit la liste dans tous les cas
@@ -993,6 +1011,8 @@ export class MemberListComponent implements OnInit {
   unitsDraft = 1; // Exemplaires à acheter (détails d'une idée en plusieurs exemplaires)
   // Aujourd'hui en heure de Paris (AAAA-MM-JJ), comme la base
   readonly today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+  // Dernier jour déjà révélé au destinataire (le jour même à partir de 20 h) : sa date ne se change plus
+  readonly revealedUntil = revealedUntil();
 
   private async loadLots() {
     const memberId = this.memberId;
@@ -1140,6 +1160,37 @@ export class MemberListComponent implements OnInit {
     if (!saved) checkbox.checked = !reimbursed;
   }
 
+  // --- Répartition de la cagnotte : à parts égales (calculées par la base) ou montant libre ---
+
+  private async loadPotSplits() {
+    const memberId = this.memberId;
+    try {
+      const ids = await this.supabaseSvc.getPotSplits(memberId);
+      if (memberId === this.memberId) this.potSplits.set(new Set(ids));
+    } catch (err) {
+      console.error(err); // Migration SQL pas encore passée : tout reste en montant libre
+    }
+  }
+
+  isEqualSplit(giftId: string | undefined): boolean {
+    return !!giftId && this.potSplits().has(giftId);
+  }
+
+  async setPotSplit(gift: Gift, equal: boolean) {
+    if (!gift.id || equal === this.isEqualSplit(gift.id)) return;
+    await this.savePot(
+      () => this.supabaseSvc.setPotSplit(gift.id!, equal),
+      equal ? 'Cagnotte à parts égales' : 'Cagnotte à montant libre',
+    );
+  }
+
+  // Part de chacun à parts égales (null : prix inconnu, ou personne ne participe encore)
+  equalShare(gift: Gift): number | null {
+    const goal = this.potGoal(gift);
+    const count = this.contributionsFor(gift.id).length;
+    return goal ? Math.round((goal / (count + (this.myContribution(gift.id) ? 0 : 1))) * 100) / 100 : null;
+  }
+
   // Le remboursement n'a pas de sens pour qui avance l'argent : c'est lui qu'on rembourse
   canBeReimbursed(gift: Gift, c: GiftContribution): boolean {
     const advance = this.advanceFor(gift.id);
@@ -1241,6 +1292,7 @@ export class MemberListComponent implements OnInit {
     const [contributions, advances] = await Promise.all([
       this.supabaseSvc.getContributions(this.memberId),
       this.supabaseSvc.getAdvances(this.memberId),
+      this.loadPotSplits(),
     ]);
     this.contributions.set(contributions);
     this.advances.set(advances);
@@ -1271,9 +1323,8 @@ export class MemberListComponent implements OnInit {
     if (!gift.id) return;
     try {
       await this.supabaseSvc.withdrawContribution(gift.id);
-      this.contributions.update((list) =>
-        list.filter((c) => !(c.gift_id === gift.id && c.is_mine)),
-      );
+      // Relu plutôt que retiré localement : à parts égales, la part des autres change
+      this.contributions.set(await this.supabaseSvc.getContributions(this.memberId));
       this.toastSvc.show('Participation retirée');
     } catch (err) {
       console.error(err);

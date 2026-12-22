@@ -410,10 +410,16 @@ export class Supabase {
     return (data as unknown as Gift[]) || [];
   }
 
-  async addGift(gift: EditableGiftFields & { member_id: string }): Promise<void> {
-    const { error } = await this.supabase.from('gifts').insert([gift]);
-
+  // withId : renvoie l'identifiant de l'idée créée (seulement sur la liste d'un autre, que l'on peut relire)
+  async addGift(gift: EditableGiftFields & { member_id: string }, withId = false): Promise<string | null> {
+    if (!withId) {
+      const { error } = await this.supabase.from('gifts').insert([gift]);
+      if (error) throw error;
+      return null;
+    }
+    const { data, error } = await this.supabase.from('gifts').insert([gift]).select('id');
     if (error) throw error;
+    return (data as { id: string }[] | null)?.[0]?.id ?? null;
   }
 
   // Suppression douce : le cadeau part à la corbeille au lieu d'être supprimé
@@ -532,6 +538,18 @@ export class Supabase {
 
   async withdrawContribution(giftId: string) {
     const { error } = await this.supabase.rpc('withdraw_contribution', { p_gift_id: giftId });
+    if (error) throw error;
+  }
+
+  // Idées dont la cagnotte est à parts égales (les autres : montant libre)
+  async getPotSplits(memberId: string): Promise<string[]> {
+    const { data, error } = await this.supabase.rpc('get_pot_splits', { p_member_id: memberId });
+    if (error) throw error;
+    return (data as string[] | null) ?? [];
+  }
+
+  async setPotSplit(giftId: string, equal: boolean) {
+    const { error } = await this.supabase.rpc('set_pot_split', { p_gift_id: giftId, p_equal: equal });
     if (error) throw error;
   }
 

@@ -101,10 +101,11 @@ Pour une idée en plusieurs exemplaires (ex. 3 verres), chacun en prend quelques
 
 ### 6.3 La date de remise
 
-C'est le jour où le cadeau est offert, donc celui où son destinataire le découvre.
+C'est le jour où le cadeau est offert, donc celui où son destinataire le découvre, **à partir de 20 h**
+(heure de Paris). Une fois révélé, la date d'un achat ne se change plus.
 
 - Par défaut : le **prochain Noël ou anniversaire**, le plus proche (date « habituelle »).
-- Elle s'affiche sur la carte (« 🎁 Offert le 25 déc. », toutes les dates si plusieurs achats).
+- Elle s'affiche sur la carte (« 🎁 25 déc. », toutes les dates si plusieurs achats).
 - Elle se choisit au moment de l'achat et se change ensuite : dans les détails (🛒 Achats), dans la fenêtre
   « Modifier » de l'idée, ou dans « Mes achats ». À l'ajout d'une idée, il n'y en a pas : elle n'est pas encore achetée.
   « Date habituelle » revient au calcul par défaut. Pas de date passée, pas plus de deux ans à l'avance.
@@ -122,7 +123,13 @@ C'est le jour où le cadeau est offert, donc celui où son destinataire le déco
 
 ## 7. Cadeau à plusieurs (cagnotte)
 
-Dans les détails d'une idée :
+Dans les détails d'une idée (et dès l'ajout ou la modification d'une idée sur la liste de quelqu'un d'autre) :
+
+- **Répartition**, au choix :
+  - **Montant libre** (par défaut) : chacun indique sa participation ;
+  - **À parts égales** : le prix est partagé entre les participants, au centime près. Les parts se recalculent
+    quand quelqu'un rejoint ou quitte la cagnotte. Les montants libres déjà saisis sont gardés et reviennent si
+    on repasse en montant libre.
 
 - **Je participe** : on indique son montant (modifiable, ou « Retirer »).
 - **+ Ajouter un participant** : n'importe qui du groupe ajoute quelqu'un d'autre, un membre (il retrouvera

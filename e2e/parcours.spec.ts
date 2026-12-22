@@ -718,7 +718,7 @@ test('idée en plusieurs exemplaires : chacun en achète quelques-uns, avec sa d
   const card = page.locator('.gift-card', { hasText: 'très long titre' });
   const button = card.getByRole('button', { name: '1 sur 2 achetés' });
   await expect(button).toBeVisible();
-  await expect(card.locator('.reveal-badge')).toHaveText(/Offert le 30 déc\./); // Visible dès la carte
+  await expect(card.locator('.reveal-badge')).toHaveText(/30 déc\./); // Visible dès la carte
 
   // La carte ouvre les détails : on choisit combien
   await button.click();
@@ -744,7 +744,7 @@ test('idée en plusieurs exemplaires : chacun en achète quelques-uns, avec sa d
 test('la carte et la fenêtre « Modifier » montrent le jour où c’est offert', async ({ page, openAs }) => {
   await openAs('membre', '/list/p-hugo');
   const card = page.locator('.gift-card', { hasText: 'Tasse' });
-  await expect(card.locator('.reveal-badge')).toHaveText(/Offert le 25 déc\./);
+  await expect(card.locator('.reveal-badge')).toHaveText(/25 déc\./);
 
   await card.getByRole('button', { name: 'Modifier le cadeau' }).click();
   const dialog = page.locator('dialog[open]');
@@ -758,6 +758,22 @@ test('la carte et la fenêtre « Modifier » montrent le jour où c’est offert
   expect((await saved).postDataJSON()).toEqual({ p_id: 'l-tasse', p_reveal_on: '2026-12-30' });
 });
 
+test('cagnotte : à parts égales ou montant libre, dans les détails et à l’ajout', async ({ page, openAs }) => {
+  await openAs('membre', '/list/p-hugo');
+  await page.getByRole('button', { name: 'Casque de vélo' }).click();
+  const dialog = page.locator('dialog[open]');
+  await expect(dialog.getByRole('button', { name: 'Montant libre' })).toHaveAttribute('aria-pressed', 'true');
+
+  const saved = page.waitForRequest(/rpc\/set_pot_split/);
+  await dialog.getByRole('button', { name: 'À parts égales' }).click();
+  expect((await saved).postDataJSON()).toEqual({ p_gift_id: 'c-velo', p_equal: true });
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+
+  // Proposé aussi à l'ajout d'une idée
+  await page.getByRole('button', { name: 'Ajouter une idée' }).click();
+  await expect(page.locator('dialog[open]').getByLabel('👥 Cadeau à plusieurs')).toBeVisible();
+});
+
 test('sur sa propre liste, aucune date de remise (même pour un cadeau acheté)', async ({ page, openAs }) => {
   await openAs('membre', '/list/p-lucie');
   const plaid = page.locator('.gift-card', { hasText: 'Plaid' });
@@ -769,6 +785,7 @@ test('sur sa propre liste, aucune date de remise (même pour un cadeau acheté)'
 
   await plaid.getByRole('button', { name: 'Modifier le cadeau' }).click();
   await expect(page.locator('dialog[open]').getByLabel(/Offert le/)).toHaveCount(0);
+  await expect(page.locator('dialog[open]').getByLabel(/Cadeau à plusieurs/)).toHaveCount(0); // Ni la cagnotte
 });
 
 test('mes achats : choisir le jour où le cadeau est offert (révélé ce jour-là)', async ({ page, openAs }) => {
