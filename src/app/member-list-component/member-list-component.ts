@@ -116,6 +116,10 @@ export class MemberListComponent implements OnInit {
     for (const c of this.contributions()) {
       map.set(c.gift_id, [...(map.get(c.gift_id) ?? []), c]);
     }
+    // Sa propre participation en tête, les autres dans l'ordre d'arrivée
+    for (const [giftId, list] of map) {
+      map.set(giftId, [...list.filter((c) => c.is_mine), ...list.filter((c) => !c.is_mine)]);
+    }
     return map;
   });
 

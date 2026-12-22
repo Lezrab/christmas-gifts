@@ -386,6 +386,15 @@ describe('MemberListComponent', () => {
       expect(box.checked).toBe(false);
     });
 
+    it('sa propre participation est en tête, les autres dans l’ordre d’arrivée', () => {
+      component.contributions.set([
+        contribution({ id: 'a', contributor_name: 'Zoé' }),
+        contribution({ id: 'b', contributor_name: 'Léo' }),
+        contribution({ id: 'c', contributor_name: 'Moi', is_mine: true }),
+      ]);
+      expect(component.contributionsFor('g1').map((c) => c.id)).toEqual(['c', 'a', 'b']);
+    });
+
     it('additionne au centime : 105 € en 9 parts égales font bien 105 €', () => {
       const gift = { ...gifts[0], price: 105 };
       component.contributions.set(
