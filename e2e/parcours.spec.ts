@@ -575,6 +575,14 @@ test.describe('Historique (admin)', () => {
     await expect(items).toHaveCount(1);
   });
 
+  test('filtre par auteur : toutes les actions de la personne', async ({ page, openAs }) => {
+    await openAs('admin', '/history');
+    await page.getByLabel('Filtrer par auteur').selectOption({ label: 'Fait par Hugo' });
+    const authors = page.locator('.history-item p > strong:first-child');
+    await expect(authors).toHaveCount(39); // 1 sur 3, moins le mail du système
+    await expect(authors.filter({ hasNotText: 'Hugo' })).toHaveCount(0);
+  });
+
   test('charge la suite par pages de 50', async ({ page, openAs }) => {
     await openAs('admin', '/history');
     const items = page.locator('.history-item');
@@ -589,7 +597,7 @@ test.describe('Historique (admin)', () => {
 
   test('les filtres portent sur tout l’historique', async ({ page, openAs }) => {
     await openAs('admin', '/history');
-    await page.getByLabel('Filtrer par liste').selectOption('Hugo');
+    await page.getByLabel('Filtrer par liste').selectOption({ label: 'Liste de Hugo' });
     const items = page.locator('.history-item');
     await expect(items.filter({ hasText: 'Lucie' }).filter({ hasText: 'liste de Lucie' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Charger plus' }).click();
@@ -874,6 +882,20 @@ test('mes achats : choisir le jour où le cadeau est offert (révélé ce jour-l
   await expect(echarpe).toContainText('Révélé à Camille le 25 décembre 2025');
   await expect(echarpe.locator('input[type="date"]')).toHaveCount(0);
   await expect(page.locator('.purchase-list li', { hasText: 'très long titre' }).locator('input[type="date"]')).toHaveCount(0);
+});
+
+test('défiler à la molette ne change pas un prix saisi', async ({ page, openAs }, { project }) => {
+  test.skip(project.name === 'android' || project.name === 'iphone', 'Pas de molette sur téléphone');
+  await openAs('membre', '/list/p-hugo');
+  await page.getByRole('button', { name: 'Ajouter une idée' }).click();
+  const price = page.getByLabel('Prix', { exact: true });
+  await price.fill('18.90');
+  await price.hover();
+  for (let i = 0; i < 5; i++) {
+    await page.mouse.wheel(0, 100);
+    await page.waitForTimeout(100); // Un cran à la fois, comme à la main
+  }
+  expect(Number(await price.inputValue())).toBe(18.9);
 });
 
 test('infos utiles : les tailles se choisissent catégorie par catégorie', async ({ page, openAs }) => {

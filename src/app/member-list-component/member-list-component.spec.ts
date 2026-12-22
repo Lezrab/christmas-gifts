@@ -304,6 +304,19 @@ describe('MemberListComponent', () => {
     expect(component.gifts().map((g) => g.title)).toEqual(['Appareil photo', 'Zebre en peluche']);
   });
 
+  it('affiche les prix avec leurs centimes : 8.9 → 8,90 €, et 45 → 45 €', async () => {
+    supabaseMock['getGiftsByMember'].mockResolvedValue([
+      { ...gifts[0], price: 8.9 },
+      { ...gifts[1], price: 45 },
+    ]);
+    await component.loadMemberData();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const prices = [...el.querySelectorAll('.price-tag')].map((p) => p.textContent?.replace(/\s/g, ' '));
+    expect(prices).toEqual(['45 €', '8,90 €']); // Favori d'abord
+  });
+
   it('moves a gift to the end of the list once marked as purchased, even if it is a favorite', async () => {
     const event = new Event('click');
 

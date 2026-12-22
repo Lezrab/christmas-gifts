@@ -115,7 +115,7 @@ docs/                 cette documentation (ignorée par Git)
 | `gift_advances` | Qui avance l'argent d'une idée |
 | `gift_pot_splits` | Idées dont la cagnotte est à parts égales (aucun droit client) |
 | `gift_comments` | Commentaires (auteur imposé par la base) |
-| `gift_events` | Historique de toutes les actions (`action`, `actor_name`, `details` JSON) |
+| `gift_events` | Historique de toutes les actions (`action`, `actor_name`, `details` JSON). `actor_name` est le nom du moment : la lecture (`visible_gift_events`) le remplace par le profil actuel du compte (`user_id`) |
 | `groups`, `profile_groups` | Groupes et appartenance (rôle `member` ou `admin`) |
 | `admins` | Super-admins |
 | `profile_claims` | Demandes d'association compte ↔ profil |

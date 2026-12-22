@@ -34,7 +34,9 @@ const LINES = {
     `💬 <strong>${actor}</strong> a commenté « ${gift} » : <em style="white-space:pre-wrap">${content}</em>`,
 };
 
-const euros = (n) => `${Number(n).toLocaleString('fr-FR')} €`;
+// 18.5 → « 18,50 € », 45 → « 45 € » (comme sur le site)
+const euros = (n) =>
+  `${Number(n).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(',00', '')} €`;
 
 // Rappel d'anniversaire : la date et les idées pas encore achetées
 function birthdaySection({ member_id, member_name, birthday, days, count, gifts }) {

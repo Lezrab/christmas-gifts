@@ -10,7 +10,8 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { GiftEvent, GiftEventAction } from '../models/gift/gift';
 import { Group } from '../models/group/group';
-import { Supabase } from '../services/supabase';
+import { euros } from '../models/purchase/purchase';
+import { GiftEventChoice, Supabase } from '../services/supabase';
 import { Toast } from '../services/toast';
 
 // Nombre d'événements chargés à la fois
@@ -26,6 +27,7 @@ const PAGE_SIZE = 50;
   imports: [FormsModule],
 })
 export class HistoryComponent implements OnInit {
+  protected readonly euros = euros;
   private supabaseSvc = inject(Supabase);
   private router = inject(Router);
   private toastSvc = inject(Toast);
@@ -36,8 +38,8 @@ export class HistoryComponent implements OnInit {
   isLoadingMore = signal(false);
   hasMore = signal(false);
   // Choix proposés dans les filtres (tout l'historique du groupe choisi)
-  members = signal<string[]>([]);
-  actors = signal<string[]>([]);
+  members = signal<GiftEventChoice[]>([]);
+  actors = signal<GiftEventChoice[]>([]);
   groupFilter = signal('');
   memberFilter = signal('');
   actorFilter = signal('');
@@ -188,7 +190,7 @@ export class HistoryComponent implements OnInit {
     '#b8894a',
   ];
 
-  // La base enregistre « système » ; la majuscule n'est que pour l'affichage (le filtre envoie la valeur d'origine)
+  // La base enregistre « système » ; la majuscule n'est que pour l'affichage
   actorLabel(name: string | null): string {
     return name === 'système' ? 'Système' : (name ?? '?');
   }
@@ -233,8 +235,8 @@ export class HistoryComponent implements OnInit {
     await this.loadFilterChoices();
     if (this.groupFilter() !== groupId) return; // Un autre groupe a été choisi entre-temps
     // La liste ou l'auteur choisi n'est peut-être pas dans ce groupe
-    if (!this.members().includes(this.memberFilter())) this.memberFilter.set('');
-    if (!this.actors().includes(this.actorFilter())) this.actorFilter.set('');
+    if (!this.members().some((m) => m.id === this.memberFilter())) this.memberFilter.set('');
+    if (!this.actors().some((a) => a.id === this.actorFilter())) this.actorFilter.set('');
     await this.reload();
   }
 
@@ -315,8 +317,8 @@ export class HistoryComponent implements OnInit {
     try {
       const { members, actors } = await this.supabaseSvc.getGiftEventFilters(groupId);
       if (this.groupFilter() !== groupId) return;
-      this.members.set([...members].sort((a, b) => a.localeCompare(b)));
-      this.actors.set([...actors].sort((a, b) => a.localeCompare(b)));
+      this.members.set([...members].sort((a, b) => a.name.localeCompare(b.name)));
+      this.actors.set([...actors].sort((a, b) => a.name.localeCompare(b.name)));
     } catch (err) {
       console.error(err); // L'historique reste lisible, sans ces deux filtres
     }

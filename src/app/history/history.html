@@ -19,14 +19,14 @@
     }
     <select [ngModel]="actorFilter()" (ngModelChange)="setActorFilter($event)" aria-label="Filtrer par auteur">
       <option value="">Fait par tout le monde</option>
-      @for (actor of actors(); track actor) {
-        <option [value]="actor">Fait par {{ actorLabel(actor) }}</option>
+      @for (actor of actors(); track actor.id) {
+        <option [value]="actor.id">Fait par {{ actorLabel(actor.name) }}</option>
       }
     </select>
     <select [ngModel]="memberFilter()" (ngModelChange)="setMemberFilter($event)" aria-label="Filtrer par liste">
       <option value="">Toutes les listes</option>
-      @for (member of members(); track member) {
-        <option [value]="member">Liste de {{ member }}</option>
+      @for (member of members(); track member.id) {
+        <option [value]="member.id">Liste de {{ member.name }}</option>
       }
     </select>
     <select [ngModel]="actionFilter()" (ngModelChange)="setActionFilter($event)" aria-label="Filtrer par action">
@@ -69,7 +69,7 @@
               @case ('gift') {
                 « {{ event.gift_title ?? 'cadeau inconnu' }} »
                 @if (event.action === 'contribution_added' && event.details?.['amount']) {
-                  ({{ event.details?.['amount'] }} €)
+                  ({{ euros($any(event.details?.['amount'])) }})
                 }
                 @if (event.member_name) {
                   dans la liste de
@@ -84,6 +84,8 @@
                 }
                 @if (event.action === 'profile_renamed') {
                   (anciennement « {{ detail(event, 'old_name') }} »)
+                } @else if (detail(event, 'email')) {
+                  ({{ detail(event, 'email') }})
                 }
               }
               @case ('mail') {

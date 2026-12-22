@@ -21,6 +21,13 @@ const ALL = Array.from({ length: 120 }, (_, i) =>
   event(120 - i, i % 2 ? 'bob' : 'alice', i % 2 ? 'Bob' : 'Alice'),
 );
 
+// Choix des filtres : un identifiant par personne, avec son nom actuel
+const ALICE = { id: 'alice', name: 'Alice' };
+const BOB = { id: 'bob', name: 'Bob' };
+const ZOE = { id: 'zoe', name: 'Zoé' };
+const PAPA = { id: 'p-papa', name: 'Papa' };
+const MAMAN = { id: 'p-maman', name: 'Maman' };
+
 describe('HistoryComponent', () => {
   let fixture: ComponentFixture<HistoryComponent>;
   let component: HistoryComponent;
@@ -32,13 +39,13 @@ describe('HistoryComponent', () => {
       ALL.filter(
         (e) =>
           (beforeId === null || e.id < beforeId) &&
-          (!filters.member || e.member_name === filters.member),
+          (!filters.member || e.member_id === filters.member),
       ).slice(0, limit),
     );
     getFilters = vi.fn(async (groupId?: string) =>
       groupId === 'amis'
-        ? { members: ['Zoé', 'Bob'], actors: ['Papa'] }
-        : { members: ['Zoé', 'Bob', 'Alice'], actors: ['Papa', 'Maman'] },
+        ? { members: [ZOE, BOB], actors: [PAPA] }
+        : { members: [ZOE, BOB, ALICE], actors: [PAPA, MAMAN] },
     );
     await TestBed.configureTestingModule({
       imports: [HistoryComponent],
@@ -107,6 +114,14 @@ describe('HistoryComponent', () => {
     expect(component.actorLabel(null)).toBe('?');
   });
 
+  it('demande de profil : montre le mail du compte', async () => {
+    component.events.set([
+      { ...event(1, 'bob', 'Bob'), action: 'claim_requested', details: { email: 'bob@test.fr' } },
+    ]);
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).querySelector('.history-item')?.textContent).toContain('(bob@test.fr)');
+  });
+
   it('ignore un second clic pendant le chargement', async () => {
     const first = component.loadMore();
     await component.loadMore();
@@ -118,7 +133,7 @@ describe('HistoryComponent', () => {
 
   it('repart de la première page quand un filtre change, et garde le filtre pour la suite', async () => {
     await component.loadMore();
-    await component.setMemberFilter('Bob');
+    await component.setMemberFilter('bob');
 
     expect(component.events()).toHaveLength(50);
     expect(component.events().every((e) => e.member_name === 'Bob')).toBe(true);
@@ -130,13 +145,13 @@ describe('HistoryComponent', () => {
 
   it('envoie tous les filtres à la base', async () => {
     await component.setGroupFilter('fam');
-    await component.setActorFilter('Maman');
-    await component.setMemberFilter('Bob');
+    await component.setActorFilter('p-maman');
+    await component.setMemberFilter('bob');
     await component.setActionFilter('purchased');
 
     expect(getPage).toHaveBeenLastCalledWith(
       51,
-      { groupId: 'fam', member: 'Bob', actor: 'Maman', action: 'purchased' },
+      { groupId: 'fam', member: 'bob', actor: 'p-maman', action: 'purchased' },
       null,
     );
     expect(component.hasFilters()).toBe(true);
@@ -153,8 +168,8 @@ describe('HistoryComponent', () => {
   it("ignore une réponse en retard si le filtre a changé depuis", async () => {
     let answerLate!: (rows: GiftEvent[]) => void;
     getPage.mockImplementationOnce(() => new Promise((resolve) => (answerLate = resolve)));
-    const slow = component.setMemberFilter('Alice');
-    await component.setMemberFilter('Bob');
+    const slow = component.setMemberFilter('alice');
+    await component.setMemberFilter('bob');
     answerLate([event(999, 'alice', 'Alice')]);
     await slow;
 
@@ -163,20 +178,20 @@ describe('HistoryComponent', () => {
   });
 
   it('propose les listes et auteurs du groupe choisi, triés', async () => {
-    expect(component.members()).toEqual(['Alice', 'Bob', 'Zoé']);
-    expect(component.actors()).toEqual(['Maman', 'Papa']);
+    expect(component.members()).toEqual([ALICE, BOB, ZOE]);
+    expect(component.actors()).toEqual([MAMAN, PAPA]);
 
     await component.setGroupFilter('amis');
-    expect(component.members()).toEqual(['Bob', 'Zoé']);
-    expect(component.actors()).toEqual(['Papa']);
+    expect(component.members()).toEqual([BOB, ZOE]);
+    expect(component.actors()).toEqual([PAPA]);
   });
 
   it('réinitialise la liste et l’auteur choisis seulement s’ils sortent du groupe', async () => {
-    await component.setMemberFilter('Bob');
-    await component.setActorFilter('Maman');
+    await component.setMemberFilter('bob');
+    await component.setActorFilter('p-maman');
     await component.setGroupFilter('amis');
 
-    expect(component.memberFilter()).toBe('Bob');
+    expect(component.memberFilter()).toBe('bob');
     expect(component.actorFilter()).toBe('');
   });
 

@@ -144,7 +144,7 @@ test('rappel d’anniversaire : date, idées restantes, texte échappé', async 
   const mail = await sendBirthdays([], [birthday({ member_name: 'Hugo' })]);
   assert.equal(mail.subject, '🎂 Anniversaire de Hugo dans 14 jours');
   assert.match(mail.html, /le 1(er)? mars, dans 14 jours/);
-  assert.match(mail.html, /\(18,5 €\)/);
+  assert.match(mail.html, /\(18,50 €\)/);
   assert.match(mail.html, /et 8 autres sur sa liste/);
   assert.doesNotMatch(mail.html, /<b>Gants|a bougé/);
   assert.doesNotMatch((await sendBirthdays([], [birthday()])).html, /<i>/);

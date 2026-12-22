@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  DestroyRef,
   DOCUMENT,
   ElementRef,
   inject,
@@ -94,13 +95,23 @@ export class App {
   protected readonly unlock = UNLOCK;
   protected readonly avatarColor = avatarColor;
 
+  private readonly document = inject(DOCUMENT);
+
   constructor() {
     this.confirmSvc.hostReady = true;
     this.themeSvc.load();
+    this.document.addEventListener('wheel', this.keepNumber, { passive: true });
+    inject(DestroyRef).onDestroy(() => this.document.removeEventListener('wheel', this.keepNumber));
   }
 
+  // Chrome change un champ numérique quand on fait défiler la page avec le curseur dedans
+  // (18,90 devenait 18,85) : on en sort, la page défile et la valeur saisie reste
+  private readonly keepNumber = () => {
+    const field = this.document.activeElement;
+    if (field instanceof HTMLInputElement && field.type === 'number') field.blur();
+  };
+
   // Barre du navigateur (ou de l'application installée) de la même couleur que la page
-  private readonly document = inject(DOCUMENT);
   private readonly tintBrowserBar = afterRenderEffect(() => {
     this.theme();
     this.dark();

@@ -30,6 +30,9 @@ const SECURITY = Object.fromEntries(
 );
 if (!SECURITY['Content-Security-Policy']) throw new Error('public/_headers illisible');
 
+// Filtres de l'historique : une entrée par personne
+const choices = (pairs) => [...new Map(pairs)].map(([id, name]) => ({ id, name }));
+
 function send(req, res, status, body, type) {
   let data = Buffer.from(body);
   const headers = { ...SECURITY, 'Content-Type': type };
@@ -117,15 +120,15 @@ function rpc(name, args, user) {
         .filter(
           (e) =>
             (args.p_before_id == null || e.id < args.p_before_id) &&
-            (!args.p_member || e.member_name === args.p_member) &&
-            (!args.p_actor || e.actor_name === args.p_actor) &&
+            (!args.p_member || e.member_id === args.p_member) &&
+            (!args.p_actor || (e.actor_profile_id ?? e.actor_name) === args.p_actor) &&
             (!args.p_action || e.action === args.p_action),
         )
         .slice(0, args.p_limit);
     case 'get_gift_event_filters':
       return {
-        members: [...new Set(db.events.map((e) => e.member_name).filter(Boolean))],
-        actors: [...new Set(db.events.map((e) => e.actor_name))],
+        member_choices: choices(db.events.filter((e) => e.member_id).map((e) => [e.member_id, e.member_name])),
+        actor_choices: choices(db.events.map((e) => [e.actor_profile_id ?? e.actor_name, e.actor_name])),
       };
     case 'contribute_to_gift':
     case 'withdraw_contribution':

@@ -200,6 +200,9 @@ Toutes les actions, paginées et filtrables : idées (ajout, modification, achat
 cagnotte, profils, comptes, demandes, groupes, et mails envoyés ou en échec. L'historique d'un admin ne montre
 jamais les événements de sa propre liste.
 
+Chaque personne n'apparaît qu'une fois dans les filtres, sous son nom actuel, même si elle a agi avant d'avoir un
+profil (mail) ou sous un ancien nom.
+
 ## 13. Thèmes
 
 En mode automatique, selon la date : Nouvel An (1er–6 janvier), Saint-Valentin (1er–14 février), Pâques

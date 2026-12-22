@@ -52,9 +52,15 @@ export interface GiftStatus {
 // Filtres de l'historique, appliqués par la base (vide = pas de filtre)
 export interface GiftEventFilters {
   groupId?: string;
-  member?: string;
-  actor?: string;
+  member?: string; // Identifiant d'un GiftEventChoice
+  actor?: string; // Idem
   action?: string;
+}
+
+// Une personne dans les filtres de l'historique : la même, quels que soient ses anciens noms
+export interface GiftEventChoice {
+  id: string;
+  name: string;
 }
 
 // Client Supabase, remplaçable dans les tests
@@ -192,12 +198,15 @@ export class Supabase {
   }
 
   // Listes et auteurs présents dans tout l'historique (éventuellement d'un groupe)
-  async getGiftEventFilters(groupId?: string): Promise<{ members: string[]; actors: string[] }> {
+  async getGiftEventFilters(groupId?: string): Promise<{
+    members: GiftEventChoice[];
+    actors: GiftEventChoice[];
+  }> {
     const { data, error } = await this.supabase.rpc('get_gift_event_filters', {
       p_group_id: groupId || null,
     });
     if (error) throw error;
-    return { members: data?.members ?? [], actors: data?.actors ?? [] };
+    return { members: data?.member_choices ?? [], actors: data?.actor_choices ?? [] };
   }
 
   // --- Groupes ---

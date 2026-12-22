@@ -301,7 +301,7 @@
           @if (gift.price || canEdit() || gift.is_important) {
             <div class="gift-topline">
               @if (gift.price) {
-                <span class="price-tag">{{ gift.price }}€</span>
+                <span class="price-tag">{{ euros(gift.price) }}</span>
               }
               <div class="card-actions" (click)="$event.stopPropagation()">
                 @if (canEdit()) {
@@ -757,7 +757,7 @@
         @if (gift.price) {
           <div class="detail-item">
             <span class="detail-label">Prix</span>
-            <span class="price-value">{{ gift.price }}€</span>
+            <span class="price-value">{{ euros(gift.price) }}</span>
           </div>
         }
         @if ((gift.quantity ?? 1) > 1) {
