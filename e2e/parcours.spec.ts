@@ -310,25 +310,21 @@ test.describe('Liste de cadeaux', () => {
     const dialog = page.locator('dialog[open]');
     await openPot(page, 'Casque de vélo');
 
-    // Quelqu'un sans compte, déjà remboursé
-    await dialog.getByRole('button', { name: 'Ajouter un participant' }).click();
-    await dialog.getByLabel('Prénom du participant').fill('Mamie');
-    await dialog.getByLabel('Montant de sa participation en euros').fill('30');
-    await dialog.getByLabel('Déjà remboursé').check({ force: true });
+    // Quelqu'un sans compte : son prénom puis Entrée, rien d'autre à enregistrer
     const added = page.waitForRequest(/rpc\/save_contribution/);
-    await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+    await dialog.getByLabel('Ajouter un participant par son prénom').fill('Mamie');
+    await dialog.getByLabel('Ajouter un participant par son prénom').press('Enter');
     expect((await added).postDataJSON()).toEqual({
-      p_gift_id: 'c-velo', p_id: null, p_profile_id: null, p_name: 'Mamie', p_amount: 30, p_reimbursed: true,
+      p_gift_id: 'c-velo', p_id: null, p_profile_id: null, p_name: 'Mamie', p_amount: null, p_reimbursed: false,
     });
-    await expect(dialog.getByLabel('Prénom du participant')).toHaveCount(0);
+    await expect(dialog.getByLabel('Ajouter un participant par son prénom')).toHaveValue('');
+    await expect(dialog.getByRole('button', { name: 'Modifier la participation de Camille' })).toHaveCount(0); // Plus de crayon
 
-    // La part de Camille : montant modifié, puis retirée
-    await dialog.getByRole('button', { name: 'Modifier la participation de Camille' }).click();
-    await dialog.getByLabel('Montant de sa participation en euros').fill('25');
+    // La part de Camille : montant modifié sur sa ligne, puis retirée
     const edited = page.waitForRequest(/rpc\/save_contribution/);
-    await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+    await dialog.getByLabel('Montant (Camille)').fill('25');
+    await dialog.getByLabel('Montant (Camille)').blur();
     expect((await edited).postDataJSON()).toMatchObject({ p_id: 'k-velo-camille', p_amount: 25, p_name: null });
-
     const removed = page.waitForRequest(/rpc\/remove_contribution/);
     await dialog.getByRole('button', { name: 'Retirer la participation de Camille' }).click();
     expect((await removed).postDataJSON()).toEqual({ p_id: 'k-velo-camille' });

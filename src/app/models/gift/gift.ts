@@ -59,6 +59,7 @@ export interface GiftAdvance {
   gift_id: string;
   advancer_name: string;
   is_mine: boolean;
+  user_id?: string | null; // Compte de qui avance l'argent
 }
 
 export type GiftEventAction =

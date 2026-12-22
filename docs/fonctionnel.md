@@ -140,9 +140,13 @@ on choisit déjà la répartition :
     on repasse en montant libre.
 
 - **Je participe** : on indique son montant (modifiable, ou « Retirer »).
-- **+ Ajouter un participant** : n'importe qui du groupe ajoute quelqu'un d'autre, un membre (il retrouvera
-  la participation dans « Mes achats ») ou un simple prénom (quelqu'un sans compte). Chacun peut modifier ou retirer
-  une participation.
+- **Ajouter des participants en un clic** : un bouton « + Prénom » par membre du groupe (il retrouvera la participation
+  dans « Mes achats »), **+ Tout le groupe** (tout le monde d'un coup, soi compris, jamais le titulaire de la liste),
+  ou un autre prénom suivi d'Entrée (quelqu'un sans compte). On retire ensuite qui ne participe pas avec ×.
+- **Prénoms identiques** : deux membres du même prénom sont deux personnes (rapprochées par leur compte), affichées
+  avec leur groupe : « Léo (Famille) », « Léo (Amis) ». Un prénom tapé qui en désigne plusieurs n'ajoute personne :
+  on choisit avec les boutons. Deux personnes sans compte ne peuvent pas avoir le même prénom dans une cagnotte.
+- **Montant** : modifiable directement sur la ligne de chacun (montant libre), enregistré en quittant le champ.
 - **J'avance l'argent** : une personne paie le cadeau et note qui l'a **remboursée** (case « Remboursé », que tout
   le groupe peut cocher).
 - **Objectif** : le prix × les exemplaires, moins ceux achetés séparément par des personnes hors de la cagnotte.

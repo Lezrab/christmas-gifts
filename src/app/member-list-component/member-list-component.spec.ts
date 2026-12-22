@@ -88,6 +88,7 @@ describe('MemberListComponent', () => {
       saveContribution: vi.fn().mockResolvedValue(undefined),
       removeContribution: vi.fn().mockResolvedValue(undefined),
       getProfiles: vi.fn().mockResolvedValue([]),
+      getGroups: vi.fn().mockResolvedValue([{ id: 'fam', name: 'Famille' }, { id: 'amis', name: 'Amis' }]),
       getGiftPurchases: vi.fn().mockResolvedValue([]),
       changeMyPurchase: vi.fn().mockResolvedValue(1),
       setPurchaseRevealOn: vi.fn().mockResolvedValue(undefined),
@@ -391,57 +392,129 @@ describe('MemberListComponent', () => {
       expect(component.canBeReimbursed(gifts[0], contribution({ contributor_name: 'Léo' }))).toBe(true);
     });
 
-    it('ajoute un membre du groupe (compte relié) ou quelqu’un sans compte', async () => {
+    const group = async () => {
       supabaseMock['getProfiles'].mockResolvedValue([
         { id: 'p-leo', name: 'Léo' },
+        { id: 'p-ana', name: 'Ana' },
         { id: 'p-dehors', name: 'Inconnu' }, // Pas dans les groupes de la liste
         { id: component.memberId, name: 'Titulaire' },
       ]);
       supabaseMock['getMemberships'].mockResolvedValue([
         { profile_id: 'p-leo', group_id: 'fam' }, // Groupe de la liste
+        { profile_id: 'p-ana', group_id: 'fam' },
+        { profile_id: component.memberId, group_id: 'fam' },
         { profile_id: 'p-dehors', group_id: 'autre-groupe' },
       ]);
-      await component.openPotEditor(gifts[0]);
-      expect(component.potPeople()).toEqual([{ id: 'p-leo', name: 'Léo' }]);
+      await component['loadPotPeople']();
+    };
 
-      Object.assign(component.potEditor()!, { name: 'léo ', amount: 25, reimbursed: true });
-      await component.savePotEditor();
+    it('propose les membres du groupe en un clic, jamais le titulaire de la liste', async () => {
+      await group();
+      expect(component.potPeople().map((p) => p.name)).toEqual(['Léo', 'Ana']);
+      component.contributions.set([contribution({ contributor_name: 'Ana' })]);
+      expect(component.missingPeople(gifts[0]).map((p) => p.name)).toEqual(['Léo']); // Ana y est déjà
+
+      await component.addPerson(gifts[0], { id: 'p-leo', name: 'Léo' });
       expect(supabaseMock['saveContribution']).toHaveBeenCalledWith('g1', {
-        id: undefined, profileId: 'p-leo', name: 'léo', amount: 25, reimbursed: true,
-      });
-      expect(component.potEditor()).toBeNull();
-
-      await component.openPotEditor(gifts[0]);
-      Object.assign(component.potEditor()!, { name: 'Mamie', amount: '' });
-      await component.savePotEditor();
-      expect(supabaseMock['saveContribution']).toHaveBeenLastCalledWith('g1', {
-        id: undefined, profileId: null, name: 'Mamie', amount: null, reimbursed: false,
+        profileId: 'p-leo', name: 'Léo', amount: null, reimbursed: false,
       });
     });
 
-    it('modifie ou retire la participation de quelqu’un d’autre', async () => {
-      await component.openPotEditor(gifts[0], contribution({ is_reimbursed: true }));
-      expect(component.potEditor()).toEqual({ giftId: 'g1', id: 'c-zoe', name: 'Zoé', amount: 45, reimbursed: true });
-      component.potEditor()!.amount = 50;
-      await component.savePotEditor();
-      expect(supabaseMock['saveContribution']).toHaveBeenCalledWith('g1', {
-        id: 'c-zoe', profileId: null, name: undefined, amount: 50, reimbursed: true,
+    it('un prénom tapé : le membre s’il existe, sinon quelqu’un sans compte', async () => {
+      await group();
+      component.potNameDraft = 'léo ';
+      await component.addName(gifts[0]);
+      expect(supabaseMock['saveContribution']).toHaveBeenLastCalledWith('g1', expect.objectContaining({ profileId: 'p-leo', name: 'Léo' }));
+      expect(component.potNameDraft).toBe('');
+
+      component.potNameDraft = 'Mamie';
+      await component.addName(gifts[0]);
+      expect(supabaseMock['saveContribution']).toHaveBeenLastCalledWith('g1', expect.objectContaining({ profileId: null, name: 'Mamie' }));
+    });
+
+    it('« Tout le groupe » ajoute tout le monde, soi compris, d’un coup', async () => {
+      await group();
+      component.contributions.set([]);
+      await component.addWholeGroup(gifts[0]);
+      expect(supabaseMock['contributeToGift']).toHaveBeenCalledWith('g1', null);
+      expect(supabaseMock['saveContribution']).toHaveBeenCalledTimes(2); // Léo et Ana, pas le titulaire
+      expect(supabaseMock['getContributions']).toHaveBeenCalled(); // Relue une seule fois à la fin
+    });
+
+    it('le montant se modifie sur la ligne, pour soi ou pour un autre', async () => {
+      const input = document.createElement('input');
+      input.value = '50';
+      await component.setContributionAmount(gifts[0], contribution({ is_reimbursed: true }), input);
+      expect(supabaseMock['saveContribution']).toHaveBeenCalledWith('g1', { id: 'c-zoe', amount: 50, reimbursed: true });
+
+      input.value = '';
+      await component.setContributionAmount(gifts[0], contribution({ is_mine: true }), input);
+      expect(supabaseMock['contributeToGift']).toHaveBeenCalledWith('g1', null);
+
+      supabaseMock['saveContribution'].mockClear();
+      input.value = '-3';
+      await component.setContributionAmount(gifts[0], contribution(), input);
+      expect(supabaseMock['saveContribution']).not.toHaveBeenCalled();
+      expect(input.value).toBe('45'); // Remis à l'ancien montant
+    });
+
+    describe('prénoms identiques', () => {
+      const homonyms = async () => {
+        supabaseMock['getProfiles'].mockResolvedValue([
+          { id: 'p-leo1', name: 'Léo', user_id: 'u-leo1' },
+          { id: 'p-leo2', name: 'Léo', user_id: 'u-leo2' },
+        ]);
+        supabaseMock['getMemberships'].mockResolvedValue([
+          { profile_id: 'p-leo1', group_id: 'fam' },
+          { profile_id: 'p-leo2', group_id: 'amis' },
+        ]);
+        component['memberGroupIds'].set(['fam', 'amis']);
+        component['potPeopleOf'] = ''; // Recalcul
+        await component['loadPotPeople']();
+      };
+
+      it('distingue deux homonymes par leur groupe, et les compare par compte', async () => {
+        await homonyms();
+        expect(component.potPeople().map((p) => p.label)).toEqual(['Léo (Famille)', 'Léo (Amis)']);
+
+        // L'un des deux participe : l'autre reste proposé
+        component.contributions.set([contribution({ contributor_name: 'Léo', user_id: 'u-leo1' })]);
+        expect(component.missingPeople(gifts[0]).map((p) => p.label)).toEqual(['Léo (Amis)']);
+        expect(component.contributorLabel(component.contributions()[0])).toBe('Léo (Famille)');
       });
 
+      it('un prénom tapé qui désigne plusieurs membres : rien n’est ajouté', async () => {
+        await homonyms();
+        component.potNameDraft = 'léo';
+        await component.addName(gifts[0]);
+        expect(supabaseMock['saveContribution']).not.toHaveBeenCalled();
+        expect(TestBed.inject(Toast).messages().at(-1)?.text).toMatch(/plusieurs Léo/);
+      });
+
+      it('« Tout le groupe » continue après un refus et dit qui manque', async () => {
+        await homonyms();
+        component.contributions.set([]);
+        supabaseMock['saveContribution'].mockRejectedValueOnce(new Error('Léo participe déjà'));
+        await component.addWholeGroup(gifts[0]);
+        expect(supabaseMock['saveContribution']).toHaveBeenCalledTimes(2); // Le second Léo est quand même tenté
+        expect(TestBed.inject(Toast).messages().at(-1)?.text).toMatch(/Pas pu ajouter : Léo \(Famille\)/);
+      });
+
+      it('un achat à part d’un homonyme ne compte pas dans la cagnotte de l’autre', () => {
+        const verres = { ...gifts[0], price: 10, quantity: 3 };
+        component.contributions.set([contribution({ contributor_name: 'Léo', user_id: 'u-leo1' })]);
+        component.lots.set([
+          { id: 'l', gift_id: 'g1', buyer_name: 'Léo', units: 1, reveal_on: '2026-12-25', reveal_chosen: false, is_mine: false, can_change: false, user_id: 'u-leo2' },
+        ]);
+        expect(component.potGoal(verres)).toBe(20); // 3 verres, dont 1 acheté à part par l'autre Léo
+      });
+    });
+
+    it('retire la participation de quelqu’un d’autre', async () => {
       await component.removeContribution(contribution());
       expect(supabaseMock['removeContribution']).toHaveBeenCalledWith('c-zoe');
     });
-
-    it('refuse un ajout sans prénom ou avec un montant invalide', async () => {
-      await component.openPotEditor(gifts[0]);
-      await component.savePotEditor();
-      Object.assign(component.potEditor()!, { name: 'Mamie', amount: -3 });
-      await component.savePotEditor();
-      expect(supabaseMock['saveContribution']).not.toHaveBeenCalled();
-      expect(component.potEditor()).not.toBeNull();
-    });
   });
-
   describe('date de remise', () => {
     const day = (offset: number) =>
       new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(Date.now() + offset * 86_400_000));

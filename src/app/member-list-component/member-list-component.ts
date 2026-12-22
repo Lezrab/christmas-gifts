@@ -26,6 +26,14 @@ import { Auth } from '../services/auth';
 import { Member, MemberSizes, SizeCategory } from '../models/member/member';
 import { euros } from '../models/purchase/purchase';
 
+// Membre du groupe proposé dans une cagnotte (userId : son compte, null s'il n'en a pas)
+interface PotPerson {
+  id: string;
+  name: string;
+  userId: string | null;
+  label: string;
+}
+
 // Idées que la base refuse d'effacer : les comptes de la cagnotte en dépendent
 const KEPT_MESSAGE =
   'Gardé dans la corbeille : déjà acheté ou avec une cagnotte, l’effacer ferait perdre les comptes';
@@ -465,7 +473,8 @@ export class MemberListComponent implements OnInit {
       revealOn: nextOccasion(this.today, this.memberBirthday()),
     };
     // La cagnotte est tenue dans cette fenêtre (plus dans les détails)
-    this.potEditor.set(null);
+    this.potNameDraft = '';
+    if (this.showPotChoice()) void this.loadPotPeople();
     this.contributionAmountDraft = null;
     // Lien déjà enregistré : pas de nouvel aperçu tant qu'on ne le change pas
     this.lastPreviewedUrl = gift.url?.trim() ?? '';
@@ -545,7 +554,6 @@ export class MemberListComponent implements OnInit {
   openDetailsModal(gift: Gift) {
     this.selectedGift.set(gift);
     this.contributionAmountDraft = null;
-    this.potEditor.set(null);
     this.unitsDraft = 1;
     this.revealDraft = '';
     this.comments.set([]);
@@ -1028,10 +1036,15 @@ export class MemberListComponent implements OnInit {
     if (!gift.price) return null;
     const quantity = gift.quantity ?? 1;
     if (quantity <= 1) return gift.price;
-    const inPot = new Set(this.contributionsFor(gift.id).map((c) => c.contributor_name));
-    const advancer = this.advanceFor(gift.id)?.advancer_name;
+    // Rapprochés par compte : deux homonymes restent deux personnes (même règle que pot_goal en base)
+    const inPot = this.contributionsFor(gift.id);
+    const advance = this.advanceFor(gift.id);
     const apart = this.lotsFor(gift.id)
-      .filter((l) => !inPot.has(l.buyer_name) && l.buyer_name !== advancer)
+      .filter(
+        (l) =>
+          !inPot.some((c) => this.samePerson(c.user_id, c.contributor_name, l.user_id, l.buyer_name)) &&
+          !(advance && this.samePerson(advance.user_id, advance.advancer_name, l.user_id, l.buyer_name)),
+      )
       .reduce((sum, l) => sum + l.units, 0);
     return gift.price * Math.max(quantity - apart, 0);
   }
@@ -1248,72 +1261,146 @@ export class MemberListComponent implements OnInit {
   // Le remboursement n'a pas de sens pour qui avance l'argent : c'est lui qu'on rembourse
   canBeReimbursed(gift: Gift, c: GiftContribution): boolean {
     const advance = this.advanceFor(gift.id);
-    return !advance || c.contributor_name !== advance.advancer_name;
+    return !advance || !this.samePerson(c.user_id, c.contributor_name, advance.user_id, advance.advancer_name);
   }
 
-  // --- Participation de quelqu'un d'autre (ajoutée ou modifiée par n'importe qui du groupe) ---
+  // --- Participants ajoutés par n'importe qui du groupe : en un clic, sans formulaire à enregistrer ---
 
-  potEditor = signal<{ giftId: string; id?: string; name: string; amount: number | null; reimbursed: boolean } | null>(
-    null,
-  );
-  // Membres des groupes de la liste, proposés quand on ajoute un participant
-  potPeople = signal<{ id: string; name: string }[]>([]);
+  // Membres des groupes de la liste (sauf son titulaire et soi), proposés en boutons « + Prénom ».
+  // label : le prénom, suivi du groupe quand deux membres portent le même (« Léo (Amis) »)
+  potPeople = signal<PotPerson[]>([]);
+  potNameDraft = ''; // « Autre prénom » : quelqu'un sans compte
 
-  async openPotEditor(gift: Gift, c?: GiftContribution) {
-    this.potEditor.set({
-      giftId: gift.id!,
-      id: c?.id,
-      name: c?.contributor_name ?? '',
-      amount: c?.amount ?? null,
-      reimbursed: !!c?.is_reimbursed,
-    });
-    if (!c && !this.potPeople().length) {
-      try {
-        const [profiles, memberships] = await Promise.all([
-          this.supabaseSvc.getProfiles(),
-          this.supabaseSvc.getMemberships(),
-        ]);
-        const groups = new Set(this.memberGroupIds());
-        const me = this.auth.myProfile()?.id;
-        this.potPeople.set(
-          profiles
-            .filter((p: Member) => p.id !== this.memberId && p.id !== me)
-            .filter((p: Member) => memberships.some((m) => m.profile_id === p.id && groups.has(m.group_id)))
-            .map((p: Member) => ({ id: p.id!, name: p.name })),
-        );
-      } catch (err) {
-        console.error(err); // On peut toujours taper un prénom
-      }
+  private potPeopleOf = ''; // Liste pour laquelle potPeople a été calculé (son titulaire en est exclu)
+
+  private async loadPotPeople() {
+    const memberId = this.memberId;
+    if (this.potPeopleOf === memberId) return;
+    this.potPeople.set([]);
+    try {
+      const [profiles, memberships, groupList] = await Promise.all([
+        this.supabaseSvc.getProfiles(),
+        this.supabaseSvc.getMemberships(),
+        this.supabaseSvc.getGroups().catch(() => []),
+      ]);
+      if (memberId !== this.memberId) return; // Changé de liste entre-temps
+      const groups = new Set(this.memberGroupIds());
+      const groupName = new Map(groupList.map((g) => [g.id, g.name]));
+      const me = this.auth.myProfile()?.id;
+      const people = profiles
+        .filter((p: Member) => p.id !== memberId && p.id !== me)
+        .filter((p: Member) => memberships.some((m) => m.profile_id === p.id && groups.has(m.group_id)));
+      const count = (name: string) => people.filter((p: Member) => p.name.toLowerCase() === name.toLowerCase()).length;
+      const labels = new Map<string, number>();
+      this.potPeopleOf = memberId;
+      this.potPeople.set(
+        people.map((p: Member) => {
+          let label = p.name;
+          if (count(p.name) > 1) {
+            const where = memberships
+              .filter((m) => m.profile_id === p.id && groups.has(m.group_id))
+              .map((m) => groupName.get(m.group_id))
+              .filter(Boolean)
+              .join(', ');
+            label = where ? `${p.name} (${where})` : p.name;
+            // Même prénom et mêmes groupes : un numéro pour les distinguer
+            const seen = (labels.get(label) ?? 0) + 1;
+            labels.set(label, seen);
+            if (seen > 1) label = `${label} ${seen}`;
+          }
+          return { id: p.id!, name: p.name, userId: p.user_id ?? null, label };
+        }),
+      );
+    } catch (err) {
+      console.error(err); // On peut toujours taper un prénom
     }
   }
 
-  async savePotEditor() {
-    const draft = this.potEditor();
-    if (!draft) return;
-    const name = draft.name.trim();
-    const raw = draft.amount as unknown;
-    const amount = raw === null || raw === undefined || raw === '' ? null : Number(raw);
-    if (!draft.id && !name) {
-      this.toastSvc.show('Donne le prénom du participant', 'error');
+  // Même personne : même compte, ou, sans compte des deux côtés, même prénom (comme same_person en base)
+  samePerson(userA: string | null | undefined, nameA: string, userB: string | null | undefined, nameB: string): boolean {
+    if (userA || userB) return userA === userB;
+    return nameA.trim().toLowerCase() === nameB.trim().toLowerCase();
+  }
+
+  // Nom affiché d'un participant : distingue deux homonymes du groupe
+  contributorLabel(c: GiftContribution): string {
+    if (c.is_mine) return 'Toi';
+    return (c.user_id && this.potPeople().find((p) => p.userId === c.user_id)?.label) || c.contributor_name;
+  }
+
+  // Membres pas encore dans la cagnotte
+  missingPeople(gift: Gift): PotPerson[] {
+    const inPot = this.contributionsFor(gift.id);
+    return this.potPeople().filter(
+      (p) => !inPot.some((c) => this.samePerson(c.user_id, c.contributor_name, p.userId, p.name)),
+    );
+  }
+
+  private addToPot(giftId: string, person: { id: string | null; name: string }) {
+    return this.supabaseSvc.saveContribution(giftId, {
+      profileId: person.id,
+      name: person.name,
+      amount: null,
+      reimbursed: false,
+    });
+  }
+
+  async addPerson(gift: Gift, person: PotPerson) {
+    if (!gift.id) return;
+    await this.savePot(() => this.addToPot(gift.id!, person), `${person.label} participe 👥`);
+  }
+
+  // Un prénom tapé : le membre du groupe de ce nom (son compte est relié), sinon quelqu'un sans compte.
+  // Plusieurs membres de ce nom : on ne devine pas, il faut choisir avec les boutons.
+  async addName(gift: Gift) {
+    const name = this.potNameDraft.trim();
+    if (!gift.id || !name) return;
+    const matches = this.potPeople().filter((p) => p.name.toLowerCase() === name.toLowerCase());
+    if (matches.length > 1) {
+      this.toastSvc.show(`Il y a plusieurs ${matches[0].name} : choisis avec les boutons`, 'error');
       return;
     }
+    const person = matches[0];
+    const saved = await this.savePot(
+      () => this.addToPot(gift.id!, person ?? { id: null, name }),
+      `${person?.label ?? name} participe 👥`,
+    );
+    if (saved) this.potNameDraft = '';
+  }
+
+  // Tout le groupe d'un coup, soi compris (jamais le titulaire de la liste) ; on retire ensuite qui ne participe pas.
+  // Un refus (déjà ajouté entre-temps...) n'arrête pas les autres : on dit qui n'a pas pu l'être.
+  async addWholeGroup(gift: Gift) {
+    if (!gift.id) return;
+    const giftId = gift.id;
+    const missing = this.missingPeople(gift);
+    const meToo = !this.myContribution(giftId);
+    await this.savePot(async () => {
+      const failed: string[] = [];
+      if (meToo) await this.supabaseSvc.contributeToGift(giftId, null).catch(() => failed.push('toi'));
+      for (const person of missing) {
+        await this.addToPot(giftId, person).catch(() => failed.push(person.label));
+      }
+      if (failed.length) throw new Error(`Pas pu ajouter : ${failed.join(', ')}`);
+    }, 'Tout le groupe participe 👥');
+  }
+  // Montant modifié sur la ligne d'un participant (vide : sans montant)
+  async setContributionAmount(gift: Gift, c: GiftContribution, input: HTMLInputElement) {
+    const raw = input.value.trim();
+    const amount = raw === '' ? null : Number(raw);
     if (amount !== null && (!Number.isFinite(amount) || amount <= 0)) {
       this.toastSvc.show('Montant invalide', 'error');
+      input.value = c.amount === null || c.amount === undefined ? '' : String(c.amount);
       return;
     }
-    const person = this.potPeople().find((p) => p.name.toLowerCase() === name.toLowerCase());
-    const saved = await this.savePot(
+    if (amount === (c.amount ?? null) || !gift.id) return;
+    await this.savePot(
       () =>
-        this.supabaseSvc.saveContribution(draft.giftId, {
-          id: draft.id,
-          profileId: draft.id ? null : (person?.id ?? null),
-          name: draft.id ? undefined : name,
-          amount,
-          reimbursed: draft.reimbursed,
-        }),
-      draft.id ? 'Participation modifiée' : `Participation de ${person?.name ?? name} ajoutée 👥`,
+        c.is_mine
+          ? this.supabaseSvc.contributeToGift(gift.id!, amount)
+          : this.supabaseSvc.saveContribution(gift.id!, { id: c.id, amount, reimbursed: !!c.is_reimbursed }),
+      'Montant enregistré',
     );
-    if (saved) this.potEditor.set(null);
   }
 
   async removeContribution(c: GiftContribution) {
@@ -1321,7 +1408,6 @@ export class MemberListComponent implements OnInit {
       () => this.supabaseSvc.removeContribution(c.id),
       `${c.contributor_name} ne participe plus`,
     );
-    if (this.potEditor()?.id === c.id) this.potEditor.set(null);
   }
 
   // Enregistre puis recharge la cagnotte ; en cas de refus, affiche la raison donnée par la base

@@ -515,10 +515,27 @@
           <ul class="contribution-list">
             @for (c of contributionsFor(gift.id); track c.id) {
               <li>
-                <strong>{{ c.contributor_name }}</strong>
+                <strong>{{ contributorLabel(c) }}</strong>
                 <span class="contribution-state">
-                  @if (c.amount) {
-                    <span>{{ euros(c.amount) }}</span>
+                  @if (isEqualSplit(gift.id)) {
+                    @if (c.amount) {
+                      <span>{{ euros(c.amount) }}</span>
+                    }
+                  } @else {
+                    <!-- Montant modifiable sur place, enregistré en quittant le champ -->
+                    <span class="input-suffix contribution-amount">
+                      <input
+                        type="number"
+                        min="1"
+                        step="1"
+                        inputmode="decimal"
+                        placeholder="Montant"
+                        [value]="c.amount ?? ''"
+                        [disabled]="isSavingPot()"
+                        [attr.aria-label]="'Montant (' + (c.is_mine ? 'toi' : contributorLabel(c)) + ')'"
+                        (change)="setContributionAmount(gift, c, $any($event.target))">
+                      <span aria-hidden="true">€</span>
+                    </span>
                   }
                   @if (c.is_mine && !c.is_reimbursed && advanceFor(gift.id); as advance) {
                     @if (!advance.is_mine) {
@@ -541,13 +558,7 @@
                       type="button"
                       class="contribution-btn"
                       [disabled]="isSavingPot()"
-                      [attr.aria-label]="'Modifier la participation de ' + c.contributor_name"
-                      (click)="openPotEditor(gift, c)">✎</button>
-                    <button
-                      type="button"
-                      class="contribution-btn"
-                      [disabled]="isSavingPot()"
-                      [attr.aria-label]="'Retirer la participation de ' + c.contributor_name"
+                      [attr.aria-label]="'Retirer la participation de ' + contributorLabel(c)"
                       (click)="removeContribution(c)">×</button>
                   }
                 </span>
@@ -556,55 +567,28 @@
           </ul>
         }
 
-        @if (potEditor(); as draft) {
-          <!-- Participation de quelqu'un d'autre : un membre du groupe, ou un prénom (sans compte) -->
-          <form class="contribution-other" (ngSubmit)="savePotEditor()">
-            @if (draft.id) {
-              <strong>{{ draft.name }}</strong>
-            } @else {
-              <input
-                name="potName"
-                [(ngModel)]="draft.name"
-                list="pot-people"
-                maxlength="60"
-                autocomplete="off"
-                placeholder="Prénom du participant"
-                aria-label="Prénom du participant">
-              <datalist id="pot-people">
-                @for (p of potPeople(); track p.id) {
-                  <option [value]="p.name"></option>
-                }
-              </datalist>
-            }
-            @if (!isEqualSplit(draft.giftId)) {
-            <div class="input-suffix">
-              <input
-                name="potAmount"
-                type="number"
-                min="1"
-                step="1"
-                inputmode="decimal"
-                [(ngModel)]="draft.amount"
-                placeholder="Montant (facultatif)"
-                aria-label="Montant de sa participation en euros">
-              <span aria-hidden="true">€</span>
-            </div>
-            }
-            <label>
-              <input name="potReimbursed" type="checkbox" [(ngModel)]="draft.reimbursed">
-              Déjà remboursé
-            </label>
-            <div class="contribution-other-actions">
-              <button type="submit" class="btn-save" [disabled]="isSavingPot()">Enregistrer</button>
-              <button type="button" class="btn-cancel" (click)="potEditor.set(null)">Annuler</button>
-            </div>
+        <!-- Ajout en un clic : un membre du groupe, tout le groupe, ou un prénom (quelqu'un sans compte) ;
+             le montant se met ensuite sur sa ligne -->
+        <div class="pot-add">
+          @for (p of missingPeople(gift); track p.id) {
+            <button type="button" class="pot-chip" [disabled]="isSavingPot()" (click)="addPerson(gift, p)">+ {{ p.label }}</button>
+          }
+          @if (missingPeople(gift).length + (myContribution(gift.id) ? 0 : 1) > 1) {
+            <button type="button" class="pot-chip pot-chip-all" [disabled]="isSavingPot()" (click)="addWholeGroup(gift)">
+              + Tout le groupe
+            </button>
+          }
+          <form class="pot-add-name" (ngSubmit)="addName(gift)">
+            <input
+              name="potName"
+              [(ngModel)]="potNameDraft"
+              maxlength="60"
+              autocomplete="off"
+              placeholder="Autre prénom, puis Entrée"
+              aria-label="Ajouter un participant par son prénom">
+            <button type="submit" class="btn-link" [disabled]="isSavingPot() || !potNameDraft.trim()">Ajouter</button>
           </form>
-        } @else {
-          <button type="button" class="btn-link add-contributor" (click)="openPotEditor(gift)">
-            + Ajouter un participant
-          </button>
-        }
-
+        </div>
         @if (potGoal(gift); as goal) {
           <div
             class="pot-bar"
@@ -643,23 +627,21 @@
           </div>
         }
 
+        <!-- Rejoindre ou quitter la cagnotte (son montant se modifie ensuite sur sa ligne) -->
         <div class="contribution-form">
-          @if (!isEqualSplit(gift.id)) {
-            <input
-              type="number"
-              min="1"
-              step="1"
-              [(ngModel)]="contributionAmountDraft"
-              [placeholder]="myContribution(gift.id)?.amount ? 'Montant (' + myContribution(gift.id)!.amount + ' €)' : 'Montant (facultatif)'"
-              aria-label="Montant de ma participation en euros">
-            <button class="btn-save" (click)="contribute(gift)">
-              {{ myContribution(gift.id) ? 'Modifier' : 'Je participe' }}
-            </button>
-          } @else if (!myContribution(gift.id)) {
-            <button class="btn-save" (click)="contribute(gift)">Je participe</button>
-          }
           @if (myContribution(gift.id)) {
-            <button class="btn-cancel" (click)="withdrawContribution(gift)">Retirer</button>
+            <button class="btn-cancel" (click)="withdrawContribution(gift)">Je ne participe plus</button>
+          } @else {
+            @if (!isEqualSplit(gift.id)) {
+              <input
+                type="number"
+                min="1"
+                step="1"
+                [(ngModel)]="contributionAmountDraft"
+                placeholder="Montant (facultatif)"
+                aria-label="Montant de ma participation en euros">
+            }
+            <button class="btn-save" (click)="contribute(gift)">Je participe</button>
           }
         </div>
       </div>

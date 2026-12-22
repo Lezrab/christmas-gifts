@@ -188,6 +188,8 @@ les boutiques). Envoi réservé aux comptes associés à un profil, 5 Mo, images
 la part de chacun à la lecture (`pot_goal` divisé par le nombre de participants, centimes restants aux premiers
 inscrits) : `get_contributions` et `get_my_purchases` la renvoient à la place du montant saisi. Une participation ajoutée pour un autre est notée avec `details.contributor` dans l'historique.
 
+Homonymes : un compte est unique par cagnotte, un prénom l'est seulement pour les personnes sans compte (index `gift_contributions_gift_name` partiel). `same_person(user_a, name_a, user_b, name_b)` rapproche acheteurs, participants et personne qui avance l'argent par compte, le prénom ne servant que sans compte des deux côtés (`pot_goal`, `get_my_purchases` ; même règle côté site, `samePerson`). `get_gift_purchases` et `get_advances` renvoient le `user_id`.
+
 ### 4.6 Migrations
 
 Dans `supabase/migrations/`, **ignoré par Git**, jouées à la main dans **Supabase > SQL Editor**. Chacune est

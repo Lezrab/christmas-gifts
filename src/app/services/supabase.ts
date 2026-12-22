@@ -40,6 +40,7 @@ export interface GiftPurchaseLot {
   reveal_chosen: boolean; // Sinon : prochain Noël ou anniversaire
   is_mine: boolean;
   can_change: boolean; // Son lot, ou participe / avance l'argent
+  user_id?: string | null; // Compte de l'acheteur (deux homonymes restent deux personnes)
 }
 
 export interface GiftStatus {
