@@ -59,6 +59,7 @@
   @if (isReordering()) {
     <p class="mode-banner">
       ↕️ Classe les idées par ordre de préférence : avec ▲ ▼, ou en les faisant glisser à la souris.
+      Les favoris ⭐ restent en haut : placée parmi eux, une idée devient favorite ; sortie, elle ne l'est plus.
       C'est enregistré à chaque fois ; « Terminer » revient à la liste.
     </p>
   }
@@ -128,8 +129,14 @@
     <!-- Ordre de préférence : une ligne par idée, gros boutons ▲ ▼ (téléphone), ou glisser-déposer à la souris -->
     <ol class="reorder-list" aria-label="Ordre de préférence">
       @for (gift of reorderableGifts(); track gift.id; let i = $index, first = $first, last = $last) {
+        @if (gift.is_important && first) {
+          <li class="reorder-section" aria-hidden="true">⭐ Favoris</li>
+        } @else if (!gift.is_important && (first || reorderableGifts()[i - 1].is_important)) {
+          <li class="reorder-section" aria-hidden="true">Autres idées</li>
+        }
         <li
           class="reorder-item"
+          [class.favorite]="gift.is_important"
           [class.dragging]="draggedId() === gift.id"
           draggable="true"
           (dragstart)="onDragStart($event, gift)"
@@ -142,6 +149,9 @@
             <img class="reorder-thumb" [src]="gift.image_url" alt="">
           } @else {
             <span class="reorder-thumb" aria-hidden="true">🎁</span>
+          }
+          @if (gift.is_important) {
+            <span class="favorite-star" role="img" aria-label="Favori">⭐</span>
           }
           <span class="reorder-title">{{ gift.title }}</span>
           <span class="reorder-buttons">

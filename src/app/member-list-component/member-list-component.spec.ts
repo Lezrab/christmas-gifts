@@ -371,7 +371,7 @@ describe('MemberListComponent', () => {
   });
 
   describe('ordre de préférence', () => {
-    it("suit l'ordre choisi avant les favoris, les achetés restent à la fin", () => {
+    it("favoris toujours en haut, puis l'ordre choisi, les achetés restent à la fin", () => {
       component.gifts.set([]);
       const list = [
         { ...gifts[0], id: 'a', title: 'A', position: 2 },
@@ -382,7 +382,7 @@ describe('MemberListComponent', () => {
       // On passe par patchGiftLocally (privé) via un déplacement neutre : on trie directement
       component.gifts.set((component as any).sortGifts(list));
 
-      expect(component.gifts().map((g) => g.id)).toEqual(['b', 'a', 'c', 'd']);
+      expect(component.gifts().map((g) => g.id)).toEqual(['c', 'b', 'a', 'd']);
     });
 
     it("déplace une idée et enregistre l'ordre complet", async () => {
@@ -657,6 +657,41 @@ describe('MemberListComponent', () => {
     expect(message.action?.label).toBe('Annuler');
     await toast.runAction(message.id);
     expect(supabaseMock['restoreGift']).toHaveBeenCalledWith('g1');
+  });
+
+  describe('favoris pendant le classement', () => {
+    // Au départ : « Appareil photo » (g2, favori) puis « Zebre en peluche » (g1)
+    it('une idée remontée au-dessus d’un favori devient favorite', async () => {
+      await component.moveGift(new Event('click'), component.gifts()[1], -1);
+
+      expect(component.gifts().map((g) => [g.id, !!g.is_important])).toEqual([
+        ['g1', true],
+        ['g2', true],
+      ]);
+      expect(supabaseMock['setGiftImportant']).toHaveBeenCalledWith('g1', true);
+      expect(supabaseMock['reorderGifts']).toHaveBeenCalledWith('member-1', ['g1', 'g2']);
+    });
+
+    it('un favori descendu sous une idée ordinaire ne l’est plus', async () => {
+      supabaseMock['setGiftImportant'].mockResolvedValue({ error: null });
+      await component.moveGift(new Event('click'), component.gifts()[0], 1);
+
+      expect(component.gifts().map((g) => [g.id, !!g.is_important])).toEqual([
+        ['g1', false],
+        ['g2', false],
+      ]);
+      expect(supabaseMock['setGiftImportant']).toHaveBeenCalledWith('g2', false);
+    });
+
+    it('en cas d’échec, l’ordre et les favoris reviennent comme avant', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      supabaseMock['setGiftImportant'].mockResolvedValue({ error: new Error('refusé') });
+      const before = component.gifts();
+      await component.moveGift(new Event('click'), component.gifts()[1], -1);
+
+      expect(component.gifts()).toEqual(before);
+      expect(supabaseMock['reorderGifts']).not.toHaveBeenCalled();
+    });
   });
 
   it('en passant vite d’une liste à l’autre, l’ancienne ne remplace pas la nouvelle', async () => {

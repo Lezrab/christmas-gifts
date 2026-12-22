@@ -540,6 +540,9 @@ test.describe('Ordre de préférence', () => {
     await saved;
     await expect(titles).toHaveText([before[1], before[0], ...before.slice(2)]);
     await expect(page.getByRole('button', { name: `Monter « ${before[1]} »` })).toBeDisabled();
+    // Remontée au-dessus d'un favori : elle devient favorite (Hugo : « Casque de vélo » est favori)
+    await expect(page.locator('.reorder-item').nth(0)).toHaveClass(/favorite/);
+    await expect(page.getByText(`⭐ « ${before[1]} » devient favori`)).toBeVisible();
 
     await page.getByRole('button', { name: 'Terminer' }).click();
     await expect(page.locator('.reorder-list')).toHaveCount(0);
@@ -556,6 +559,7 @@ test.describe('Ordre de préférence', () => {
     await page.locator('.reorder-item').nth(2).dragTo(page.locator('.reorder-item').nth(0));
     await saved;
     await expect(titles).toHaveText([before[2], before[0], before[1], ...before.slice(3)]);
+    await expect(page.locator('.reorder-item').nth(0)).toHaveClass(/favorite/);
   });
 });
 

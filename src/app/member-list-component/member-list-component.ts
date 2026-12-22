@@ -687,21 +687,35 @@ export class MemberListComponent implements OnInit {
     this.patchGiftLocally(gift.id, { is_important: nextValue });
   }
 
-  // Tri : achetés à la fin, puis l'ordre de préférence choisi par le titulaire,
-  // puis (pour les idées pas encore classées) favoris d'abord, puis par titre
+  // Tri : achetés à la fin, favoris d'abord (toujours groupés en haut), puis l'ordre de
+  // préférence choisi par le titulaire, puis (idées pas encore classées) par titre
   private sortGifts(gifts: Gift[]): Gift[] {
     return [...gifts].sort((a, b) => {
       if (!!a.is_purchased !== !!b.is_purchased) {
         return a.is_purchased ? 1 : -1;
       }
+      if (!!a.is_important !== !!b.is_important) {
+        return a.is_important ? -1 : 1;
+      }
       const pa = a.position ?? Number.POSITIVE_INFINITY;
       const pb = b.position ?? Number.POSITIVE_INFINITY;
       if (pa !== pb) return pa - pb;
-      if (a.is_important !== b.is_important) {
-        return a.is_important ? -1 : 1;
-      }
       return a.title.localeCompare(b.title);
     });
+  }
+
+  // Les favoris restent groupés en haut : une idée déplacée sous une idée ordinaire n'est
+  // plus favorite, une idée ordinaire placée au-dessus d'un favori le devient
+  private applyFavoriteBlock(ordered: Gift[], movedId: string): Gift[] {
+    const i = ordered.findIndex((g) => g.id === movedId);
+    const gift = ordered[i];
+    const above = ordered[i - 1];
+    const below = ordered[i + 1];
+    let isImportant = !!gift.is_important;
+    if (isImportant && above && !above.is_important) isImportant = false;
+    else if (!isImportant && below?.is_important && !below.is_purchased) isImportant = true;
+    if (isImportant === !!gift.is_important) return ordered;
+    return ordered.map((g) => (g.id === movedId ? { ...g, is_important: isImportant } : g));
   }
 
   // --- Ordre de préférence ---
@@ -725,7 +739,7 @@ export class MemberListComponent implements OnInit {
 
     [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
     const previous = this.gifts();
-    this.gifts.set(ordered);
+    this.gifts.set(this.applyFavoriteBlock(ordered, gift.id!));
     await this.saveOrder(previous);
   }
 
@@ -750,26 +764,40 @@ export class MemberListComponent implements OnInit {
     const to = ordered.findIndex((g) => g.id === target.id);
     const [moved] = ordered.splice(from, 1);
     ordered.splice(to, 0, moved);
-    this.gifts.set(ordered);
+    this.gifts.set(this.applyFavoriteBlock(ordered, id)); // L'étoile suit le geste, en direct
   }
 
   async onDragEnd() {
     const previous = this.orderBeforeDrag;
     this.draggedId.set(null);
     this.orderBeforeDrag = null;
-    if (!previous || previous.every((g, i) => g.id === this.gifts()[i]?.id)) return;
+    const unchanged = (g: Gift, i: number) =>
+      g.id === this.gifts()[i]?.id && !!g.is_important === !!this.gifts()[i]?.is_important;
+    if (!previous || previous.every(unchanged)) return;
     await this.saveOrder(previous);
   }
 
-  // Enregistre l'ordre affiché ; en cas d'échec, revient à l'ordre d'avant
+  // Enregistre l'ordre affiché, et les favoris gagnés ou perdus en route ;
+  // en cas d'échec, revient à la liste d'avant
   private async saveOrder(previous: Gift[]) {
     const ordered = this.gifts().map((g, i) => ({ ...g, position: i + 1 }));
     this.gifts.set(ordered);
+    const wasImportant = new Map(previous.map((g) => [g.id, !!g.is_important]));
+    const favoriteChanges = ordered.filter((g) => wasImportant.get(g.id) !== !!g.is_important);
     try {
+      for (const gift of favoriteChanges) {
+        const { error } = await this.supabaseSvc.setGiftImportant(gift.id!, !!gift.is_important);
+        if (error) throw error;
+      }
       await this.supabaseSvc.reorderGifts(
         this.memberId,
         ordered.map((g) => g.id!),
       );
+      for (const gift of favoriteChanges) {
+        this.toastSvc.show(
+          gift.is_important ? `⭐ « ${gift.title} » devient favori` : `« ${gift.title} » n’est plus favori`,
+        );
+      }
     } catch (err) {
       console.error(err);
       this.gifts.set(previous);

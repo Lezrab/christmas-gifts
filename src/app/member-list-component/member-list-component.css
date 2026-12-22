@@ -805,6 +805,32 @@
   transition: box-shadow 0.15s, opacity 0.15s;
 }
 
+/* Favoris : bien visibles, comme sur les cartes (bordure dorée, fond doré léger) */
+.reorder-item.favorite {
+  border: 2px solid var(--color-mustard);
+  background: color-mix(in srgb, var(--color-mustard) 12%, var(--color-surface));
+}
+
+.favorite-star {
+  flex-shrink: 0;
+  margin-right: -6px; /* Collée au titre */
+}
+
+/* Séparateurs « Favoris » / « Autres idées » */
+.reorder-section {
+  margin: 10px 0 0;
+  padding: 0 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.reorder-section:first-child {
+  margin-top: 0;
+}
+
 .reorder-item.dragging {
   opacity: 0.5;
   border-style: dashed;
