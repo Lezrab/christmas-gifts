@@ -375,38 +375,10 @@
   }
 }
 
-/* --- MODALE --- */
-.modal {
-  border: none;
-  border-radius: 18px;
-  padding: 0;
-  width: 95%;
-  max-width: 500px;
-  background: var(--color-surface);
-  box-shadow: 0 20px 40px rgba(46, 52, 64, 0.35);
-}
+/* --- MODALE (style commun dans styles.css) --- */
 
-.modal::backdrop {
-  background: rgba(46, 52, 64, 0.5);
-  backdrop-filter: blur(4px);
-}
-
-.modal-content {
-  padding: 30px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.modal-content h2 {
-  font-family: var(--font-title);
-  color: var(--color-ink);
-  text-align: center;
-  font-size: 1.6rem;
-  margin-bottom: 10px;
-}
-
-.form-group {
+/* Champ « Précisions » des infos utiles, sur la page : même allure que dans les fenêtres */
+.profile-notes .form-group {
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -414,7 +386,7 @@
   width: 100%;
 }
 
-.form-group label {
+.profile-notes .form-group label {
   font-weight: bold;
   color: var(--color-muted);
   font-size: 0.9rem;
@@ -422,8 +394,7 @@
   letter-spacing: 0.3px;
 }
 
-.form-group input,
-.form-group textarea {
+.profile-notes .form-group textarea {
   width: 100%;
   box-sizing: border-box;
   padding: 10px;
@@ -432,17 +403,9 @@
   font-family: var(--font-body);
 }
 
-.form-group input:focus,
-.form-group textarea:focus {
+.profile-notes .form-group textarea:focus {
   outline: none;
   border-color: var(--color-teal);
-}
-
-.modal-actions {
-  display: flex;
-  gap: 10px;
-  justify-content: flex-end;
-  margin-top: 10px;
 }
 
 .input-wrapper {
@@ -479,28 +442,8 @@
   100% { transform: rotate(360deg); }
 }
 
-/* Le titre reçoit le focus à l'ouverture (au lieu d'un champ) : pas de cadre visible */
-.modal-content h2:focus {
-  outline: none;
-}
-
-/* Fenêtres plus compactes sur téléphone */
+/* Détails plus compacts sur téléphone */
 @media (max-width: 600px) {
-  .modal {
-    width: calc(100% - 24px);
-    max-height: calc(100dvh - 24px);
-  }
-
-  .modal-content {
-    padding: 20px 18px;
-    gap: 12px;
-  }
-
-  .modal-content h2 {
-    font-size: 1.25rem;
-    margin: 0 0 4px;
-  }
-
   .details-view .modal-content {
     max-height: calc(100dvh - 24px);
   }
@@ -512,15 +455,6 @@
 
   .detail-item {
     margin-bottom: 12px;
-  }
-
-  .modal-actions {
-    flex-wrap: wrap;
-  }
-
-  .modal-actions > * {
-    flex: 1;
-    text-align: center;
   }
 }
 
@@ -802,77 +736,6 @@
   justify-content: center;
 }
 
-/* Conteneur de l'image en haut de modale */
-.image-preview-wrapper {
-  width: 100%;
-  height: 180px;
-  background: var(--color-soft);
-  border-radius: 12px;
-  margin-bottom: 15px;
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  border: 2px dashed var(--color-line);
-}
-
-.image-preview-wrapper img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain; /* Garde les proportions de l'image */
-}
-
-/* Cacher l'input file moche et styliser le label */
-input[type="file"] {
-  display: none;
-}
-
-/* Bouton supprimer l'image */
-.remove-img-btn {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  background: rgba(163, 78, 83, 0.9);
-  color: #fff;
-  border: none;
-  border-radius: 50%;
-  width: 25px;
-  height: 25px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: bold;
-}
-
-.no-image-placeholder {
-  text-align: center;
-  color: var(--color-muted);
-}
-
-.image-preview-wrapper.loading {
-  opacity: 0.7;
-  border-color: var(--color-teal);
-}
-
-.loader-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  color: var(--color-teal-dark);
-}
-
-.spinner {
-  width: 30px;
-  height: 30px;
-  border: 4px solid var(--color-teal-soft);
-  border-top: 4px solid var(--color-teal);
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-}
-
 /* --- Cadeaux reçus (sa propre liste, après Noël / l'anniversaire) --- */
 .received-section {
   margin-top: 40px;
@@ -962,11 +825,6 @@ input[type="file"] {
 
 .form-row .quantity-group {
   flex: 0 0 110px;
-}
-
-.form-group .required {
-  color: var(--color-accent-dark);
-  text-transform: none;
 }
 
 .form-group input[aria-invalid='true'] {
@@ -1082,4 +940,16 @@ input[type="file"] {
   .contribution-badge {
     display: none !important;
   }
+}
+/* Liste d'un profil hors de ses groupes */
+.no-access {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  text-decoration: none;
+}
+
+.no-access a {
+  text-decoration: none;
 }

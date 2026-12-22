@@ -10,7 +10,7 @@ import {
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { EditableGiftFields, Supabase } from '../services/supabase';
 import { Gift, GiftAdvance, GiftContribution, ReceivedGift } from '../models/gift/gift';
 import { ThemeService } from '../services/theme';
@@ -33,7 +33,7 @@ const KEPT_MESSAGE =
   templateUrl: './member-list-component.html',
   styleUrl: './member-list-component.css',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule], // Ajoute FormsModule si tu veux éditer les cadeaux ici
+  imports: [FormsModule, RouterLink],
 })
 export class MemberListComponent implements OnInit {
   memberId = '';
@@ -74,10 +74,9 @@ export class MemberListComponent implements OnInit {
   );
   // Infos acheté / participations / commentaires : jamais hors de ses groupes ni sur sa propre liste
   readonly showStatus = computed(() => this.canEdit() && !this.isOwnList());
-  // Connecté mais hors des groupes de ce profil : lecture seule
-  readonly isOutsider = computed(
-    () => this.auth.isLoggedIn() && !!this.currentMemberId() && !this.canEdit(),
-  );
+  // Profil hors de ses groupes (ex : la famille vue par un ami, via un lien) : liste fermée.
+  // Un profil présent dans deux groupes reste visible des deux. La base fait la même vérification.
+  readonly noAccess = signal(false);
   // Tailles & précisions : propriétaire du profil, admin de son groupe ou super-admin
   readonly canEditInfos = computed(
     () => this.isOwnList() || this.auth.canManage(this.memberGroupIds()),
@@ -193,16 +192,31 @@ export class MemberListComponent implements OnInit {
     const loadId = ++this.loadId;
     const stale = () => loadId !== this.loadId;
     try {
-      // On récupère le profil (nom) et ses groupes (droits) avant tout le reste
-      const [profile, memberships] = await Promise.all([
-        this.supabaseSvc.getProfileById(this.memberId),
-        this.supabaseSvc.getMemberships(this.memberId).catch((err) => {
-          console.error(err); // Migration des groupes pas encore passée
-          return [];
-        }),
-      ]);
+      // D'abord ses groupes : hors des siens, on n'en lit pas plus (pas même le prénom)
+      const memberships = await this.supabaseSvc.getMemberships(this.memberId).catch((err) => {
+        console.error(err); // Migration des groupes pas encore passée
+        return [];
+      });
       if (stale()) return;
       this.memberGroupIds.set(memberships.map((m) => m.group_id));
+      // (Sans compte validé, siteGuard ne laisse pas arriver jusqu'ici)
+      this.noAccess.set(
+        this.auth.isLoggedIn() && !this.auth.canActOn(this.memberId, this.memberGroupIds()),
+      );
+      if (this.noAccess()) {
+        this.memberName.set('');
+        this.gifts.set([]);
+        this.receivedGifts.set([]);
+        this.memberSizes.set({});
+        this.memberNotes.set('');
+        this.birthdaySoon.set(false);
+        this.themeSvc.setOverride(null);
+        this.titleService.setTitle('Liste non accessible');
+        return;
+      }
+
+      const profile = await this.supabaseSvc.getProfileById(this.memberId);
+      if (stale()) return;
       this.memberName.set(profile?.name || 'Inconnu');
       this.memberHasAccount.set(!!profile?.user_id);
       this.memberSizes.set(profile?.sizes ?? {});

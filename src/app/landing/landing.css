@@ -244,49 +244,18 @@
   transform: scale(1.1);
 }
 
-/* Style de la modale native */
-.modal {
-  border: none;
-  border-radius: 15px;
-  padding: 0;
-  width: 90%;
-  max-width: 400px;
-  box-shadow: 0 20px 25px -5px rgba(46, 52, 64, 0.15);
+/* Fenêtres : même style que celles des idées (voir styles.css) */
+
+/* Photo de profil : ronde, comme sur les cartes */
+.avatar-preview {
+  width: 140px;
+  height: 140px;
+  margin: 0 auto 15px;
+  border-radius: 50%;
 }
 
-.modal::backdrop {
-  background: rgba(46, 52, 64, 0.45);
-  backdrop-filter: blur(3px);
-}
-
-.modal-content {
-  padding: 30px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.form-group {
-  display: flex;
-  flex-direction: column;
-  text-align: left;
-  gap: 8px;
-}
-
-.form-group input {
-  padding: 10px;
-  border: 1px solid var(--color-line);
-  border-radius: 8px;
-  font-size: 16px;
-  font-family: var(--font-body);
-}
-
-/* --- Boutons dans la Modale (Annuler / Enregistrer) --- */
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 15px; /* Plus d'espace */
-  margin-top: 25px;
+.avatar-preview img {
+  object-fit: cover;
 }
 
 /* Statut du compte associé (visible par l'admin) */
@@ -328,6 +297,10 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
+}
+
+.group-choice select {
+  width: auto;
 }
 
 .group-choice select,

@@ -1,7 +1,7 @@
 <div class="list-container">
   <header class="list-header">
     <h1>{{ getListTitle(memberName()) }}</h1>
-    @if (!isLoading()) {
+    @if (!isLoading() && !noAccess()) {
     <div class="header-actions">
       @if (canReorder() && gifts().length > 1) {
         <button
@@ -36,6 +36,11 @@
       <div class="spinner"></div>
       <p>Chargement de la liste...</p>
     </div>
+  } @else if (noAccess()) {
+    <div class="no-access">
+      <p class="mode-banner">🔒 Cette liste n'est pas accessible : ce profil ne fait partie d'aucun de tes groupes.</p>
+      <a class="btn-save" routerLink="/">Retour à l’accueil</a>
+    </div>
   } @else {
 
   @if (birthdaySoon()) {
@@ -48,10 +53,6 @@
     <p class="mode-banner">
       🤫 C'est ta liste : les achats, participations, commentaires et idées proposées par les autres
       sont cachés pour garder la surprise.
-    </p>
-  } @else if (isOutsider()) {
-    <p class="mode-banner">
-      👀 {{ memberName() }} ne fait partie d'aucun de tes groupes : tu peux consulter sa liste, mais pas la modifier.
     </p>
   }
 

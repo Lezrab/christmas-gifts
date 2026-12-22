@@ -23,6 +23,15 @@ test.describe('Accès', () => {
     await expect(page.getByRole('link', { name: 'Hugo' })).toBeVisible();
     await expect(page.getByRole('link', { name: /Anne-Charlotte/ })).toHaveCount(0);
   });
+
+  test('la liste d’un profil hors de ses groupes reste fermée, même avec le lien', async ({ page, openAs }) => {
+    await openAs('membre', '/list/p-anne');
+    await expect(page.getByText('Cette liste n\'est pas accessible')).toBeVisible();
+    await expect(page.getByText(/Anne-Charlotte/)).toHaveCount(0);
+    await expect(page.locator('.gift-card')).toHaveCount(0);
+    await page.getByRole('link', { name: 'Retour à l’accueil' }).click();
+    await expect(page).toHaveURL('/');
+  });
 });
 
 test('connexion avec un code reçu par mail', async ({ page }) => {
@@ -185,11 +194,13 @@ test.describe('La surprise est gardée', () => {
 
 test('la photo choisie pour un profil n’est pas gardée pour le suivant', async ({ page, openAs }) => {
   await openAs('admin', '/');
-  const photo = page.getByLabel('Photo de profil');
+  const photo = page.getByLabel(/(Ajouter une|Changer la) photo/);
   await page.getByRole('button', { name: 'Modifier le profil de Hugo' }).first().click();
   await photo.setInputFiles({ name: 'hugo.png', mimeType: 'image/png', buffer: Buffer.from('x') });
   await expect(page.getByRole('button', { name: 'Enregistrer' })).toBeEnabled(); // Envoi terminé
   await expect(photo).toHaveValue(/hugo\.png$/);
+  // Aperçu, comme pour une idée (la fausse image ne s'affiche pas partout : on vérifie son adresse)
+  await expect(page.locator('dialog[open] .avatar-preview img')).toHaveAttribute('src', /./);
   await page.getByRole('button', { name: 'Annuler' }).click();
   await page.getByRole('button', { name: 'Modifier le profil de Lucie' }).first().click();
   await expect(photo).toHaveValue('');

@@ -94,28 +94,44 @@
 <dialog #profileModal class="modal" (click)="onBackdropClick($event)">
   <button type="button" class="modal-close" aria-label="Fermer" (click)="closeModal()">×</button>
   <div class="modal-content">
-    <h2 tabindex="-1" autofocus>{{ selectedMember.id ? 'Modifier le Profil' : 'Nouveau Profil' }}</h2>
+    <h2 tabindex="-1" autofocus>{{ selectedMember.id ? 'Modifier le Profil 👤' : 'Nouveau Profil 👤' }}</h2>
+
+    <div class="image-preview-wrapper avatar-preview" [class.loading]="isUploading()">
+      @if (isUploading()) {
+        <div class="loader-container">
+          <div class="spinner"></div>
+        </div>
+      } @else if (selectedMember.avatar_url) {
+        <img [src]="selectedMember.avatar_url" alt="Photo de profil">
+        <button class="remove-img-btn" aria-label="Retirer la photo" (click)="selectedMember.avatar_url = ''">×</button>
+      } @else {
+        <div class="no-image-placeholder">
+          <span>📸</span>
+          <p>Aucune photo</p>
+        </div>
+      }
+    </div>
+
+    <div class="form-group file-input-group">
+      <label for="profile-photo" class="custom-file-upload">
+        {{ selectedMember.avatar_url ? '➕ Changer la photo' : '➕ Ajouter une photo' }}
+      </label>
+      <input #photoInput id="profile-photo" type="file" [disabled]="isUploading()" (change)="onFileSelected($event)" accept="image/*">
+    </div>
 
     <div class="form-group">
-      <label for="profile-name">Prénom</label>
+      <label for="profile-name">Prénom <span class="required">(obligatoire)</span></label>
       <input id="profile-name" type="text" [(ngModel)]="selectedMember.name" placeholder="Prénom" required>
     </div>
 
     <div class="form-group">
-      <span>Anniversaire</span>
+      <span class="field-label">Anniversaire</span>
       <app-birthday-input [(value)]="selectedMember.birthday" />
-    </div>
-
-    <div class="form-group">
-      <label for="profile-photo">Photo de profil</label>
-      <div class="file-upload">
-        <input #photoInput id="profile-photo" type="file" [disabled]="isUploading()" (change)="onFileSelected($event)" accept="image/*">
-      </div>
     </div>
 
     @if (editableGroups().length) {
       <div class="form-group">
-        <span>Groupes</span>
+        <span class="field-label">Groupes</span>
         <div class="group-choices">
           @for (group of editableGroups(); track group.id) {
             <div class="group-choice">
@@ -147,7 +163,7 @@
 
     @if (auth.isAdmin() && selectedMember.id) {
       <div class="form-group">
-        <span>Compte associé</span>
+        <span class="field-label">Compte associé</span>
         @if (selectedMember.user_id) {
           <button class="btn-cancel" (click)="unlinkAccount()">Dissocier le compte</button>
         } @else {

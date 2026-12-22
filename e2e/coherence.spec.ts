@@ -124,6 +124,40 @@ test('les fenêtres tiennent dans l’écran', async ({ page, openAs }) => {
   }
 });
 
+test('aucune fenêtre ne défile de côté', async ({ page, openAs }) => {
+  const dialog = page.locator('dialog[open]');
+  const tooWide = () =>
+    dialog.locator('.modal-content').evaluate((content) => {
+      const right = content.getBoundingClientRect().right;
+      return {
+        overflow: content.scrollWidth - content.clientWidth,
+        culprits: [...content.querySelectorAll<HTMLElement>('*')]
+          .filter((el) => el.getBoundingClientRect().right > right + 1)
+          .map((el) => `${el.tagName.toLowerCase()}.${el.className}`),
+      };
+    });
+  const check = async (open: () => Promise<void>) => {
+    await open();
+    expect(await tooWide()).toEqual({ overflow: 0, culprits: [] });
+    await dialog.getByRole('button', { name: 'Fermer', exact: true }).click();
+  };
+
+  await openAs('membre', '/list/p-hugo');
+  await check(async () => {
+    await page.getByRole('button', { name: 'Ajouter une idée' }).click();
+    const photo = (await dialog.locator('.image-preview-wrapper').boundingBox())!;
+    expect(photo.height, 'cadre de la photo pas écrasé').toBeGreaterThan(150);
+  });
+  await check(() => page.getByRole('button', { name: 'Casque de vélo' }).click());
+  await openAs('admin', '/');
+  await check(async () => {
+    await page.getByRole('button', { name: /^Modifier le profil de / }).first().click();
+    const photo = (await dialog.locator('.avatar-preview').boundingBox())!;
+    expect(photo.height, 'photo du profil pas écrasée').toBeGreaterThan(130);
+  });
+  await check(() => page.getByRole('button', { name: 'Groupes' }).click());
+});
+
 test('la croix ferme une fenêtre sans avoir à descendre', async ({ page, openAs }) => {
   await openAs('membre', '/list/p-hugo');
   const dialog = page.locator('dialog[open]');

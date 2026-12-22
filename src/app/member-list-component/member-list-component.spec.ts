@@ -176,7 +176,6 @@ describe('MemberListComponent', () => {
     it('sans compte, on ne peut rien modifier', () => {
       expect(component.canEdit()).toBe(false);
       expect(component.showStatus()).toBe(false);
-      expect(component.isOutsider()).toBe(false);
     });
 
     it("un membre du même groupe peut agir et voit les statuts", () => {
@@ -187,11 +186,31 @@ describe('MemberListComponent', () => {
       expect(component.canEditInfos()).toBe(false);
     });
 
-    it("une personne d'un autre groupe est en lecture seule", () => {
+    it("une personne d'un autre groupe ne voit pas la liste, même avec le lien", async () => {
       logInAs('zoe', 'Zoé', [{ profile_id: 'zoe', group_id: 'amis', role: 'member' }]);
+      supabaseMock['getProfileById'].mockClear();
+      supabaseMock['getGiftsByMember'].mockClear();
+      await component.loadMemberData();
 
       expect(component.canEdit()).toBe(false);
-      expect(component.isOutsider()).toBe(true);
+      expect(component.noAccess()).toBe(true);
+      expect(component.memberName()).toBe('');
+      expect(component.gifts()).toEqual([]);
+      expect(supabaseMock['getProfileById']).not.toHaveBeenCalled();
+      expect(supabaseMock['getGiftsByMember']).not.toHaveBeenCalled();
+    });
+
+    it('un profil présent dans deux groupes reste visible des deux', async () => {
+      supabaseMock['getMemberships'].mockResolvedValue([
+        { profile_id: 'member-1', group_id: 'fam', role: 'member' },
+        { profile_id: 'member-1', group_id: 'amis', role: 'member' },
+      ]);
+      logInAs('zoe', 'Zoé', [{ profile_id: 'zoe', group_id: 'amis', role: 'member' }]);
+      await component.loadMemberData();
+
+      expect(component.noAccess()).toBe(false);
+      expect(component.memberName()).toBe('Alice');
+      expect(component.canEdit()).toBe(true);
     });
 
     it("un admin du groupe peut modifier les infos du profil", () => {

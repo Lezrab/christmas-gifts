@@ -800,6 +800,208 @@ textarea {
   color: var(--color-ink);
 }
 
+/* --- Fenêtres (idées, profils, groupes, corbeilles) : un seul style pour tout le site --- */
+.modal {
+  border: none;
+  border-radius: 18px;
+  padding: 0;
+  width: 95%;
+  max-width: 500px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 20px 40px rgba(46, 52, 64, 0.35);
+}
+
+/* Bordures et marges comprises dans les largeurs : rien ne dépasse (sinon, barre de défilement de côté) */
+.modal,
+.modal *,
+.modal *::before,
+.modal *::after {
+  box-sizing: border-box;
+}
+
+.modal::backdrop {
+  background: rgba(46, 52, 64, 0.5);
+  backdrop-filter: blur(4px);
+}
+
+.modal-content {
+  padding: 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.modal-content h2 {
+  font-family: var(--font-title);
+  color: var(--color-ink);
+  text-align: center;
+  font-size: 1.6rem;
+  margin-bottom: 10px;
+}
+
+/* Le titre reçoit le focus à l'ouverture (au lieu d'un champ) : pas de cadre visible */
+.modal-content h2:focus {
+  outline: none;
+}
+
+.modal .form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 15px;
+  width: 100%;
+  text-align: left;
+}
+
+.modal .form-group > label,
+.modal .form-group > .field-label {
+  font-weight: bold;
+  color: var(--color-muted);
+  font-size: 0.9rem;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.modal .form-group input,
+.modal .form-group textarea,
+.modal .form-group select {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  font-family: var(--font-body);
+  font-size: 16px; /* Pas de zoom automatique sur iPhone */
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.modal .form-group .required {
+  color: var(--color-accent-dark);
+  text-transform: none;
+}
+
+.modal .form-group input[type='checkbox'] {
+  width: auto;
+}
+
+.modal .form-group input:focus,
+.modal .form-group textarea:focus,
+.modal .form-group select:focus {
+  outline: none;
+  border-color: var(--color-teal);
+}
+
+.modal-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+/* Photo en haut du formulaire (idée ou profil), et son bouton « Ajouter une photo » */
+.image-preview-wrapper {
+  flex-shrink: 0; /* Sinon, quand la fenêtre défile, le cadre s'écrase en un trait */
+  width: 100%;
+  height: 180px;
+  background: var(--color-soft);
+  border-radius: 12px;
+  margin-bottom: 15px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border: 2px dashed var(--color-line);
+}
+
+.image-preview-wrapper img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.image-preview-wrapper.loading {
+  opacity: 0.7;
+  border-color: var(--color-teal);
+}
+
+.modal input[type='file'] {
+  display: none;
+}
+
+.remove-img-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: rgba(163, 78, 83, 0.9);
+  color: #fff;
+  border: none;
+  border-radius: 50%;
+  width: 25px;
+  height: 25px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+}
+
+.no-image-placeholder {
+  text-align: center;
+  color: var(--color-muted);
+}
+
+.loader-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  color: var(--color-teal-dark);
+}
+
+.spinner {
+  width: 30px;
+  height: 30px;
+  border: 4px solid var(--color-teal-soft);
+  border-top: 4px solid var(--color-teal);
+  border-radius: 50%;
+  animation: modal-spin 1s linear infinite;
+}
+
+@keyframes modal-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Fenêtres plus compactes sur téléphone */
+@media (max-width: 600px) {
+  .modal {
+    width: calc(100% - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+
+  .modal-content {
+    padding: 20px 18px;
+    gap: 12px;
+  }
+
+  .modal-content h2 {
+    font-size: 1.25rem;
+    margin: 0 0 4px;
+  }
+
+  .modal-actions {
+    flex-wrap: wrap;
+  }
+
+  .modal-actions > * {
+    flex: 1;
+    text-align: center;
+  }
+}
+
 /* Croix des fenêtres, en haut à droite. C'est le contenu qui défile, pas la fenêtre :
    la croix reste visible sans remonter, surtout sur téléphone. */
 .modal[open] {
