@@ -14,8 +14,9 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Auth } from '../services/auth';
 import { Toast } from '../services/toast';
-import { deviceHasPasskey, passkeyAvailable, passkeyError, rememberPasskey } from '../passkey';
+import { deviceHasPasskey, passkeyAvailable, passkeyError, rememberPasskey, UNLOCK } from '../passkey';
 import { TURNSTILE_SITE_KEY, TurnstileComponent } from '../turnstile/turnstile';
+import { UnlockIconComponent } from '../unlock-icon/unlock-icon';
 
 // Connexion et inscription : Google, ou un code reçu par mail (pas de mot de passe).
 // Une passkey, ajoutée depuis « Mon compte », permet ensuite d'aller plus vite.
@@ -24,7 +25,7 @@ import { TURNSTILE_SITE_KEY, TurnstileComponent } from '../turnstile/turnstile';
   standalone: true,
   templateUrl: './login.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, TurnstileComponent],
+  imports: [FormsModule, TurnstileComponent, UnlockIconComponent],
   host: { '(window:popstate)': 'codeStep.set(false)' },
 })
 export class LoginComponent implements OnDestroy {
@@ -100,6 +101,7 @@ export class LoginComponent implements OnDestroy {
   // --- Passkey ---
   // Appareil connu : Face ID s'ouvre tout seul à l'arrivée, avec un bouton de secours.
   // Sinon, le navigateur propose la passkey quand on touche le champ Email.
+  protected readonly unlock = UNLOCK;
   readonly passkeyKnown = signal(passkeyAvailable() && deviceHasPasskey());
   private passkeyAttempt: AbortController | null = null;
 

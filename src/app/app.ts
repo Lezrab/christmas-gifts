@@ -18,6 +18,8 @@ import { ThemeService } from './services/theme';
 import { ModeService } from './services/mode';
 import { InstallService } from './services/install';
 import { PasskeyOfferService } from './services/passkey-offer';
+import { UNLOCK } from './passkey';
+import { UnlockIconComponent } from './unlock-icon/unlock-icon';
 import { Theme } from './theme';
 
 interface Particle {
@@ -50,7 +52,7 @@ const SCENE_THEMES: Theme[] = ['christmas', 'spring', 'summer'];
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, NgTemplateOutlet],
+  imports: [RouterOutlet, RouterLink, NgTemplateOutlet, UnlockIconComponent],
   templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './app.css',
@@ -74,6 +76,7 @@ export class App {
   protected readonly dark = inject(ModeService).dark;
   protected readonly installSvc = inject(InstallService);
   protected readonly passkeyOffer = inject(PasskeyOfferService);
+  protected readonly unlock = UNLOCK;
 
   constructor() {
     this.themeSvc.load();

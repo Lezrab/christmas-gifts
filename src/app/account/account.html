@@ -34,9 +34,9 @@
 
     @if (passkeys(); as list) {
       <section class="account-section">
-        <h2>👆 Passkeys</h2>
+        <h2><app-unlock-icon /> Connexion rapide</h2>
         <p class="account-hint">
-          Connecte-toi avec Face ID, ton empreinte ou le code de ton appareil, sans attendre de mail.
+          Sur cet appareil, connecte-toi avec {{ unlock }}, sans attendre de mail.
           Google et le code par mail marchent toujours.
         </p>
         @if (list.length) {
@@ -44,8 +44,8 @@
             @for (passkey of list; track passkey.id) {
               <li>
                 <span>
-                  <strong>{{ passkey.friendly_name || 'Passkey' }}</strong>
-                  <small>Ajoutée le {{ passkeyDate(passkey) }}</small>
+                  <strong>{{ passkey.friendly_name || 'Appareil' }}</strong>
+                  <small>Ajouté le {{ passkeyDate(passkey) }}</small>
                 </span>
                 <button class="btn-link" [disabled]="isSavingPasskey()" (click)="removePasskey(passkey)">Retirer</button>
               </li>
@@ -53,7 +53,7 @@
           </ul>
         }
         <button class="btn-google" type="button" [disabled]="isSavingPasskey()" (click)="addPasskey()">
-          Ajouter une passkey sur cet appareil
+          Activer {{ unlock }}
         </button>
       </section>
     }

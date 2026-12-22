@@ -43,7 +43,7 @@
 
       @if (passkeyKnown()) {
         <button class="btn-google" type="button" [disabled]="isLoading() || captchaMissing()" (click)="openPasskey()">
-          <span aria-hidden="true">🔑</span> Utiliser ma passkey
+          <app-unlock-icon /> Utiliser {{ unlock }}
         </button>
       }
 

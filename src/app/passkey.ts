@@ -10,6 +10,29 @@ export function passkeyAvailable(hostname = location.hostname): boolean {
   return 'PublicKeyCredential' in window && [PASSKEY_DOMAIN, 'localhost'].includes(hostname);
 }
 
+// Le mot « passkey » parle peu : on nomme ce que la personne utilise vraiment. Le navigateur ne le
+// dit pas, on le devine d'après le système (un Mac sans Touch ID demande en fait son mot de passe).
+export function unlockMethod(ua = navigator.userAgent, touchPoints = navigator.maxTouchPoints): string {
+  if (/iPhone|iPod/.test(ua)) return 'Face ID';
+  if (/iPad/.test(ua) || (/Macintosh/.test(ua) && touchPoints > 1)) return 'Face ID ou Touch ID'; // iPad récent : se dit Mac
+  if (/Macintosh/.test(ua)) return 'Touch ID';
+  if (/Windows/.test(ua)) return 'Windows Hello';
+  if (/Android/.test(ua)) return 'ton empreinte';
+  return 'le code de ton appareil';
+}
+
+export const UNLOCK = unlockMethod();
+
+// Icône à côté du nom : visage (Face ID, Windows Hello), empreinte (Touch ID, Android), sinon cadenas
+export type UnlockIcon = 'face' | 'fingerprint' | 'lock';
+export function unlockIcon(method = UNLOCK): UnlockIcon {
+  if (method.startsWith('Face ID') || method === 'Windows Hello') return 'face';
+  if (method === 'Touch ID' || method === 'ton empreinte') return 'fingerprint';
+  return 'lock';
+}
+const UNLOCK_CAPITALIZED = UNLOCK[0].toUpperCase() + UNLOCK.slice(1);
+export const UNLOCK_READY = `C’est prêt : la prochaine fois, ${UNLOCK} suffira 🔑`;
+
 // Un navigateur ne dit pas si une passkey existe : on retient qu'elle a servi sur cet appareil
 const DEVICE_KEY = 'passkey';
 
@@ -44,17 +67,17 @@ export function passkeyError(err: any): string | null {
       return null;
     case 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED':
     case 'webauthn_credential_exists':
-      return 'Cet appareil a déjà une passkey pour ton compte';
+      return 'Cet appareil est déjà prêt pour ton compte';
     case 'webauthn_credential_not_found':
-      return "Cette passkey n'est plus reconnue : connecte-toi avec Google ou un code";
+      return "Cet appareil n'est plus reconnu : connecte-toi avec Google ou un code";
     case 'webauthn_challenge_expired':
     case 'webauthn_challenge_not_found':
       return 'Trop de temps écoulé, réessaie';
     case 'too_many_passkeys':
-      return 'Nombre maximum de passkeys atteint : retires-en une avant';
+      return "Trop d'appareils enregistrés : retires-en un avant";
     case 'captcha_failed':
       return 'La vérification anti-robot a échoué, réessaie';
     default:
-      return 'La passkey ne marche pas pour le moment';
+      return `${UNLOCK_CAPITALIZED} ne marche pas pour le moment`;
   }
 }

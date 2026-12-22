@@ -13,14 +13,15 @@ import { THEME_LABELS, ThemeSetting } from '../theme';
 import { BirthdayInputComponent } from '../birthday-input/birthday-input';
 import { Member } from '../models/member/member';
 import { avatarColor } from '../avatar-color';
-import { passkeyAvailable, passkeyError, rememberPasskey } from '../passkey';
+import { UnlockIconComponent } from '../unlock-icon/unlock-icon';
+import { passkeyAvailable, passkeyError, rememberPasskey, UNLOCK, UNLOCK_READY } from '../passkey';
 
 @Component({
   selector: 'app-account',
   standalone: true,
   templateUrl: './account.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, BirthdayInputComponent],
+  imports: [FormsModule, BirthdayInputComponent, UnlockIconComponent],
 })
 export class AccountComponent implements OnInit {
   protected auth = inject(Auth);
@@ -166,6 +167,7 @@ export class AccountComponent implements OnInit {
 
   // Passkeys du compte (null = appareil incompatible, ou pas activées dans Supabase : section masquée)
   passkeys = signal<PasskeyListItem[] | null>(null);
+  protected readonly unlock = UNLOCK;
   isSavingPasskey = signal(false);
 
   async loadPasskeys() {
@@ -178,7 +180,7 @@ export class AccountComponent implements OnInit {
     try {
       await this.auth.addPasskey();
       rememberPasskey(true);
-      this.toastSvc.show('Passkey ajoutée 🔑');
+      this.toastSvc.show(UNLOCK_READY);
       await this.loadPasskeys();
     } catch (err: any) {
       if (err?.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED') rememberPasskey(true);
@@ -193,15 +195,15 @@ export class AccountComponent implements OnInit {
   }
 
   async removePasskey(passkey: PasskeyListItem) {
-    if (!confirm('Retirer cette passkey ? Elle ne permettra plus de se connecter.')) return;
+    if (!confirm('Retirer cet appareil ? Il ne permettra plus de se connecter sans mail.')) return;
     this.isSavingPasskey.set(true);
     try {
       await this.auth.removePasskey(passkey.id);
       this.passkeys.update((list) => list?.filter((p) => p.id !== passkey.id) ?? null);
-      this.toastSvc.show('Passkey retirée');
+      this.toastSvc.show('Appareil retiré');
     } catch (err) {
       console.error(err);
-      this.toastSvc.show('Impossible de retirer cette passkey', 'error');
+      this.toastSvc.show('Impossible de retirer cet appareil', 'error');
     } finally {
       this.isSavingPasskey.set(false);
     }

@@ -1,7 +1,7 @@
 import { computed, effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { Auth } from './auth';
 import { Toast } from './toast';
-import { passkeyAvailable, passkeyError, passkeyOnDevice, rememberPasskey } from '../passkey';
+import { passkeyAvailable, passkeyError, passkeyOnDevice, rememberPasskey, UNLOCK_READY } from '../passkey';
 
 const KEY = 'passkeyOfferDismissed';
 
@@ -47,7 +47,7 @@ export class PasskeyOfferService {
     try {
       await this.auth.addPasskey();
       rememberPasskey(true);
-      this.toastSvc.show('C’est prêt : la prochaine fois, Face ID ou ton empreinte suffiront 🔑');
+      this.toastSvc.show(UNLOCK_READY);
     } catch (err: any) {
       if (err?.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED') rememberPasskey(true);
       const message = passkeyError(err);

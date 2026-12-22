@@ -48,15 +48,15 @@ test('passkey : ajoutée dans Mon compte, puis utilisée toute seule à l’arri
   };
   const first = await reader(page);
   await openAs('membre', '/account');
-  await page.getByRole('button', { name: 'Ajouter une passkey' }).click();
-  await expect(page.getByText('Passkey ajoutée')).toBeVisible();
+  await page.getByRole('button', { name: 'Activer Windows Hello' }).click(); // Chrome de Playwright : se dit Windows
+  await expect(page.getByText('C’est prêt')).toBeVisible();
   const { credentials } = await first.cdp.send('WebAuthn.getCredentials', { authenticatorId: first.authenticatorId });
   expect(credentials).toHaveLength(1);
 
   // Après une déconnexion voulue : pas d'ouverture automatique de la fenêtre
   await first.cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId: first.authenticatorId });
   await page.getByRole('button', { name: 'Se déconnecter' }).click();
-  await expect(page.getByRole('button', { name: 'Utiliser ma passkey' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Utiliser Windows Hello' })).toBeEnabled();
 
   // Nouvelle visite sur le même appareil : connecté sans rien toucher
   const visit = await context.newPage();
@@ -70,7 +70,7 @@ test('passkey : ajoutée dans Mon compte, puis utilisée toute seule à l’arri
 test('passkey : aucun bouton sur un appareil qui n’en a pas utilisé', async ({ page }) => {
   await page.goto('/login');
   await expect(page.getByRole('button', { name: 'Continuer avec Google' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Utiliser ma passkey' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Utiliser / })).toHaveCount(0);
   await expect(page.getByLabel('Email')).toHaveAttribute('autocomplete', /webauthn$/);
 });
 
@@ -110,11 +110,11 @@ test.describe('Bandeau passkey', () => {
 
 test('passkey : on peut la retirer', async ({ page, openAs }) => {
   await openAs('membre', '/account');
-  const section = page.locator('section', { has: page.getByRole('heading', { name: 'Passkeys' }) });
+  const section = page.locator('section', { has: page.getByRole('heading', { name: 'Connexion rapide' }) });
   test.skip(!(await page.evaluate(() => 'PublicKeyCredential' in window)), 'Navigateur sans passkeys');
   page.on('dialog', (dialog) => dialog.accept());
   await section.getByRole('button', { name: 'Retirer' }).click();
-  await expect(page.getByText('Passkey retirée')).toBeVisible();
+  await expect(page.getByText('Appareil retiré')).toBeVisible();
   await expect(section.getByRole('listitem')).toHaveCount(0);
 });
 
