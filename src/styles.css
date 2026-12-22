@@ -2,9 +2,27 @@
 @import '@fontsource-variable/karla/wght.css';
 @import '@fontsource-variable/schibsted-grotesk/wght.css';
 
+/* Police du système aux dimensions des nôtres, le temps qu'elles arrivent : le texte ne bouge pas */
+@font-face {
+  font-family: 'Karla secours';
+  src: local('Arial'), local('Liberation Sans'), local('Roboto');
+  size-adjust: 101.80%;
+  ascent-override: 90.08%;
+  descent-override: 24.75%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Schibsted secours';
+  src: local('Arial Bold'), local('Liberation Sans Bold'), local('Roboto Bold');
+  size-adjust: 102.28%;
+  ascent-override: 95.53%;
+  descent-override: 25.23%;
+  line-gap-override: 0%;
+}
+
 :root {
-  --font-title: 'Schibsted Grotesk Variable', sans-serif;
-  --font-body: 'Karla Variable', sans-serif;
+  --font-title: 'Schibsted Grotesk Variable', 'Schibsted secours', sans-serif;
+  --font-body: 'Karla Variable', 'Karla secours', sans-serif;
 
   --color-bg: #eef1f3;
   --color-surface: #ffffff;

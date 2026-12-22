@@ -10,7 +10,6 @@ import {
   viewChild,
   ChangeDetectionStrategy,
 } from '@angular/core';
-import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Auth } from '../services/auth';
 import { Toast } from '../services/toast';
@@ -20,12 +19,13 @@ import { UnlockIconComponent } from '../unlock-icon/unlock-icon';
 
 // Connexion et inscription : Google, ou un code reçu par mail (pas de mot de passe).
 // Une passkey, ajoutée depuis « Mon compte », permet ensuite d'aller plus vite.
+// Champs sans FormsModule : cette page est dans le premier fichier chargé, qui l'embarquerait en entier.
 @Component({
   selector: 'app-login',
   standalone: true,
   templateUrl: './login.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, TurnstileComponent, UnlockIconComponent],
+  imports: [TurnstileComponent, UnlockIconComponent],
   host: { '(window:popstate)': 'codeStep.set(false)' },
 })
 export class LoginComponent implements OnDestroy {

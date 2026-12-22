@@ -7,7 +7,7 @@
         📬 Recopie le code envoyé à <strong>{{ email }}</strong>.
         Rien reçu après une minute ? Regarde dans les indésirables.
       </p>
-      <form class="auth-form" (ngSubmit)="verifyCode()">
+      <form class="auth-form" novalidate (submit)="$event.preventDefault(); verifyCode()">
         <div class="form-group">
           <label for="login-code">Code reçu par mail</label>
           <input
@@ -19,7 +19,8 @@
             inputmode="numeric"
             autocomplete="one-time-code"
             maxlength="14"
-            [(ngModel)]="code"
+            [value]="code"
+            (input)="code = codeInput.value"
             required>
         </div>
         <button class="btn-save" type="submit" [disabled]="isLoading() || !code">
@@ -49,10 +50,10 @@
 
       <div class="auth-separator"><span>ou</span></div>
 
-      <form class="auth-form" (ngSubmit)="sendCode()">
+      <form class="auth-form" novalidate (submit)="$event.preventDefault(); sendCode()">
         <div class="form-group">
           <label for="email">Email</label>
-          <input id="email" name="email" type="email" autocomplete="username webauthn" [(ngModel)]="email" required>
+          <input #emailInput id="email" name="email" type="email" autocomplete="username webauthn" [value]="email" (input)="email = emailInput.value" required>
         </div>
         <button class="btn-save" type="submit" [disabled]="isLoading() || !email || captchaMissing()">
           {{ isLoading() ? '...' : captchaMissing() ? 'Vérification anti-robot…' : 'Recevoir un code' }}
