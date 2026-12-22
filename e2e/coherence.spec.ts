@@ -2,7 +2,8 @@ import { expect, Role, test } from './fixtures';
 
 // Cohérence des pages, dans chaque navigateur et sur téléphone :
 // rien ne dépasse, et tous les boutons d'une même famille se ressemblent.
-const PAGES: [string, Role, string][] = [
+// Dernier élément : profil regardé avec « Voir comme »
+const PAGES: [string, Role, string, string?][] = [
   ['accueil membre', 'membre', '/'],
   ['accueil admin', 'admin', '/'],
   ['liste', 'membre', '/list/p-hugo'],
@@ -11,11 +12,15 @@ const PAGES: [string, Role, string][] = [
   ['compte admin', 'admin', '/account'],
   ['achats', 'membre', '/purchases'],
   ['historique', 'admin', '/history'],
+  ['« Voir comme » un nom long, accueil', 'admin', '/', 'p-anne'],
+  ['« Voir comme » un nom long, liste', 'admin', '/list/p-anne', 'p-anne'],
 ];
 
-for (const [name, role, path] of PAGES) {
+for (const [name, role, path, preview] of PAGES) {
   test(`${name} : mise en page`, async ({ page, openAs }) => {
+    if (preview) await page.addInitScript((id) => sessionStorage.setItem('previewProfileId', id), preview);
     await openAs(role, path);
+    await expect(page.locator('.bar-preview')).toHaveCount(preview ? 1 : 0);
 
     const report = await page.evaluate(() => {
       const visible = [...document.querySelectorAll<HTMLElement>('main *, .user-bar *')].filter(

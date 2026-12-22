@@ -207,6 +207,39 @@ test.describe('La surprise est gardée', () => {
   });
 });
 
+test.describe('« Voir comme » (super-admin)', () => {
+  test.beforeEach(async ({ page, openAs }) => {
+    await openAs('admin', '/');
+    await page.getByRole('button', { name: 'Voir comme Lucie' }).click();
+    await expect(page.getByRole('button', { name: 'Quitter la vue de Lucie' })).toBeVisible();
+  });
+
+  test('sa liste, sans les surprises que l’admin connaît', async ({ page }) => {
+    await expect(page.getByRole('link', { name: /Anne-Charlotte/ })).toHaveCount(0); // Pas dans ses groupes
+    await page.getByRole('link', { name: 'Lucie (moi)' }).click();
+    await expect(page.getByText('Plaid')).toBeVisible();
+    await expect(page.getByText('Surprise proposée par Hugo')).toHaveCount(0);
+    await expect(page.getByText(/Marquer comme acheté|✓ Acheté/)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Ajouter une idée' })).toHaveCount(0);
+  });
+
+  test('sur la vraie liste de l’admin, sa surprise reste gardée', async ({ page }) => {
+    await page.getByRole('link', { name: 'Camille' }).click();
+    await expect(page.getByText('C\'est ta vraie liste')).toBeVisible();
+    await expect(page.getByText(/Marquer comme acheté|✓ Acheté/)).toHaveCount(0);
+  });
+
+  test('« Mes achats », « Mon compte » et l’historique sont fermés', async ({ page }) => {
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Ma liste · Lucie' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: /Mes achats|Mon compte|Historique/ })).toHaveCount(0);
+    for (const path of ['/purchases', '/account', '/history']) {
+      await page.goto(path);
+      await expect(page).toHaveURL('/');
+    }
+  });
+});
+
 test('la photo choisie pour un profil n’est pas gardée pour le suivant', async ({ page, openAs }) => {
   await openAs('admin', '/');
   const photo = page.getByLabel(/(Ajouter une|Changer la) photo/);

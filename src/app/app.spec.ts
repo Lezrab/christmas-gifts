@@ -64,6 +64,29 @@ describe('App', () => {
     expect(el.querySelector('.home-button')).toBeNull();
   });
 
+  it('avatar à côté du prénom : initiale colorée, ou photo ; « Voir comme » ferme les pages du compte', async () => {
+    const auth = TestBed.inject(Auth);
+    auth.session.set({ user: { id: 'u1', email: 'a@b.fr' } } as Session);
+    auth.myProfile.set({ id: 'p1', name: 'Alice', avatar_url: '' });
+    const fixture = TestBed.createComponent(App);
+    const el = fixture.nativeElement as HTMLElement;
+    const menu = () => el.querySelector('.user-menu')!.textContent;
+    await fixture.whenStable();
+    expect(el.querySelector('.menu-name .name-avatar')?.textContent).toBe('A');
+    expect(el.querySelector('.bar-preview')).toBeNull();
+    expect(menu()).toContain('Mes achats');
+
+    const zoe = { id: 'p2', name: 'Zoé', avatar_url: 'https://img.test/zoe.jpg' };
+    auth.myProfile.set(zoe);
+    auth.previewProfile.set(zoe);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(el.querySelector('.bar-preview')?.textContent).toContain('Vue de Zoé');
+    expect(el.querySelector('.bar-preview img.name-avatar')?.getAttribute('src')).toBe(zoe.avatar_url);
+    expect(menu()).toContain('Quitter la vue de Zoé');
+    expect(menu()).not.toMatch(/Mes achats|Mon compte/);
+  });
+
   it("n'affiche pas la barre du haut sans être connecté", async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
