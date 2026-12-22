@@ -66,6 +66,20 @@ describe('LoginComponent', () => {
     expect(authMock['verifyLoginCode']).toHaveBeenCalledWith('a@b.fr', '123456');
   });
 
+  it('« Renvoyer un code » repasse par l’adresse et envoie dès que le captcha est prêt', async () => {
+    vi.spyOn(history, 'back').mockImplementation(() => component.codeStep.set(false));
+    component.email = 'a@b.fr';
+    component.showCodeStep();
+    expect(component.captchaToken()).toBeNull(); // Pas de captcha sur l'écran du code
+
+    component.resendCode();
+    expect(component.codeStep()).toBe(false);
+    component.captchaToken.set('jeton-5'); // Le captcha de l'écran de l'adresse répond
+    TestBed.tick();
+    await vi.waitFor(() => expect(authMock['sendLoginCode']).toHaveBeenCalledWith('a@b.fr', 'jeton-5'));
+    await vi.waitFor(() => expect(component.codeStep()).toBe(true));
+  });
+
   it('un code incomplet n’est pas envoyé, un code faux laisse réessayer', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     component.email = 'a@b.fr';

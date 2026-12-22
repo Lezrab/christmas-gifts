@@ -426,7 +426,8 @@
       } @else {
         @if (newGift.image_url) {
           <img [src]="newGift.image_url" alt="Aperçu du cadeau">
-          <button class="remove-img-btn" aria-label="Retirer la photo" (click)="newGift.image_url = ''">×</button>
+          <!-- En bas de l'image, loin de la croix qui ferme la fenêtre -->
+          <button type="button" class="remove-img-btn" aria-label="Retirer la photo" (click)="newGift.image_url = ''"><span aria-hidden="true">🗑️</span> Retirer</button>
         } @else {
           <div class="no-image-placeholder">
             <span>📸</span>
@@ -478,197 +479,12 @@
       </div>
     </div>
 
-    <!-- Répartition d'une éventuelle cagnotte : jamais sur sa propre liste -->
+    <!-- Cagnotte : jamais sur sa propre liste. À l'ajout, juste la répartition ; en modification, la
+         cagnotte complète (participants, qui avance l'argent), qui n'est plus dans les détails -->
     @if (showPotChoice()) {
-      <div class="form-group">
-        <label for="gift-split">👥 Cadeau à plusieurs</label>
-        <select id="gift-split" [(ngModel)]="splitDraft">
-          <option [ngValue]="false">Montant libre (chacun choisit sa participation)</option>
-          <option [ngValue]="true">À parts égales (le prix est partagé)</option>
-        </select>
-      </div>
-    }
-
-    <!-- Date de remise de ses achats : seulement une idée achetée, jamais sur sa propre liste -->
-    @for (lot of editableLots(); track lot.id) {
-      <div class="form-group">
-        <label [for]="'gift-reveal-' + lot.id">
-          🎁 Offert le
-          @if (editableLots().length > 1) {
-            ({{ lot.is_mine ? 'ton achat' : 'achat de ' + lot.buyer_name }}, ×{{ lot.units }})
-          }
-        </label>
-        <input
-          [id]="'gift-reveal-' + lot.id"
-          type="date"
-          [min]="today"
-          [value]="revealEdits[lot.id] || lot.reveal_on"
-          (change)="revealEdits[lot.id] = $any($event.target).value">
-        <small class="form-hint">{{ memberName() }} le découvrira dans sa liste ce jour-là.</small>
-      </div>
-    }
-
-    @if (!newGift.id && !isOwnList() && memberHasAccount()) {
-      <p class="form-hint">
-        💡 Cette idée sera marquée « Proposé par {{ auth.displayName() }} » et restera invisible pour
-        {{ memberName() }}.
-      </p>
-    }
-
-    <div class="form-group">
-      <label for="gift-comment">Commentaire</label>
-      <textarea id="gift-comment" [(ngModel)]="newGift.comment" placeholder="Taille, couleur, précisions..."></textarea>
-    </div>
-
-    @if (giftError()) {
-      <p class="form-error" role="alert">{{ giftError() }}</p>
-    }
-
-    <div class="modal-actions">
-      <button class="btn-cancel" (click)="closeGiftModal()">Annuler</button>
-      <button class="btn-save" [disabled]="isSavingGift()" (click)="saveGift()">
-        {{ newGift.id ? 'Modifier' : 'Ajouter à la liste' }}
-      </button>
-    </div>
-  </div>
-</dialog>
-<dialog #detailsModal class="modal details-view">
-  <button type="button" class="modal-close" aria-label="Fermer" (click)="closeDetailsModal()">×</button>
-  @if (selectedGift(); as gift) {
-    <div class="modal-content">
-      @if (gift.image_url) {
-        <div class="details-image-container">
-          <img [src]="gift.image_url" alt="Aperçu du cadeau">
-        </div>
-      }
-
-      <h2 tabindex="-1" class="details-title" [class.done]="gift.is_purchased">{{ gift.title }}</h2>
-
-      @if (gift.proposed_by) {
-        <p class="proposed-note">
-          💡 Idée proposée par <strong>{{ gift.proposed_by }}</strong>
-          @if (!isOwnList()) {
-            — invisible pour {{ memberName() }}
-          }
-        </p>
-      }
-
-      <div class="details-info-grid">
-        @if (gift.price) {
-          <div class="detail-item">
-            <span class="detail-label">Prix</span>
-            <span class="price-value">{{ gift.price }}€</span>
-          </div>
-        }
-        @if ((gift.quantity ?? 1) > 1) {
-          <div class="detail-item">
-            <span class="detail-label">Quantité</span>
-            <span class="price-value">×{{ gift.quantity }}</span>
-          </div>
-        }
-      </div>
-
-      <div class="detail-item full-width">
-        <span class="detail-label">Commentaire</span>
-        <p class="comment-text">{{ gift.comment || 'Aucun détail supplémentaire.' }}</p>
-      </div>
-
-      <div class="detail-item full-width">
-        <span class="detail-label">Ajouté le</span>
-        <p class="comment-text">{{ formatDateFr(gift.created_at) }}</p>
-      </div>
-
-      @if (showStatus()) {
-      @if (lotsFor(gift.id).length || ((gift.quantity ?? 1) > 1 && remainingUnits(gift))) {
-        <!-- Achats et dates de remise : jamais pour le titulaire de la liste (showStatus, et la base
-             ne lui renvoie rien) -->
-        <div class="detail-item full-width purchases">
-          <span class="detail-label">
-            🛒 Achats
-            @if ((gift.quantity ?? 1) > 1) {
-              ({{ boughtUnits(gift) }} sur {{ gift.quantity }})
-            }
-          </span>
-          @if (lotsFor(gift.id).length) {
-            <ul class="lot-list">
-              @for (lot of lotsFor(gift.id); track lot.id) {
-                <li>
-                  <div class="lot-head">
-                    <strong>{{ lot.is_mine ? 'Toi' : lot.buyer_name }}</strong>
-                    @if ((gift.quantity ?? 1) > 1) {
-                      <span>×{{ lot.units }}</span>
-                    }
-                    @if (lot.is_mine && (gift.quantity ?? 1) > 1) {
-                      <button
-                        type="button"
-                        class="contribution-btn"
-                        [disabled]="savingLots()"
-                        aria-label="Annuler mon achat"
-                        (click)="changeMyPurchase(gift, -lot.units)">×</button>
-                    }
-                  </div>
-                  @if (lot.can_change && lot.reveal_on > revealedUntil) {
-                    <div class="reveal-field">
-                      <span aria-hidden="true">🎁 offert le</span>
-                      <input
-                        type="date"
-                        [attr.aria-label]="(gift.quantity ?? 1) > 1 ? 'Offert le (achat de ' + lot.buyer_name + ')' : 'Offert le'"
-                        [value]="lot.reveal_on"
-                        [min]="today"
-                        [disabled]="savingLots()"
-                        (change)="changeRevealOn(lot, $any($event.target).value)">
-                      @if (lot.reveal_chosen) {
-                        <button type="button" class="btn-link" [disabled]="savingLots()" (click)="changeRevealOn(lot, null)">
-                          Date habituelle
-                        </button>
-                      } @else {
-                        <small>({{ revealOccasion(lot) }})</small>
-                      }
-                    </div>
-                  } @else {
-                    <small class="lot-date">
-                      🎁 {{ lot.reveal_on <= revealedUntil ? 'offert le' : 'sera offert le' }} {{ revealLongDate(lot.reveal_on) }}
-                      @if (!lot.reveal_chosen) {
-                        ({{ revealOccasion(lot) }})
-                      }
-                    </small>
-                  }
-                </li>
-              }
-            </ul>
-            <small class="reveal-hint">{{ memberName() }} découvre chaque achat dans sa liste le jour où il est offert.</small>
-          }
-
-          @if ((gift.quantity ?? 1) > 1 && remainingUnits(gift); as remaining) {
-            <form class="buy-units" (ngSubmit)="changeMyPurchase(gift, unitsDraft, true, revealDraft)">
-              <label for="buy-units">J'en achète</label>
-              <input
-                id="buy-units"
-                name="buyUnits"
-                type="number"
-                min="1"
-                [max]="remaining"
-                step="1"
-                inputmode="numeric"
-                [(ngModel)]="unitsDraft">
-              <!-- Jour où ils seront offerts (révélés ce jour-là), modifiable ensuite -->
-              <label for="buy-reveal">offert le</label>
-              <input
-                id="buy-reveal"
-                name="buyReveal"
-                type="date"
-                [min]="today"
-                [value]="buyRevealValue(gift)"
-                (change)="revealDraft = $any($event.target).value">
-              <button type="submit" class="btn-save" [disabled]="savingLots()">Acheter</button>
-              <small>Il en reste {{ remaining }}.</small>
-            </form>
-          }
-        </div>
-      }
-
-      <div class="detail-item full-width">
-        <span class="detail-label">👥 Participations</span>
+      @if (editedGift(); as gift) {
+      <div class="detail-item full-width pot-section">
+        <span class="detail-label">👥 Cagnotte</span>
         <!-- Répartition : à parts égales (la base calcule la part de chacun) ou montant libre -->
         <div class="pot-split" role="group" aria-label="Répartition de la cagnotte">
           <button
@@ -847,6 +663,219 @@
           }
         </div>
       </div>
+      } @else {
+        <div class="form-group">
+          <label for="gift-split">👥 Cadeau à plusieurs</label>
+          <select id="gift-split" [(ngModel)]="splitDraft">
+            <option [ngValue]="false">Montant libre</option>
+            <option [ngValue]="true">À parts égales</option>
+          </select>
+        </div>
+      }
+    }
+
+    <!-- Déjà acheté : on le note tout de suite, avec le jour où ce sera offert -->
+    @if (canBuyInModal()) {
+      <div class="form-group buy-now">
+        <label class="checkbox-line">
+          <input type="checkbox" [(ngModel)]="buyDraft.on">
+          🛒 Je l'ai acheté
+        </label>
+        @if (buyDraft.on) {
+          <div class="form-row">
+            @if ((newGift.quantity ?? 1) > 1) {
+              <div class="form-group quantity-group">
+                <label for="gift-buy-units">Exemplaires</label>
+                <input id="gift-buy-units" type="number" min="1" max="99" step="1" inputmode="numeric" [(ngModel)]="buyDraft.units">
+              </div>
+            }
+            <div class="form-group">
+              <label for="gift-buy-reveal">🎁 Offert le</label>
+              <input id="gift-buy-reveal" type="date" [min]="today" [(ngModel)]="buyDraft.revealOn">
+            </div>
+          </div>
+          <small class="reveal-hint">{{ memberName() }} le découvrira dans sa liste ce jour-là, à 20 h.</small>
+        }
+      </div>
+    }
+
+    <!-- Date de remise de ses achats : seulement une idée achetée, jamais sur sa propre liste -->
+    @for (lot of editableLots(); track lot.id) {
+      <div class="form-group">
+        <label [for]="'gift-reveal-' + lot.id">
+          🎁 Offert le
+          @if (editableLots().length > 1) {
+            ({{ lot.is_mine ? 'ton achat' : 'achat de ' + lot.buyer_name }}, ×{{ lot.units }})
+          }
+        </label>
+        <input
+          [id]="'gift-reveal-' + lot.id"
+          type="date"
+          [min]="today"
+          [value]="revealEdits[lot.id] || lot.reveal_on"
+          (change)="revealEdits[lot.id] = $any($event.target).value">
+        <small class="reveal-hint">{{ memberName() }} le découvrira dans sa liste ce jour-là, à 20 h.</small>
+      </div>
+    }
+
+    @if (!newGift.id && !isOwnList() && memberHasAccount()) {
+      <p class="form-hint">
+        💡 Cette idée sera marquée « Proposé par {{ auth.displayName() }} » et restera invisible pour
+        {{ memberName() }}.
+      </p>
+    }
+
+    <div class="form-group">
+      <label for="gift-comment">Détails</label>
+      <textarea id="gift-comment" [(ngModel)]="newGift.comment" placeholder="Taille, couleur, précisions..."></textarea>
+    </div>
+
+    @if (giftError()) {
+      <p class="form-error" role="alert">{{ giftError() }}</p>
+    }
+
+    <div class="modal-actions">
+      <button class="btn-cancel" (click)="closeGiftModal()">Annuler</button>
+      <button class="btn-save" [disabled]="isSavingGift()" (click)="saveGift()">
+        {{ newGift.id ? 'Modifier' : 'Ajouter à la liste' }}
+      </button>
+    </div>
+  </div>
+</dialog>
+<dialog #detailsModal class="modal details-view">
+  <button type="button" class="modal-close" aria-label="Fermer" (click)="closeDetailsModal()">×</button>
+  @if (selectedGift(); as gift) {
+    <div class="modal-content">
+      @if (gift.image_url) {
+        <div class="details-image-container">
+          <img [src]="gift.image_url" alt="Aperçu du cadeau">
+        </div>
+      }
+
+      <h2 tabindex="-1" class="details-title" [class.done]="gift.is_purchased">{{ gift.title }}</h2>
+
+      @if (gift.proposed_by) {
+        <p class="proposed-note">
+          💡 Idée proposée par <strong>{{ gift.proposed_by }}</strong>
+          @if (!isOwnList()) {
+            — invisible pour {{ memberName() }}
+          }
+        </p>
+      }
+
+      <div class="details-info-grid">
+        @if (gift.price) {
+          <div class="detail-item">
+            <span class="detail-label">Prix</span>
+            <span class="price-value">{{ gift.price }}€</span>
+          </div>
+        }
+        @if ((gift.quantity ?? 1) > 1) {
+          <div class="detail-item">
+            <span class="detail-label">Quantité</span>
+            <span class="price-value">×{{ gift.quantity }}</span>
+          </div>
+        }
+      </div>
+
+      <div class="detail-item full-width">
+        <span class="detail-label">Détails</span>
+        <p class="comment-text">{{ gift.comment || 'Aucun détail supplémentaire.' }}</p>
+      </div>
+
+      <div class="detail-item full-width">
+        <span class="detail-label">Ajouté le</span>
+        <p class="comment-text">{{ formatDateFr(gift.created_at) }}</p>
+      </div>
+
+      @if (showStatus()) {
+      @if (lotsFor(gift.id).length || ((gift.quantity ?? 1) > 1 && remainingUnits(gift))) {
+        <!-- Achats et dates de remise : jamais pour le titulaire de la liste (showStatus, et la base
+             ne lui renvoie rien) -->
+        <div class="detail-item full-width purchases">
+          <span class="detail-label">
+            🛒 Achats
+            @if ((gift.quantity ?? 1) > 1) {
+              ({{ boughtUnits(gift) }} sur {{ gift.quantity }})
+            }
+          </span>
+          @if (lotsFor(gift.id).length) {
+            <ul class="lot-list">
+              @for (lot of lotsFor(gift.id); track lot.id) {
+                <li>
+                  <div class="lot-head">
+                    <strong>{{ lot.is_mine ? 'Toi' : lot.buyer_name }}</strong>
+                    @if ((gift.quantity ?? 1) > 1) {
+                      <span>×{{ lot.units }}</span>
+                    }
+                    @if (lot.is_mine && (gift.quantity ?? 1) > 1) {
+                      <button
+                        type="button"
+                        class="contribution-btn"
+                        [disabled]="savingLots()"
+                        aria-label="Annuler mon achat"
+                        (click)="changeMyPurchase(gift, -lot.units)">×</button>
+                    }
+                  </div>
+                  @if (lot.can_change && lot.reveal_on > revealedUntil) {
+                    <div class="reveal-field">
+                      <span aria-hidden="true">🎁 offert le</span>
+                      <input
+                        type="date"
+                        [attr.aria-label]="(gift.quantity ?? 1) > 1 ? 'Offert le (achat de ' + lot.buyer_name + ')' : 'Offert le'"
+                        [value]="lot.reveal_on"
+                        [min]="today"
+                        [disabled]="savingLots()"
+                        (change)="changeRevealOn(lot, $any($event.target).value)">
+                      @if (lot.reveal_chosen) {
+                        <button type="button" class="btn-link" [disabled]="savingLots()" (click)="changeRevealOn(lot, null)">
+                          Date habituelle
+                        </button>
+                      } @else {
+                        <small>({{ revealOccasion(lot) }})</small>
+                      }
+                    </div>
+                  } @else {
+                    <small class="lot-date">
+                      🎁 {{ lot.reveal_on <= revealedUntil ? 'offert le' : 'sera offert le' }} {{ revealLongDate(lot.reveal_on) }}
+                      @if (!lot.reveal_chosen) {
+                        ({{ revealOccasion(lot) }})
+                      }
+                    </small>
+                  }
+                </li>
+              }
+            </ul>
+            <small class="reveal-hint">{{ memberName() }} découvre chaque achat dans sa liste le jour où il est offert.</small>
+          }
+
+          @if ((gift.quantity ?? 1) > 1 && remainingUnits(gift); as remaining) {
+            <form class="buy-units" (ngSubmit)="changeMyPurchase(gift, unitsDraft, true, revealDraft)">
+              <label for="buy-units">J'en achète</label>
+              <input
+                id="buy-units"
+                name="buyUnits"
+                type="number"
+                min="1"
+                [max]="remaining"
+                step="1"
+                inputmode="numeric"
+                [(ngModel)]="unitsDraft">
+              <!-- Jour où ils seront offerts (révélés ce jour-là), modifiable ensuite -->
+              <label for="buy-reveal">offert le</label>
+              <input
+                id="buy-reveal"
+                name="buyReveal"
+                type="date"
+                [min]="today"
+                [value]="buyRevealValue(gift)"
+                (change)="revealDraft = $any($event.target).value">
+              <button type="submit" class="btn-save" [disabled]="savingLots()">Acheter</button>
+              <small>Il en reste {{ remaining }}.</small>
+            </form>
+          }
+        </div>
+      }
 
       <div class="detail-item full-width">
         <span class="detail-label">Commentaires</span>

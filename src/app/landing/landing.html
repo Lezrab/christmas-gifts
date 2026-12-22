@@ -103,7 +103,7 @@
         </div>
       } @else if (selectedMember.avatar_url) {
         <img [src]="selectedMember.avatar_url" alt="Photo de profil">
-        <button class="remove-img-btn" aria-label="Retirer la photo" (click)="selectedMember.avatar_url = ''">×</button>
+        <button type="button" class="remove-img-btn" aria-label="Retirer la photo" (click)="selectedMember.avatar_url = ''"><span aria-hidden="true">🗑️</span></button>
       } @else {
         <div class="no-image-placeholder">
           <span>📸</span>

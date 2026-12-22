@@ -1360,3 +1360,26 @@ span.favorite-toggle {
   color: var(--color-muted);
   font-size: 0.85rem;
 }
+/* Fenêtre d'ajout / modification : cagnotte et « Je l'ai acheté » */
+.pot-section {
+  margin: 4px 0 16px;
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+}
+
+.checkbox-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.checkbox-line input {
+  width: auto;
+  margin: 0;
+}
+
+.buy-now .form-row {
+  margin-top: 8px;
+}

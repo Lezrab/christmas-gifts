@@ -29,7 +29,7 @@ Un cadeau acheté n'apparaît chez son destinataire que le jour où il lui est o
 Page **Connexion**, trois façons, sans mot de passe :
 
 - **Code reçu par mail** : on saisit son adresse, on reçoit un code à 6 chiffres. Un captcha (Cloudflare Turnstile)
-  protège l'envoi. « J'ai déjà un code » permet de le saisir sans en redemander.
+  protège l'envoi, sur l'écran de l'adresse seulement : « Renvoyer un code » y ramène et le renvoie tout seul. « J'ai déjà un code » permet de le saisir sans en redemander.
 - **Google**.
 - **Passkey** : Face ID, Touch ID, Windows Hello, empreinte… selon l'appareil (le site nomme ce que la personne
   utilise vraiment). Après une connexion, un bandeau propose une fois par appareil de l'activer.
@@ -53,7 +53,9 @@ quand c'est accepté). En attendant : « Vérifier si c'est validé » ou « Ann
 
 ### 5.1 Les idées
 
-Une idée a un titre, un lien, un prix, une photo, une quantité et un commentaire.
+Une idée a un titre, un lien, un prix, une photo, une quantité et des détails (taille, couleur…).
+Un clic sur la carte ouvre la **vue** de l'idée (détails, achats, commentaires) ; le bouton ⋮ ouvre la fenêtre
+**Modifier** (champs de l'idée et, sur la liste d'un autre, la cagnotte).
 
 - **Lien du produit** : en collant un lien, le site va chercher le titre, la photo, le prix et le logo de la boutique
   (20 aperçus par heure et par compte). La photo est copiée chez nous : elle reste visible si la boutique la retire.
@@ -99,7 +101,12 @@ Pour une idée en plusieurs exemplaires (ex. 3 verres), chacun en prend quelques
 - « Annuler mon achat » retire son propre achat.
 - L'idée est « achetée » quand tous les exemplaires sont pris.
 
-### 6.3 La date de remise
+### 6.3 Ajouter une idée déjà achetée
+
+Dans la fenêtre d'ajout ou de modification, sur la liste de quelqu'un d'autre : **🛒 Je l'ai acheté**, avec le nombre
+d'exemplaires et le jour où ce sera offert. Tout est enregistré d'un coup, sans repasser par « Marquer comme acheté ».
+
+### 6.4 La date de remise
 
 C'est le jour où le cadeau est offert, donc celui où son destinataire le découvre, **à partir de 20 h**
 (heure de Paris). Une fois révélé, la date d'un achat ne se change plus.
@@ -114,7 +121,7 @@ C'est le jour où le cadeau est offert, donc celui où son destinataire le déco
 - Chaque achat a sa propre date : avec 3 verres achetés par deux personnes, le destinataire peut en découvrir 2 à Noël
   et 1 à son anniversaire.
 
-### 6.4 Côté destinataire
+### 6.5 Côté destinataire
 
 - Tant que rien n'est révélé, l'idée reste dans sa liste, comme si de rien n'était (il ne peut pas toucher à « acheté »
   sur sa propre liste : décocher effacerait en secret les achats des autres).
@@ -123,7 +130,8 @@ C'est le jour où le cadeau est offert, donc celui où son destinataire le déco
 
 ## 7. Cadeau à plusieurs (cagnotte)
 
-Dans les détails d'une idée (et dès l'ajout ou la modification d'une idée sur la liste de quelqu'un d'autre) :
+Dans la fenêtre **Modifier** de l'idée (plus dans la vue). À l'ajout d'une idée sur la liste de quelqu'un d'autre,
+on choisit déjà la répartition :
 
 - **Répartition**, au choix :
   - **Montant libre** (par défaut) : chacun indique sa participation ;
@@ -142,7 +150,7 @@ Dans les détails d'une idée (et dès l'ajout ou la modification d'une idée su
 
 ## 8. Commentaires
 
-Sous chaque idée, pour s'organiser (« je m'en occupe », « existe en bleu ? »). Invisibles pour le titulaire.
+Dans la vue de chaque idée (pas dans la fenêtre Modifier), pour s'organiser (« je m'en occupe », « existe en bleu ? »). Invisibles pour le titulaire.
 L'auteur est imposé par la base : impossible de commenter au nom d'un autre.
 
 ## 9. Mes achats

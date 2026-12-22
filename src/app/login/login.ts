@@ -66,8 +66,18 @@ export class LoginComponent implements OnDestroy {
     }
   }
 
+  // Pas de captcha sur l'écran du code : on revient à l'adresse, et le code part dès que la
+  // vérification anti-robot (invisible la plupart du temps) a donné son jeton
+  private readonly resendPending = signal(false);
+
+  resendCode() {
+    this.resendPending.set(true);
+    this.changeEmail();
+  }
+
   // Aussi utile si le téléphone a rechargé la page pendant qu'on lisait le mail
   showCodeStep() {
+    this.captchaToken.set(null); // Le captcha disparaît avec l'écran de l'adresse
     this.code = '';
     // Une étape pour le navigateur : « Précédent » ramène à l'adresse, pas au site visité avant
     if (!this.codeStep()) history.pushState(null, '');
@@ -106,6 +116,14 @@ export class LoginComponent implements OnDestroy {
   private passkeyAttempt: AbortController | null = null;
 
   constructor() {
+    effect(() => {
+      if (!this.resendPending() || this.codeStep() || this.captchaMissing()) return;
+      untracked(() => {
+        this.resendPending.set(false);
+        void this.sendCode();
+      });
+    });
+
     let started = false;
     effect(() => {
       if (started || !passkeyAvailable() || this.captchaMissing()) return;

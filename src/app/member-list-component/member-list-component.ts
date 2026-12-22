@@ -409,6 +409,7 @@ export class MemberListComponent implements OnInit {
       quantity: 1,
     };
     this.splitDraft = false;
+    this.buyDraft = { on: false, units: 1, revealOn: nextOccasion(this.today, this.memberBirthday()) };
     this.lastPreviewedUrl = '';
     this.previewFilled.set(false);
     this.giftModal.nativeElement.showModal();
@@ -428,6 +429,29 @@ export class MemberListComponent implements OnInit {
     return this.showStatus() && !this.isOwnList();
   }
 
+  // Idée en cours de modification, telle que la liste la connaît (cagnotte, achats)
+  editedGift(): Gift | null {
+    return this.newGift.id ? (this.gifts().find((g) => g.id === this.newGift.id) ?? null) : null;
+  }
+
+  // « Je l'ai acheté » dans la fenêtre d'ajout / modification, avec le jour où ce sera offert :
+  // évite d'ajouter l'idée, puis de la marquer comme achetée, puis de choisir la date
+  buyDraft = { on: false, units: 1, revealOn: '' };
+
+  canBuyInModal(): boolean {
+    if (!this.showPotChoice()) return false;
+    if (!this.newGift.id) return true;
+    const gift = this.editedGift();
+    return !!gift && !gift.is_purchased && this.remainingUnits(gift) > 0 && !this.lotsFor(gift.id).some((l) => l.is_mine);
+  }
+
+  // Exemplaires qu'on peut encore prendre, avec la quantité saisie dans la fenêtre
+  private buyableUnits(): number {
+    const quantity = Math.min(99, Math.max(1, Math.round(Number(this.newGift.quantity) || 1)));
+    const gift = this.editedGift();
+    return Math.max(quantity - (gift ? this.boughtUnits(gift) : 0), 0);
+  }
+
   // Dates de remise saisies dans la fenêtre « Modifier », par achat ; enregistrées avec « Modifier »
   revealEdits: Record<string, string> = {};
 
@@ -435,6 +459,14 @@ export class MemberListComponent implements OnInit {
     this.newGift = { ...gift };
     this.revealEdits = {};
     this.splitDraft = this.isEqualSplit(gift.id);
+    this.buyDraft = {
+      on: false,
+      units: Math.max(this.remainingUnits(gift), 1),
+      revealOn: nextOccasion(this.today, this.memberBirthday()),
+    };
+    // La cagnotte est tenue dans cette fenêtre (plus dans les détails)
+    this.potEditor.set(null);
+    this.contributionAmountDraft = null;
     // Lien déjà enregistré : pas de nouvel aperçu tant qu'on ne le change pas
     this.lastPreviewedUrl = gift.url?.trim() ?? '';
     this.giftError.set('');
@@ -633,6 +665,16 @@ export class MemberListComponent implements OnInit {
       this.giftError.set('Choisis une date de remise à partir d’aujourd’hui.');
       return;
     }
+    const buy = this.canBuyInModal() && this.buyDraft.on;
+    const buyUnits = Math.round(Number(this.buyDraft.units) || 0);
+    if (buy && (!this.buyDraft.revealOn || this.buyDraft.revealOn < this.today)) {
+      this.giftError.set('Choisis une date de remise à partir d’aujourd’hui.');
+      return;
+    }
+    if (buy && (buyUnits < 1 || buyUnits > this.buyableUnits())) {
+      this.giftError.set(`Tu peux en acheter de 1 à ${this.buyableUnits()}.`);
+      return;
+    }
 
     this.isSavingGift.set(true);
     try {
@@ -644,18 +686,20 @@ export class MemberListComponent implements OnInit {
           await this.supabaseSvc.setPurchaseRevealOn(l.id, this.revealEdits[l.id]);
         }
         if (revealChanges.length) await this.loadLots();
-        if (this.showPotChoice() && this.splitDraft !== this.isEqualSplit(this.newGift.id)) {
-          await this.supabaseSvc.setPotSplit(this.newGift.id, this.splitDraft);
-        }
+        // La répartition de la cagnotte se change directement dans la section Cagnotte de la fenêtre
+        if (buy) await this.buyFromModal(this.newGift.id, buyUnits);
       } else {
-        // AJOUT (à parts égales : il faut l'identifiant de l'idée créée)
+        // AJOUT (à parts égales ou déjà acheté : il faut l'identifiant de l'idée créée)
         const split = this.showPotChoice() && this.splitDraft;
-        const id = await this.supabaseSvc.addGift({ ...giftData, member_id: this.memberId }, split);
+        const id = await this.supabaseSvc.addGift({ ...giftData, member_id: this.memberId }, split || buy);
         if (split && id) await this.supabaseSvc.setPotSplit(id, true);
+        if (buy && id) await this.buyFromModal(id, buyUnits);
       }
       this.closeGiftModal();
       await this.loadMemberData(); // Rafraîchit la liste dans tous les cas
-      this.toastSvc.show(isUpdate ? 'Cadeau modifié' : 'Cadeau ajouté');
+      this.toastSvc.show(
+        (isUpdate ? 'Cadeau modifié' : 'Cadeau ajouté') + (buy ? ' et marqué comme acheté' : ''),
+      );
     } catch (err: any) {
       console.error(err);
       const reason = err?.message ? ` (${err.message})` : '';
@@ -663,6 +707,16 @@ export class MemberListComponent implements OnInit {
     } finally {
       this.isSavingGift.set(false);
     }
+  }
+
+  // Achat fait depuis la fenêtre d'ajout / modification, à la date choisie (date habituelle : rien à envoyer)
+  private async buyFromModal(giftId: string, units: number) {
+    await this.supabaseSvc.changeMyPurchase(giftId, units);
+    if (this.buyDraft.revealOn === nextOccasion(this.today, this.memberBirthday())) return;
+    const mine = (await this.supabaseSvc.getGiftPurchases(this.memberId)).find(
+      (l) => l.gift_id === giftId && l.is_mine,
+    );
+    if (mine) await this.supabaseSvc.setPurchaseRevealOn(mine.id, this.buyDraft.revealOn);
   }
 
   // Suppression douce : le cadeau part à la corbeille

@@ -267,10 +267,12 @@
 
 /* Croix posée sur le bord du rond, en haut à droite (au lieu du coin d'un carré) */
 .avatar-preview .remove-img-btn {
-  top: 6px;
-  right: 6px;
-  width: 30px;
-  height: 30px;
+  bottom: 0;
+  right: 0;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  justify-content: center;
   box-shadow: 0 1px 4px rgba(46, 52, 64, 0.3);
 }
 

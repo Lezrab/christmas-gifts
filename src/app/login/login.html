@@ -25,7 +25,7 @@
         <button class="btn-save" type="submit" [disabled]="isLoading() || !code">
           {{ isLoading() ? '...' : 'Me connecter' }}
         </button>
-        <button class="btn-link" type="button" [disabled]="isLoading() || captchaMissing()" (click)="sendCode()">Renvoyer un code</button>
+        <button class="btn-link" type="button" [disabled]="isLoading()" (click)="resendCode()">Renvoyer un code</button>
       </form>
       <button class="btn-link" type="button" (click)="changeEmail()"><span class="link-icon" aria-hidden="true">←</span>Changer d'adresse</button>
     } @else {
@@ -64,8 +64,9 @@
       </form>
     }
 
-    <!-- Captcha exigé à chaque envoi de code (invisible la plupart du temps) -->
-    @if (captchaEnabled) {
+    <!-- Captcha exigé à chaque envoi de code (invisible la plupart du temps) ; pas sur l'écran du code,
+         qui n'envoie rien : « Renvoyer un code » repasse par l'adresse -->
+    @if (captchaEnabled && !codeStep()) {
       <app-turnstile [(token)]="captchaToken" />
     }
   </div>

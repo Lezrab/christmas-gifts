@@ -1025,13 +1025,82 @@ describe('MemberListComponent', () => {
       expect(supabaseMock['setPotSplit']).not.toHaveBeenCalled();
     });
 
-    it('se change aussi dans la fenêtre « Modifier »', async () => {
+    it('en modification, la cagnotte est tenue dans la fenêtre : « Modifier » ne touche pas à la répartition', async () => {
       vi.spyOn(component, 'showPotChoice').mockReturnValue(true);
+      component.gifts.set([...gifts]);
       component.openGiftUpdateModal(gifts[0]);
-      expect(component.splitDraft).toBe(false);
-      component.splitDraft = true;
+      expect(component.editedGift()?.id).toBe('g1'); // La section Cagnotte s'affiche pour cette idée
       await component.saveGift();
-      expect(supabaseMock['setPotSplit']).toHaveBeenCalledWith('g1', true);
+      expect(supabaseMock['setPotSplit']).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('« Je l’ai acheté » dans la fenêtre d’ajout / modification', () => {
+    const later = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(
+      new Date(Date.now() + 9 * 86_400_000),
+    );
+
+    beforeEach(() => {
+      vi.spyOn(component, 'showPotChoice').mockReturnValue(true);
+      supabaseMock['addGift'].mockResolvedValue('nouvelle');
+      supabaseMock['changeMyPurchase'].mockResolvedValue(1);
+    });
+
+    it('ajoute l’idée, l’achète et enregistre le jour choisi', async () => {
+      supabaseMock['getGiftPurchases'].mockResolvedValue([
+        { id: 'mon-lot', gift_id: 'nouvelle', buyer_name: 'Moi', units: 1, reveal_on: '2026-12-25', reveal_chosen: false, is_mine: true, can_change: true },
+      ]);
+      component.openGiftModal();
+      expect(component.canBuyInModal()).toBe(true);
+      component.newGift.title = 'Vélo';
+      component.buyDraft.on = true;
+      component.buyDraft.revealOn = later;
+      await component.saveGift();
+
+      expect(supabaseMock['addGift']).toHaveBeenCalledWith(expect.anything(), true);
+      expect(supabaseMock['changeMyPurchase']).toHaveBeenCalledWith('nouvelle', 1);
+      expect(supabaseMock['setPurchaseRevealOn']).toHaveBeenCalledWith('mon-lot', later);
+    });
+
+    it('date habituelle gardée : rien de plus à envoyer', async () => {
+      component.openGiftModal();
+      component.newGift.title = 'Vélo';
+      component.buyDraft.on = true;
+      await component.saveGift();
+      expect(supabaseMock['changeMyPurchase']).toHaveBeenCalledWith('nouvelle', 1);
+      expect(supabaseMock['setPurchaseRevealOn']).not.toHaveBeenCalled();
+    });
+
+    it('refuse une date passée ou trop d’exemplaires, sans rien enregistrer', async () => {
+      component.openGiftModal();
+      component.newGift.title = 'Verres';
+      component.newGift.quantity = 3;
+      component.buyDraft.on = true;
+      component.buyDraft.units = 4;
+      await component.saveGift();
+      expect(component.giftError()).toMatch(/de 1 à 3/);
+
+      component.buyDraft.units = 2;
+      component.buyDraft.revealOn = '2000-01-01';
+      await component.saveGift();
+      expect(component.giftError()).toMatch(/date de remise/);
+      expect(supabaseMock['addGift']).not.toHaveBeenCalled();
+    });
+
+    it('en modification, seulement si on ne l’a pas déjà acheté', () => {
+      component.gifts.set([...gifts]);
+      component.openGiftUpdateModal(gifts[0]);
+      expect(component.canBuyInModal()).toBe(true);
+      component.lots.set([
+        { id: 'l', gift_id: 'g1', buyer_name: 'Moi', units: 1, reveal_on: '2026-12-25', reveal_chosen: false, is_mine: true, can_change: true },
+      ]);
+      expect(component.canBuyInModal()).toBe(false); // Sa date se change avec le champ « Offert le »
+    });
+
+    it('jamais sur sa propre liste', () => {
+      vi.spyOn(component, 'showPotChoice').mockReturnValue(false);
+      component.openGiftModal();
+      expect(component.canBuyInModal()).toBe(false);
     });
   });
 

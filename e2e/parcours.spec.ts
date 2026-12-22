@@ -1,6 +1,11 @@
 import { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
+// La cagnotte se tient dans la fenêtre « Modifier » de l'idée (plus dans les détails)
+async function openPot(page: Page, title: string) {
+  await page.locator('.gift-card', { hasText: title }).getByRole('button', { name: 'Modifier le cadeau' }).click();
+}
+
 // Répond « oui » à la fenêtre de confirmation du site (elle passe par-dessus une fenêtre déjà ouverte)
 const confirmWith = (page: Page, label: string) =>
   page.locator('dialog.confirm-modal').getByRole('button', { name: label }).click();
@@ -137,18 +142,18 @@ test('passkey : on peut la retirer', async ({ page, openAs }) => {
 test('connexion : un bouton bloqué est grisé', async ({ page }) => {
   await page.goto('/login');
   await page.getByLabel('Email').fill('lucie@example.test');
-  await page.getByRole('button', { name: 'J\'ai déjà un code' }).click();
-  const resend = page.getByRole('button', { name: 'Renvoyer un code' });
-  const cursor = () => resend.evaluate((button) => getComputedStyle(button).cursor);
+  const send = page.getByRole('button', { name: 'Recevoir un code' });
+  const cursor = () => send.evaluate((button) => getComputedStyle(button).cursor);
   expect(await cursor()).toBe('pointer');
   await page.route('**/auth/v1/otp*', async (route) => {
     await new Promise((done) => setTimeout(done, 1500));
     await route.continue();
   });
-  await resend.click();
-  await expect(resend).toBeDisabled();
-  expect(await cursor()).toBe('not-allowed');
-  await expect(resend).toBeEnabled();
+  await send.click();
+  const sending = page.getByRole('button', { name: '...' });
+  await expect(sending).toBeDisabled();
+  expect(await sending.evaluate((button) => getComputedStyle(button).cursor)).toBe('not-allowed');
+  await expect(page.getByLabel('Code reçu par mail')).toBeFocused();
 });
 
 test('connexion : « Précédent » ramène du code à l’adresse', async ({ page }) => {
@@ -157,20 +162,23 @@ test('connexion : « Précédent » ramène du code à l’adresse', async ({ pa
     await page.getByLabel('Email').fill('lucie@example.test');
     await page.getByRole('button', { name: 'Recevoir un code' }).click();
     await expect(page.getByLabel('Code reçu par mail')).toBeFocused();
-    // Renvoi lent, et on revient en arrière sans attendre : l'écran du code ne doit pas se rouvrir
-    await page.route('**/auth/v1/otp*', async (route) => {
-      await new Promise((done) => setTimeout(done, 500));
-      await route.continue();
-    });
-    const resent = page.waitForResponse('**/auth/v1/otp*');
-    await page.getByRole('button', { name: 'Renvoyer un code' }).click();
     await back();
-    await resent;
-    await page.unroute('**/auth/v1/otp*');
     await expect(page.getByRole('button', { name: 'Recevoir un code' })).toBeEnabled();
     await expect(page).toHaveURL('/login');
     await expect(page.getByLabel('Email')).toHaveValue('lucie@example.test');
   }
+});
+
+test('connexion : pas de captcha sur l’écran du code ; « Renvoyer un code » repasse par l’adresse', async ({ page }) => {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill('lucie@example.test');
+  await page.getByRole('button', { name: 'J\'ai déjà un code' }).click();
+  await expect(page.locator('app-turnstile')).toHaveCount(0);
+
+  const sent = page.waitForRequest('**/auth/v1/otp*');
+  await page.getByRole('button', { name: 'Renvoyer un code' }).click();
+  expect((await sent).postDataJSON()).toMatchObject({ email: 'lucie@example.test' });
+  await expect(page.getByLabel('Code reçu par mail')).toBeFocused(); // L'écran du code revient
 });
 
 test('la politique de sécurité bloque un script ajouté à la page', async ({ page, errors }) => {
@@ -264,7 +272,7 @@ test.describe('Liste de cadeaux', () => {
 
   test('les messages passent au-dessus des fenêtres', async ({ page, openAs }) => {
     await openAs('membre', '/list/p-hugo');
-    await page.getByRole('button', { name: 'Casque de vélo' }).click();
+    await openPot(page, 'Casque de vélo');
     const dialog = page.locator('dialog[open]');
     await dialog.getByLabel('Montant de ma participation en euros').fill('-1');
     await dialog.getByRole('button', { name: 'Je participe' }).click();
@@ -281,7 +289,7 @@ test.describe('Liste de cadeaux', () => {
   test('la cagnotte montre le reste à payer et qui avance l’argent', async ({ page, openAs }) => {
     await openAs('membre', '/list/p-hugo');
     const dialog = page.locator('dialog[open]');
-    await page.getByRole('button', { name: 'Casque de vélo' }).click();
+    await openPot(page, 'Casque de vélo');
     await expect(dialog.getByRole('progressbar', { name: 'Cagnotte' })).toHaveAttribute('aria-valuenow', '33');
     await expect(dialog.getByText(/reste\s+40\s€/)).toBeVisible();
     const sent = page.waitForRequest(/rpc\/set_advance/);
@@ -289,9 +297,9 @@ test.describe('Liste de cadeaux', () => {
     expect((await sent).postDataJSON()).toEqual({ p_gift_id: 'c-velo', p_advance: true });
     await dialog.getByRole('button', { name: 'Fermer' }).click();
 
-    await page.getByRole('button', { name: 'Un très long titre' }).click();
+    await openPot(page, 'Un très long titre');
     await expect(dialog.getByText('cagnotte complète')).toBeVisible();
-    await expect(dialog.getByRole('checkbox')).toHaveCount(1); // Pas de case pour sa propre part
+    await expect(dialog.getByLabel('Remboursé')).toHaveCount(1); // Pas de case pour sa propre part
     const paid = page.waitForRequest(/rpc\/set_reimbursed/);
     await dialog.getByLabel('Remboursé').check({ force: true });
     expect((await paid).postDataJSON()).toEqual({ p_id: 'k-livre-camille', p_reimbursed: true });
@@ -300,7 +308,7 @@ test.describe('Liste de cadeaux', () => {
   test('cagnotte : ajouter quelqu’un d’autre, modifier ou retirer sa part', async ({ page, openAs }) => {
     await openAs('membre', '/list/p-hugo');
     const dialog = page.locator('dialog[open]');
-    await page.getByRole('button', { name: 'Casque de vélo' }).click();
+    await openPot(page, 'Casque de vélo');
 
     // Quelqu'un sans compte, déjà remboursé
     await dialog.getByRole('button', { name: 'Ajouter un participant' }).click();
@@ -340,7 +348,7 @@ test.describe('Liste de cadeaux', () => {
 
   test('participer à une cagnotte', async ({ page, openAs }) => {
     await openAs('membre', '/list/p-hugo');
-    await page.getByRole('button', { name: 'Casque de vélo' }).click();
+    await openPot(page, 'Casque de vélo');
     const details = page.locator('dialog[open]');
     await details.getByLabel('Montant de ma participation en euros').fill('15');
     const request = page.waitForRequest(/rpc\/contribute_to_gift/);
@@ -758,10 +766,17 @@ test('la carte et la fenêtre « Modifier » montrent le jour où c’est offert
   expect((await saved).postDataJSON()).toEqual({ p_id: 'l-tasse', p_reveal_on: '2026-12-30' });
 });
 
-test('cagnotte : à parts égales ou montant libre, dans les détails et à l’ajout', async ({ page, openAs }) => {
+test('cagnotte : dans « Modifier » (plus dans les détails), à parts égales ou montant libre', async ({ page, openAs }) => {
   await openAs('membre', '/list/p-hugo');
-  await page.getByRole('button', { name: 'Casque de vélo' }).click();
   const dialog = page.locator('dialog[open]');
+  await page.getByRole('button', { name: 'Casque de vélo' }).click();
+  await expect(dialog.getByText(/Cagnotte|Participations/)).toHaveCount(0);
+  await expect(dialog.getByText('Détails', { exact: true })).toBeVisible(); // Ex-« Commentaire »
+  await expect(dialog.getByRole('heading', { name: 'Commentaires' }).or(dialog.getByText('Commentaires', { exact: true }))).toBeVisible();
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+
+  await openPot(page, 'Casque de vélo');
+  await expect(dialog.getByText('Commentaires', { exact: true })).toHaveCount(0); // On commente dans la vue
   await expect(dialog.getByRole('button', { name: 'Montant libre' })).toHaveAttribute('aria-pressed', 'true');
 
   const saved = page.waitForRequest(/rpc\/set_pot_split/);
@@ -772,6 +787,31 @@ test('cagnotte : à parts égales ou montant libre, dans les détails et à l’
   // Proposé aussi à l'ajout d'une idée
   await page.getByRole('button', { name: 'Ajouter une idée' }).click();
   await expect(page.locator('dialog[open]').getByLabel('👥 Cadeau à plusieurs')).toBeVisible();
+});
+
+test('ajouter une idée déjà achetée, avec le jour où elle sera offerte', async ({ page, openAs }) => {
+  await openAs('membre', '/list/p-hugo');
+  await page.getByRole('button', { name: 'Ajouter une idée' }).click();
+  const dialog = page.locator('dialog[open]');
+  await dialog.getByLabel('Titre').fill('Gourde');
+  await dialog.getByLabel('🛒 Je l\'ai acheté').check();
+  await dialog.getByLabel('🎁 Offert le').fill('2026-12-30');
+
+  const bought = page.waitForRequest(/rpc\/change_my_purchase/);
+  await dialog.getByRole('button', { name: 'Ajouter à la liste' }).click();
+  expect((await bought).postDataJSON()).toEqual({ p_gift_id: 'nouvelle-gifts', p_delta: 1 });
+  await expect(page.locator('.toast')).toContainText('Cadeau ajouté et marqué comme acheté');
+});
+
+test('une fenêtre ouverte : la page derrière ne défile plus', async ({ page, openAs }) => {
+  await openAs('membre', '/list/p-hugo');
+  const scroll = () => page.evaluate(() => getComputedStyle(document.documentElement).overflow);
+  expect(await scroll()).not.toBe('hidden');
+  await page.getByRole('button', { name: 'Casque de vélo' }).click();
+  await expect(page.locator('dialog[open]')).toBeVisible();
+  expect(await scroll()).toBe('hidden');
+  await page.locator('dialog[open]').getByRole('button', { name: 'Fermer' }).click();
+  await expect.poll(scroll).not.toBe('hidden');
 });
 
 test('sur sa propre liste, aucune date de remise (même pour un cadeau acheté)', async ({ page, openAs }) => {

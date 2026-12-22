@@ -480,6 +480,13 @@ body.theme-christmas .card.profile:nth-child(even) {
     repeating-linear-gradient(-45deg, var(--color-teal) 0 10px, #fff 10px 20px) border-box;
 }
 
+/* Fenêtre ouverte (détails, ajout, profil, corbeille...) : la page derrière ne défile plus.
+   La place de la barre de défilement est gardée : la page ne bouge pas à l'ouverture. */
+html:has(dialog[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
 body {
   font-family: var(--font-body);
   background-color: var(--color-bg);
@@ -1015,21 +1022,24 @@ textarea {
   display: none;
 }
 
+/* Retirer la photo : en bas de l'image, pour ne pas se confondre avec la croix qui ferme la fenêtre */
 .remove-img-btn {
   position: absolute;
-  top: 8px;
+  bottom: 8px;
   right: 8px;
-  background: rgba(163, 78, 83, 0.9);
-  color: #fff;
-  border: none;
-  border-radius: 50%;
-  width: 25px;
-  height: 25px;
-  cursor: pointer;
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 0.8rem;
   font-weight: bold;
+  cursor: pointer;
+  box-shadow: 0 1px 4px rgba(46, 52, 64, 0.25);
 }
 
 .no-image-placeholder {

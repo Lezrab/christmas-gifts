@@ -194,6 +194,8 @@ function supabase(req, url, body) {
   if (req.method === 'PATCH' && url.searchParams.has('select')) {
     return [200, [{ id: (url.searchParams.get('id') ?? '').replace(/^eq\./, '') }]];
   }
+  // Ajout qui demande l'identifiant créé (idée déjà achetée, ou cagnotte à parts égales)
+  if (req.method === 'POST' && url.searchParams.has('select')) return [201, [{ id: `nouvelle-${table}` }]];
   if (req.method !== 'GET') return [req.method === 'POST' ? 201 : 204, null];
 
   if (table === 'site_settings') return [200, []]; // Lisible par tous ; aucun thème choisi
