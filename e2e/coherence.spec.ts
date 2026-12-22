@@ -176,7 +176,7 @@ test('la croix ferme une fenêtre sans avoir à descendre', async ({ page, openA
     await dialog.locator('.modal-content').evaluate((content) => content.scrollTo(0, content.scrollHeight));
     const cross = dialog.getByRole('button', { name: 'Fermer', exact: true });
     // La croix ne passe pas sur la barre de défilement
-    const gap = await dialog.locator('.modal-content').evaluate((content) => {
+    const gap = await dialog.locator('.modal-content').evaluate((content: HTMLElement) => {
       const scrollbar = content.offsetWidth - content.clientWidth;
       const crossRight = content.parentElement!.querySelector('.modal-close')!.getBoundingClientRect().right;
       return content.getBoundingClientRect().right - scrollbar - crossRight;
