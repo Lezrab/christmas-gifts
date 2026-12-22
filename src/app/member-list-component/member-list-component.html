@@ -247,7 +247,7 @@
               class="card-open"
               role="button"
               tabindex="0"
-              (keydown.enter)="openDetailsModal(gift)"
+              (keydown.enter)="$event.preventDefault(); openDetailsModal(gift)"
               (keydown.space)="$event.preventDefault(); openDetailsModal(gift)">{{ gift.title }}</span>
             @if ((gift.quantity ?? 1) > 1) {
               <span class="quantity-tag">×{{ gift.quantity }}</span>
@@ -289,7 +289,7 @@
                   class="card-open"
                   role="button"
                   tabindex="0"
-                  (keydown.enter)="openDetailsModal(gift)"
+                  (keydown.enter)="$event.preventDefault(); openDetailsModal(gift)"
                   (keydown.space)="$event.preventDefault(); openDetailsModal(gift)">{{ gift.title }}</span>
               </h3>
               <p class="received-meta">
@@ -311,6 +311,7 @@
 </div>
 
 <dialog #giftModal class="modal" (click)="onBackdropClick($event)">
+  <button type="button" class="modal-close" aria-label="Fermer" (click)="closeGiftModal()">×</button>
   <div class="modal-content">
     <h2 tabindex="-1" autofocus>{{ newGift.id ? 'Modifier Idée Cadeau 🎁' : 'Nouvelle Idée Cadeau 🎁' }}</h2>
 
@@ -408,6 +409,7 @@
   </div>
 </dialog>
 <dialog #detailsModal class="modal details-view" (click)="onBackdropClick($event)">
+  <button type="button" class="modal-close" aria-label="Fermer" (click)="closeDetailsModal()">×</button>
   @if (selectedGift(); as gift) {
     <div class="modal-content">
       @if (gift.image_url) {
@@ -574,19 +576,19 @@
       </div>
       }
 
-      <div class="modal-actions">
-        @if (gift.url) {
+      @if (gift.url) {
+        <div class="modal-actions">
           <a [href]="gift.url" target="_blank" class="btn-save">
             Voir sur le site →
           </a>
-        }
-        <button class="btn-cancel" (click)="closeDetailsModal()">Fermer</button>
-      </div>
+        </div>
+      }
     </div>
   }
 </dialog>
 
 <dialog #trashModal class="modal" (click)="onBackdropClick($event)">
+  <button type="button" class="modal-close" aria-label="Fermer" (click)="closeTrash()">×</button>
   <div class="modal-content">
     <h2 tabindex="-1" autofocus>Corbeille</h2>
 
@@ -606,11 +608,10 @@
       }
     }
 
-    <div class="modal-actions">
-      @if ((auth.isAdmin() || isOwnList()) && deletedGifts().length > 0) {
+    @if ((auth.isAdmin() || isOwnList()) && deletedGifts().length > 0) {
+      <div class="modal-actions">
         <button class="btn-cancel trash-empty" (click)="emptyTrash()">🗑️ Tout supprimer</button>
-      }
-      <button class="btn-cancel" (click)="closeTrash()">Fermer</button>
-    </div>
+      </div>
+    }
   </div>
 </dialog>

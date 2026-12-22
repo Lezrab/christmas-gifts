@@ -800,9 +800,50 @@ textarea {
   color: var(--color-ink);
 }
 
-/* « Tout supprimer » à l'écart de « Fermer » */
-.modal-actions .trash-empty {
-  margin-right: auto;
+/* Croix des fenêtres, en haut à droite. C'est le contenu qui défile, pas la fenêtre :
+   la croix reste visible sans remonter, surtout sur téléphone. */
+.modal[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal[open] > .modal-content {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.modal-content > h2 {
+  padding-inline: 32px; /* Le titre centré ne passe pas sous la croix */
+}
+
+.modal-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0 0 3px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  color: var(--color-muted);
+  font-size: 1.9rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.modal-close:hover {
+  color: var(--color-ink);
+}
+
+/* Détails d'un cadeau : la croix passe sur la photo */
+.details-view .modal-close {
+  background: color-mix(in srgb, var(--color-surface) 90%, transparent);
+  box-shadow: 0 1px 4px rgba(46, 52, 64, 0.25);
 }
 
 .btn-google {

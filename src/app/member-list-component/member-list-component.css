@@ -171,10 +171,14 @@
   box-shadow: 0 4px 15px rgba(46, 52, 64, 0.06);
 }
 
-.gift-card:hover {
-  transform: translateY(-6px);
-  box-shadow: 0 15px 30px rgba(193, 102, 107, 0.18);
-  border-color: var(--color-accent);
+/* Souris seulement : au doigt, le survol reste collé là où on a touché (ex. sous la croix
+   d'une fenêtre qu'on vient de fermer), et la carte resterait soulevée */
+@media (hover: hover) {
+  .gift-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 15px 30px rgba(193, 102, 107, 0.18);
+    border-color: var(--color-accent);
+  }
 }
 
 /* --- IMAGES PREVIEW --- */

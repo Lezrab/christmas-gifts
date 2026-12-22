@@ -92,6 +92,7 @@
 </div>
 
 <dialog #profileModal class="modal" (click)="onBackdropClick($event)">
+  <button type="button" class="modal-close" aria-label="Fermer" (click)="closeModal()">×</button>
   <div class="modal-content">
     <h2 tabindex="-1" autofocus>{{ selectedMember.id ? 'Modifier le Profil' : 'Nouveau Profil' }}</h2>
 
@@ -165,6 +166,7 @@
 </dialog>
 
 <dialog #groupsModal class="modal" (click)="onBackdropClick($event)">
+  <button type="button" class="modal-close" aria-label="Fermer" (click)="closeGroupsModal()">×</button>
   <div class="modal-content">
     <h2 tabindex="-1" autofocus>Groupes</h2>
 
@@ -205,14 +207,11 @@
     <p class="account-status">
       Pour ajouter quelqu'un à un groupe, modifie son profil (⋮) et coche ses groupes.
     </p>
-
-    <div class="modal-actions">
-      <button class="btn-cancel" (click)="closeGroupsModal()">Fermer</button>
-    </div>
   </div>
 </dialog>
 
 <dialog #trashModal class="modal" (click)="onBackdropClick($event)">
+  <button type="button" class="modal-close" aria-label="Fermer" (click)="closeTrash()">×</button>
   <div class="modal-content">
     <h2 tabindex="-1" autofocus>Corbeille</h2>
 
@@ -230,11 +229,10 @@
       }
     }
 
-    <div class="modal-actions">
-      @if (deletedMembers().length > 0) {
+    @if (deletedMembers().length > 0) {
+      <div class="modal-actions">
         <button class="btn-cancel trash-empty" (click)="emptyTrash()">🗑️ Tout supprimer</button>
-      }
-      <button class="btn-cancel" (click)="closeTrash()">Fermer</button>
-    </div>
+      </div>
+    }
   </div>
 </dialog>

@@ -123,3 +123,16 @@ test('les fenêtres tiennent dans l’écran', async ({ page, openAs }) => {
     await expect(dialog).toHaveCount(0);
   }
 });
+
+test('la croix ferme une fenêtre sans avoir à descendre', async ({ page, openAs }) => {
+  await openAs('membre', '/list/p-hugo');
+  const dialog = page.locator('dialog[open]');
+  for (const open of ['Casque de vélo', 'Ajouter une idée']) {
+    await page.getByRole('button', { name: open }).click();
+    await dialog.locator('.modal-content').evaluate((content) => content.scrollTo(0, content.scrollHeight));
+    const cross = dialog.getByRole('button', { name: 'Fermer', exact: true });
+    await expect(cross).toBeInViewport({ ratio: 1 });
+    await cross.click();
+    await expect(dialog).toHaveCount(0);
+  }
+});
