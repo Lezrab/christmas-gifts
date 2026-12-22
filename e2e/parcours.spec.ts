@@ -78,13 +78,17 @@ test.describe('Bandeau passkey', () => {
   test.use({ passkeyOffer: true });
   const banner = (page: Page) => page.getByRole('region', { name: 'Se connecter plus vite' });
 
-  test('proposé après la connexion, accepté une fois pour toutes', async ({ page, context, openAs }, { project }) => {
+  // Sans lecteur d'empreinte (CI sous Linux), le bandeau ne s'affiche pas : on en simule un
+  test.beforeEach(async ({ page, context }, { project }) => {
     test.skip(project.name !== 'chrome', 'Lecteur d’empreinte simulé : Chrome seulement');
     const cdp = await context.newCDPSession(page);
     await cdp.send('WebAuthn.enable');
     await cdp.send('WebAuthn.addVirtualAuthenticator', {
       options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true },
     });
+  });
+
+  test('proposé après la connexion, accepté une fois pour toutes', async ({ page, openAs }) => {
     await openAs('membre', '/');
     await banner(page).getByRole('button', { name: 'Activer' }).click();
     await expect(page.getByText('C’est prêt')).toBeVisible();
@@ -94,8 +98,7 @@ test.describe('Bandeau passkey', () => {
     await expect(banner(page)).toHaveCount(0);
   });
 
-  test('« Plus tard » est retenu', async ({ page, openAs }, { project }) => {
-    test.skip(project.name !== 'chrome', 'Lecteur d’empreinte simulé : Chrome seulement');
+  test('« Plus tard » est retenu', async ({ page, openAs }) => {
     await openAs('membre', '/');
     await banner(page).getByRole('button', { name: 'Plus tard' }).click();
     await expect(banner(page)).toHaveCount(0);
