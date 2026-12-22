@@ -274,7 +274,7 @@
             [class.active]="gift.is_purchased"
             [attr.aria-pressed]="gift.is_purchased"
             (click)="togglePurchased($event, gift)">
-            {{ gift.is_purchased ? '✓ Acheté' : 'Marquer comme acheté' }}
+            {{ purchaseLabel(gift) }}
           </button>
         }
 
@@ -314,6 +314,10 @@
               (keydown.space)="$event.preventDefault(); openDetailsModal(gift)">{{ gift.title }}</span>
             @if ((gift.quantity ?? 1) > 1) {
               <span class="quantity-tag">×{{ gift.quantity }}</span>
+              @if (receivedUnits().get(gift.id!); as got) {
+                <!-- Sa propre liste : exemplaires déjà offerts (les autres restent une surprise) -->
+                <small class="quantity-received">{{ got }} déjà reçu{{ got > 1 ? 's' : '' }}</small>
+              }
             }
           </h3>
           <p>{{ gift.comment }}</p>
@@ -333,7 +337,7 @@
     <section class="received-section">
       <h2>🎉 Cadeaux reçus</h2>
       <p class="received-hint">
-        Ces idées t'ont été offertes : elles sont révélées une fois Noël ou ton anniversaire passé.
+        Ces idées t'ont été offertes : elles sont révélées le jour où on te les offre (Noël ou ton anniversaire, sauf date choisie).
       </p>
       <div class="gift-grid">
         @for (gift of receivedGifts(); track gift.id) {
@@ -355,6 +359,9 @@
                   tabindex="0"
                   (keydown.enter)="$event.preventDefault(); openDetailsModal(gift)"
                   (keydown.space)="$event.preventDefault(); openDetailsModal(gift)">{{ gift.title }}</span>
+                @if ((gift.quantity ?? 1) > 1) {
+                  <span class="quantity-tag">×{{ gift.quantity }}</span>
+                }
               </h3>
               <p class="received-meta">
                 @if (gift.received.offered_by) {
@@ -532,6 +539,94 @@
       </div>
 
       @if (showStatus()) {
+      @if (lotsFor(gift.id).length || ((gift.quantity ?? 1) > 1 && remainingUnits(gift))) {
+        <!-- Achats et dates de remise : jamais pour le titulaire de la liste (showStatus, et la base
+             ne lui renvoie rien) -->
+        <div class="detail-item full-width purchases">
+          <span class="detail-label">
+            🛒 Achats
+            @if ((gift.quantity ?? 1) > 1) {
+              ({{ boughtUnits(gift) }} sur {{ gift.quantity }})
+            }
+          </span>
+          @if (lotsFor(gift.id).length) {
+            <ul class="lot-list">
+              @for (lot of lotsFor(gift.id); track lot.id) {
+                <li>
+                  <div class="lot-head">
+                    <strong>{{ lot.is_mine ? 'Toi' : lot.buyer_name }}</strong>
+                    @if ((gift.quantity ?? 1) > 1) {
+                      <span>×{{ lot.units }}</span>
+                    }
+                    @if (lot.is_mine && (gift.quantity ?? 1) > 1) {
+                      <button
+                        type="button"
+                        class="contribution-btn"
+                        [disabled]="savingLots()"
+                        aria-label="Annuler mon achat"
+                        (click)="changeMyPurchase(gift, -lot.units)">×</button>
+                    }
+                  </div>
+                  @if (lot.can_change && lot.reveal_on >= today) {
+                    <div class="reveal-field">
+                      <span aria-hidden="true">🎁 offert le</span>
+                      <input
+                        type="date"
+                        [attr.aria-label]="(gift.quantity ?? 1) > 1 ? 'Offert le (achat de ' + lot.buyer_name + ')' : 'Offert le'"
+                        [value]="lot.reveal_on"
+                        [min]="today"
+                        [disabled]="savingLots()"
+                        (change)="changeRevealOn(lot, $any($event.target).value)">
+                      @if (lot.reveal_chosen) {
+                        <button type="button" class="btn-link" [disabled]="savingLots()" (click)="changeRevealOn(lot, null)">
+                          Date habituelle
+                        </button>
+                      } @else {
+                        <small>({{ revealOccasion(lot) }})</small>
+                      }
+                    </div>
+                  } @else {
+                    <small class="lot-date">
+                      🎁 {{ lot.reveal_on < today ? 'offert le' : 'sera offert le' }} {{ revealLongDate(lot.reveal_on) }}
+                      @if (!lot.reveal_chosen) {
+                        ({{ revealOccasion(lot) }})
+                      }
+                    </small>
+                  }
+                </li>
+              }
+            </ul>
+            <small class="reveal-hint">{{ memberName() }} découvre chaque achat dans sa liste le jour où il est offert.</small>
+          }
+
+          @if ((gift.quantity ?? 1) > 1 && remainingUnits(gift); as remaining) {
+            <form class="buy-units" (ngSubmit)="changeMyPurchase(gift, unitsDraft, true, revealDraft)">
+              <label for="buy-units">J'en achète</label>
+              <input
+                id="buy-units"
+                name="buyUnits"
+                type="number"
+                min="1"
+                [max]="remaining"
+                step="1"
+                inputmode="numeric"
+                [(ngModel)]="unitsDraft">
+              <!-- Jour où ils seront offerts (révélés ce jour-là), modifiable ensuite -->
+              <label for="buy-reveal">offert le</label>
+              <input
+                id="buy-reveal"
+                name="buyReveal"
+                type="date"
+                [min]="today"
+                [value]="buyRevealValue(gift)"
+                (change)="revealDraft = $any($event.target).value">
+              <button type="submit" class="btn-save" [disabled]="savingLots()">Acheter</button>
+              <small>Il en reste {{ remaining }}.</small>
+            </form>
+          }
+        </div>
+      }
+
       <div class="detail-item full-width">
         <span class="detail-label">👥 Participations</span>
         @if (contributionsFor(gift.id).length === 0) {

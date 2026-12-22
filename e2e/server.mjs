@@ -92,8 +92,17 @@ function rpc(name, args, user) {
             .map((c) => ({ ...c, is_mine: c.contributor_name === me?.name, is_reimbursed: false }));
     case 'get_advances':
       return hidden ? [] : db.advances.filter((a) => giftIds.has(a.gift_id)).map((a) => ({ ...a, is_mine: a.advancer_name === me?.name }));
-    case 'set_gift_reveal_on':
+    case 'set_purchase_reveal_on':
       return null;
+    case 'change_my_purchase':
+      return Math.max(args.p_delta, 0);
+    case 'get_gift_purchases':
+      // Jamais pour le titulaire de la liste
+      return hidden
+        ? []
+        : db.lots
+            .filter((l) => giftIds.has(l.gift_id))
+            .map((l) => ({ ...l, is_mine: l.buyer_name === me?.name, can_change: l.buyer_name === me?.name }));
     case 'get_my_purchases':
       return user ? db.purchases : [];
     case 'get_received_gifts':

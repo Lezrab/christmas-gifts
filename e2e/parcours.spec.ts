@@ -348,13 +348,22 @@ test.describe('Liste de cadeaux', () => {
     expect((await request).postDataJSON()).toEqual({ p_gift_id: 'c-velo', p_amount: 15 });
   });
 
-  test('marquer comme acheté, puis annuler', async ({ page, openAs }) => {
+  test('marquer comme acheté, choisir la date, puis décocher', async ({ page, openAs }) => {
     await openAs('membre', '/list/p-hugo');
     const card = page.locator('.gift-card', { hasText: 'Casque de vélo' });
     await card.getByRole('button', { name: 'Marquer comme acheté' }).click();
     await expect(card.getByRole('button', { name: '✓ Acheté' })).toBeVisible();
-    await page.getByRole('button', { name: 'Annuler' }).click();
+
+    // Le message propose tout de suite le jour où le cadeau sera offert
+    await page.getByRole('button', { name: 'Choisir la date' }).click();
+    const dialog = page.locator('dialog[open]');
+    await expect(dialog.getByRole('heading', { name: 'Casque de vélo' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Fermer' }).click();
+
+    // Le ✓ de la carte annule l'achat, avec « Annuler » pour revenir en arrière
+    await card.getByRole('button', { name: '✓ Acheté' }).click();
     await expect(card.getByRole('button', { name: 'Marquer comme acheté' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Annuler' })).toBeVisible();
   });
 
   test('rechercher un cadeau', async ({ page, openAs }) => {
@@ -684,6 +693,60 @@ test('carte : favori, modifier et supprimer sur la ligne du prix, à droite', as
   expect(remove.y, 'sous la photo').toBeGreaterThan(photo.y + photo.height);
 });
 
+test('détails d’un cadeau acheté : choisir le jour où il est offert', async ({ page, openAs }) => {
+  await openAs('membre', '/list/p-hugo');
+  const dialog = page.locator('dialog[open]');
+  await page.getByRole('button', { name: 'Tasse' }).click();
+  const date = dialog.getByLabel('Offert le');
+  await expect(date).toHaveValue('2026-12-25');
+  await expect(dialog).toContainText('(Noël)');
+  await expect(dialog).toContainText('Hugo découvre chaque achat dans sa liste le jour où il est offert');
+
+  const saved = page.waitForRequest(/rpc\/set_purchase_reveal_on/);
+  await date.fill('2026-12-30');
+  await date.dispatchEvent('change');
+  expect((await saved).postDataJSON()).toEqual({ p_id: 'l-tasse', p_reveal_on: '2026-12-30' });
+
+  // Pas acheté : pas de date
+  await dialog.getByRole('button', { name: 'Fermer' }).click();
+  await page.getByRole('button', { name: 'Casque de vélo' }).click();
+  await expect(dialog.getByText(/offert le/i)).toHaveCount(0);
+});
+
+test('idée en plusieurs exemplaires : chacun en achète quelques-uns, avec sa date', async ({ page, openAs }) => {
+  await openAs('membre', '/list/p-hugo');
+  const card = page.locator('.gift-card', { hasText: 'très long titre' });
+  const button = card.getByRole('button', { name: '1 sur 2 achetés' });
+  await expect(button).toBeVisible();
+
+  // La carte ouvre les détails : on choisit combien
+  await button.click();
+  const dialog = page.locator('dialog[open]');
+  await expect(dialog).toContainText('Achats (1 sur 2)');
+  await expect(dialog).toContainText('Camille');
+  await expect(dialog).toContainText('sera offert le 30 décembre 2026'); // Le lot d'un autre : lu seulement
+  await expect(dialog).toContainText('Il en reste 1.');
+
+  // Le jour où il sera offert se choisit en achetant (par défaut : Noël ou l'anniversaire)
+  const date = dialog.getByLabel('offert le', { exact: true });
+  await expect(date).toHaveValue(/^\d{4}-\d\d-\d\d$/);
+  await date.fill('2026-12-30');
+  await date.dispatchEvent('change');
+
+  const bought = page.waitForRequest(/rpc\/change_my_purchase/);
+  await dialog.getByLabel('J\'en achète').fill('1');
+  await dialog.getByRole('button', { name: 'Acheter', exact: true }).click();
+  expect((await bought).postDataJSON()).toEqual({ p_gift_id: 'c-livre', p_delta: 1 });
+  await expect(page.locator('.toast')).toContainText('1 exemplaire acheté');
+});
+
+test('sur sa propre liste, aucune date de remise (même pour un cadeau acheté)', async ({ page, openAs }) => {
+  await openAs('membre', '/list/p-lucie');
+  await page.getByRole('button', { name: 'Plaid' }).click();
+  await expect(page.locator('dialog[open]')).toBeVisible();
+  await expect(page.locator('dialog[open]').getByText(/offert le|Achats/i)).toHaveCount(0);
+});
+
 test('mes achats : choisir le jour où le cadeau est offert (révélé ce jour-là)', async ({ page, openAs }) => {
   await openAs('membre', '/purchases');
   const tasse = page.locator('.purchase-list li', { hasText: 'Tasse' });
@@ -691,10 +754,10 @@ test('mes achats : choisir le jour où le cadeau est offert (révélé ce jour-l
   await expect(date).toHaveValue('2026-12-25');
   await expect(tasse).toContainText('(Noël)');
 
-  const saved = page.waitForRequest(/rpc\/set_gift_reveal_on/);
+  const saved = page.waitForRequest(/rpc\/set_purchase_reveal_on/);
   await date.fill('2026-12-30');
   await date.dispatchEvent('change');
-  expect((await saved).postDataJSON()).toEqual({ p_gift_id: 'c-tasse', p_reveal_on: '2026-12-30' });
+  expect((await saved).postDataJSON()).toEqual({ p_id: 'l-tasse', p_reveal_on: '2026-12-30' });
 
   // Déjà révélé : rappel, sans champ ; pas encore acheté : rien
   const echarpe = page.locator('.purchase-list li', { hasText: 'Écharpe' });

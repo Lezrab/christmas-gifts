@@ -80,9 +80,10 @@ export class PurchasesComponent implements OnInit {
       this.purchases.update((list) => [...list]); // Remet la date enregistrée dans le champ
       return;
     }
+    if (!p.purchase_id) return;
     this.savingReveal.set(p.gift_id);
     try {
-      await this.supabaseSvc.setGiftRevealOn(p.gift_id, date);
+      await this.supabaseSvc.setPurchaseRevealOn(p.purchase_id, date);
       this.purchases.set(await this.supabaseSvc.getMyPurchases());
       this.toastSvc.show(
         date ? `${p.member_name} le découvrira le ${this.longDate(date)}` : 'Date habituelle remise',

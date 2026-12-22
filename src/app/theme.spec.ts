@@ -1,8 +1,20 @@
 import {
   easterSunday,
   isBirthdaySoon,
+  nextOccasion,
   resolveTheme,
 } from './theme';
+
+describe('date de remise habituelle', () => {
+  it('le prochain Noël ou anniversaire, le plus proche', () => {
+    expect(nextOccasion('2026-12-22')).toBe('2026-12-25');
+    expect(nextOccasion('2026-12-25')).toBe('2026-12-25'); // Aujourd'hui compris
+    expect(nextOccasion('2026-12-26')).toBe('2027-12-25');
+    expect(nextOccasion('2026-12-22', '1990-12-23')).toBe('2026-12-23');
+    expect(nextOccasion('2026-12-26', '1990-03-02')).toBe('2027-03-02');
+    expect(nextOccasion('2027-01-10', '2000-02-29')).toBe('2027-02-28'); // Pas d'année bissextile
+  });
+});
 
 const d = (iso: string) => {
   const [y, m, day] = iso.split('-').map(Number);

@@ -118,6 +118,12 @@ export const gifts = [
   gift('c-secret', 'p-lucie', 'Surprise proposée par Hugo', { proposed_by: 'Hugo' }),
 ];
 export const purchased = ['c-tasse', 'c-plaid'];
+// Achats par lots : la tasse en entier, et 1 livre sur 2 (pas encore tous pris)
+export const lots = [
+  { id: 'l-tasse', gift_id: 'c-tasse', buyer_name: 'Lucie', units: 1, reveal_on: '2026-12-25', reveal_chosen: false },
+  { id: 'l-plaid', gift_id: 'c-plaid', buyer_name: 'Hugo', units: 1, reveal_on: '2026-12-25', reveal_chosen: false },
+  { id: 'l-livre', gift_id: 'c-livre', buyer_name: 'Camille', units: 1, reveal_on: '2026-12-30', reveal_chosen: true },
+];
 // Logos gardés en base, un par site (table site_icons)
 export const siteIcons = [{ host: 'boutique.test', icon: '/mock-images/logo-boutique.svg' }];
 export const contributions = [
@@ -160,7 +166,7 @@ export const purchases = [
     is_advancer: true,
     advancer_name: 'Lucie',
   }),
-  purchase('c-tasse', 'Tasse', 'Hugo', { total_price: 12, is_buyer: true }),
+  purchase('c-tasse', 'Tasse', 'Hugo', { total_price: 12, is_buyer: true, purchase_id: 'l-tasse', my_units: 1, quantity: 1 }),
   purchase('c-jeu', 'Jeu de société', 'Camille', {
     member_id: 'p-camille',
     total_price: 45,

@@ -1101,6 +1101,97 @@ span.favorite-toggle {
   color: var(--color-muted);
 }
 
+/* Date de remise (détails d'un cadeau acheté) */
+.reveal-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.reveal-field input[type='date'] {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  font-size: 16px; /* Pas de zoom automatique sur iPhone */
+}
+
+.reveal-field small,
+.reveal-hint,
+.lot-date {
+  color: var(--color-muted);
+}
+
+/* Achats (lots d'exemplaires) */
+.lot-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.lot-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--color-bg);
+}
+
+.lot-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.lot-head .contribution-btn {
+  margin-left: auto;
+}
+
+.buy-units {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.buy-units input[type='date'] {
+  width: auto;
+}
+
+.buy-units input {
+  width: 72px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  font-family: var(--font-body);
+  font-size: 16px; /* Pas de zoom automatique sur iPhone */
+}
+
+.buy-units small {
+  color: var(--color-muted);
+}
+
+.quantity-received {
+  margin-left: 6px;
+  font-size: 0.8rem;
+  font-weight: normal;
+  color: var(--color-muted);
+}
+
+.reveal-hint {
+  display: block;
+  margin-top: 6px;
+}
+
 /* Modifier / retirer la participation de quelqu'un d'autre */
 .contribution-btn {
   width: 30px;

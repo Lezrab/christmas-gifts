@@ -16,8 +16,11 @@ export interface Purchase {
   is_advancer: boolean;
   advancer_name: string | null;
   is_removed?: boolean; // Retiré de sa liste par son titulaire (l'argent reste engagé)
-  reveal_on?: string | null; // Jour où le cadeau est révélé à son destinataire (acheté seulement)
+  reveal_on?: string | null; // Jour où son lot (ou le cadeau) est révélé à son destinataire
   reveal_chosen?: boolean; // Date de remise choisie (sinon : prochain Noël ou anniversaire)
+  purchase_id?: string | null; // Lot dont on peut changer la date
+  my_units?: number | null; // Exemplaires achetés par soi
+  quantity?: number | null; // Exemplaires voulus
 }
 
 // Ce que le cadeau me coûte vraiment, une fois tout le monde remboursé (null = inconnu).

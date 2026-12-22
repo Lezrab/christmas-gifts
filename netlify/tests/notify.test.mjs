@@ -60,6 +60,8 @@ const digest = {
           item('contribution'),
           item('comment', { content: '<script>x</script>' }),
           item('gift_created', { member_id: 'p2', member_name: 'Lucie' }),
+          item('units', { member_id: 'p2', member_name: 'Lucie', content: '2' }),
+          item('inconnu', { member_id: 'p2', member_name: 'Lucie' }), // Base plus récente que le site : ignorée
         ],
       },
       { email: 'b@example.test', items: [item('gift_created')] },
@@ -77,11 +79,12 @@ test('récapitulatif : un mail par abonné, avec ses listes et un texte échapp�
   assert.equal(calls.length, 1);
   const { body, headers } = calls[0];
   assert.deepEqual(body.map((m) => m.to), [['a@example.test'], ['b@example.test']]);
-  assert.equal(body[0].subject, 'Idées cadeaux : 5 nouveautés sur 2 listes');
+  assert.equal(body[0].subject, 'Idées cadeaux : 6 nouveautés sur 2 listes');
   assert.equal(body[1].subject, 'Idées cadeaux : 1 nouveauté sur 1 liste');
   assert.ok(body[0].html.includes('&lt;script&gt;x'));
   for (const tag of ['<script', '<b>Vélo']) assert.ok(!body[0].html.includes(tag), tag);
-  assert.equal(body[0].html.match(/<li /g).length, 5);
+  assert.equal(body[0].html.match(/<li /g).length, 6);
+  assert.match(body[0].html, /<strong>Zoé<\/strong> a acheté 2 exemplaires de « &lt;b&gt;Vélo/);
   assert.match(body[0].html, /https:\/\/site\.test\/list\/p1/);
   assert.match(body[0].html, /https:\/\/site\.test\/list\/p2/);
   assert.match(body[0].html, /https:\/\/site\.test\/account/);

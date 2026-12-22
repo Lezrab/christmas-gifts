@@ -1,9 +1,11 @@
 import {
+  afterNextRender,
   Component,
   computed,
   DestroyRef,
   ElementRef,
   inject,
+  Injector,
   OnInit,
   signal,
   ViewChild,
@@ -11,10 +13,10 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { EditableGiftFields, Supabase } from '../services/supabase';
+import { EditableGiftFields, GiftPurchaseLot, Supabase } from '../services/supabase';
 import { Gift, GiftAdvance, GiftContribution, ReceivedGift } from '../models/gift/gift';
 import { ThemeService } from '../services/theme';
-import { isBirthdaySoon } from '../theme';
+import { isBirthdaySoon, nextOccasion } from '../theme';
 import { GiftComment } from '../models/gift-comment/gift-comment';
 import { FormsModule } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
@@ -37,8 +39,10 @@ const KEPT_MESSAGE =
   imports: [FormsModule, RouterLink],
 })
 export class MemberListComponent implements OnInit {
+  private readonly injector = inject(Injector);
   memberId = '';
   memberName = signal('');
+  memberBirthday = signal<string | null>(null); // Pour la date de remise habituelle
   // Le profil affiché a-t-il un compte ? (sinon les idées ajoutées ne sont pas « proposées »)
   memberHasAccount = signal(false);
   gifts = signal<Gift[]>([]);
@@ -60,7 +64,7 @@ export class MemberListComponent implements OnInit {
   // Anniversaire du profil dans les 7 jours : bannière + thème Anniversaire
   birthdaySoon = signal(false);
 
-  // Sur sa propre liste : cadeaux achetés pour soi, révélés après Noël / l'anniversaire
+  // Sur sa propre liste : cadeaux achetés pour soi, révélés le jour où ils sont offerts
   receivedGifts = signal<(Gift & { received: ReceivedGift })[]>([]);
 
   // Droits sur cette liste
@@ -214,6 +218,7 @@ export class MemberListComponent implements OnInit {
         this.memberSizes.set({});
         this.memberNotes.set('');
         this.birthdaySoon.set(false);
+        this.memberBirthday.set(null);
         this.themeSvc.setOverride(null);
         this.titleService.setTitle('Liste non accessible');
         return;
@@ -228,6 +233,7 @@ export class MemberListComponent implements OnInit {
       this.titleService.setTitle(this.getListTitle(this.memberName()));
 
       this.birthdaySoon.set(isBirthdaySoon(profile?.birthday));
+      this.memberBirthday.set(profile?.birthday ?? null);
       this.themeSvc.setOverride(this.birthdaySoon() ? 'birthday' : null);
 
       // On récupère les cadeaux liés à ce membre
@@ -243,7 +249,12 @@ export class MemberListComponent implements OnInit {
           return [] as ReceivedGift[];
         });
         if (stale()) return;
-        const receivedIds = new Set(received.map((r) => r.gift_id));
+        // Idée en plusieurs exemplaires : elle reste dans la liste tant qu'il en manque
+        const quantities = new Map(data.map((g) => [g.id, g.quantity ?? 1]));
+        const receivedIds = new Set(
+          received.filter((r) => (r.quantity ?? 1) >= (quantities.get(r.gift_id) ?? 1)).map((r) => r.gift_id),
+        );
+        this.receivedUnits.set(new Map(received.map((r) => [r.gift_id, r.quantity ?? 1])));
         this.receivedGifts.set(
           received.map((r) => ({
             id: r.gift_id,
@@ -265,6 +276,7 @@ export class MemberListComponent implements OnInit {
         data = data.filter((g) => !receivedIds.has(g.id!));
       } else {
         this.receivedGifts.set([]);
+        this.receivedUnits.set(new Map());
       }
 
       // Infos acheté / participations : la base ne les renvoie qu'aux personnes autorisées
@@ -292,9 +304,11 @@ export class MemberListComponent implements OnInit {
         }
         this.contributions.set(contributions);
         this.advances.set(advances);
+        void this.loadLots();
       } else {
         this.contributions.set([]);
         this.advances.set([]);
+        this.lots.set([]);
         this.isSubscribed.set(null);
       }
 
@@ -476,6 +490,8 @@ export class MemberListComponent implements OnInit {
     this.selectedGift.set(gift);
     this.contributionAmountDraft = null;
     this.potEditor.set(null);
+    this.unitsDraft = 1;
+    this.revealDraft = '';
     this.comments.set([]);
     this.newCommentContent = '';
     this.detailsModal.nativeElement.showModal();
@@ -707,6 +723,12 @@ export class MemberListComponent implements OnInit {
     event.stopPropagation();
     if (!gift.id) return;
 
+    // Plusieurs exemplaires : on choisit combien (ou on annule le sien) dans les détails,
+    // sans jamais décocher d'un coup les achats des autres
+    if ((gift.quantity ?? 1) > 1) {
+      this.openDetailsModal(gift);
+      return;
+    }
     await this.setPurchased(gift.id, !gift.is_purchased, true);
   }
 
@@ -718,13 +740,35 @@ export class MemberListComponent implements OnInit {
       return;
     }
     this.patchGiftLocally(giftId, { is_purchased: value });
+    void this.loadLots(); // La base crée (ou annule) les lots : date de remise proposée
 
     if (withUndo) {
-      this.toastSvc.show(value ? 'Marqué comme acheté' : 'Plus marqué comme acheté', 'success', {
-        label: 'Annuler',
-        run: () => this.setPurchased(giftId, !value, false),
-      });
+      // Acheté : on propose tout de suite le jour où le cadeau sera offert (le ✓ de la carte
+      // annule toujours l'achat) ; plus acheté : on peut revenir en arrière
+      this.toastSvc.show(
+        value ? 'Marqué comme acheté' : 'Plus marqué comme acheté',
+        'success',
+        value
+          ? { label: 'Choisir la date', run: () => this.chooseRevealDate(giftId) }
+          : { label: 'Annuler', run: () => this.setPurchased(giftId, !value, false) },
+      );
     }
+  }
+
+  // Ouvre les détails sur la date de remise de son achat
+  async chooseRevealDate(giftId: string) {
+    await this.loadLots();
+    const gift = this.gifts().find((g) => g.id === giftId);
+    if (!gift) return;
+    this.openDetailsModal(gift);
+    afterNextRender(
+      () => {
+        const input = this.detailsModal.nativeElement.querySelector<HTMLInputElement>('.purchases input[type="date"]');
+        input?.scrollIntoView({ block: 'center' });
+        input?.focus();
+      },
+      { injector: this.injector },
+    );
   }
 
   formatShortDate(dateString: string): string {
@@ -880,9 +924,19 @@ export class MemberListComponent implements OnInit {
     return this.contributionsFor(giftId).reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
   }
 
-  // Objectif de la cagnotte : prix × quantité (null si le prix est inconnu)
+  // Objectif de la cagnotte : prix × exemplaires qu'elle finance (null si le prix est inconnu).
+  // En plusieurs exemplaires, ceux achetés à part (par quelqu'un qui ne participe pas et n'avance
+  // pas l'argent) n'en font pas partie. Même règle côté base, dans « Mes achats ».
   potGoal(gift: Gift): number | null {
-    return gift.price ? gift.price * (gift.quantity ?? 1) : null;
+    if (!gift.price) return null;
+    const quantity = gift.quantity ?? 1;
+    if (quantity <= 1) return gift.price;
+    const inPot = new Set(this.contributionsFor(gift.id).map((c) => c.contributor_name));
+    const advancer = this.advanceFor(gift.id)?.advancer_name;
+    const apart = this.lotsFor(gift.id)
+      .filter((l) => !inPot.has(l.buyer_name) && l.buyer_name !== advancer)
+      .reduce((sum, l) => sum + l.units, 0);
+    return gift.price * Math.max(quantity - apart, 0);
   }
 
   potRemaining(gift: Gift): number {
@@ -903,6 +957,135 @@ export class MemberListComponent implements OnInit {
       () => this.supabaseSvc.setAdvance(gift.id!, advance),
       advance ? "C'est noté : tu avances l'argent 💳" : "Tu n'avances plus l'argent",
     );
+  }
+
+  // --- Achats par lots : qui a pris combien d'exemplaires, offerts (donc révélés) à quelle date ---
+
+  lots = signal<GiftPurchaseLot[]>([]);
+  // Sa propre liste : exemplaires déjà reçus (révélés) par idée
+  receivedUnits = signal(new Map<string, number>());
+  savingLots = signal(false);
+  unitsDraft = 1; // Exemplaires à acheter (détails d'une idée en plusieurs exemplaires)
+  // Aujourd'hui en heure de Paris (AAAA-MM-JJ), comme la base
+  readonly today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+
+  private async loadLots() {
+    const memberId = this.memberId;
+    const lots = await this.supabaseSvc.getGiftPurchases(memberId).catch((err) => {
+      console.error(err); // Migration SQL pas encore passée
+      return [] as GiftPurchaseLot[];
+    });
+    if (memberId === this.memberId) this.lots.set(lots);
+  }
+
+  lotsFor(giftId: string | undefined): GiftPurchaseLot[] {
+    return this.lots().filter((l) => l.gift_id === giftId);
+  }
+
+  boughtUnits(gift: Gift): number {
+    return this.lotsFor(gift.id).reduce((sum, l) => sum + l.units, 0);
+  }
+
+  remainingUnits(gift: Gift): number {
+    return Math.max((gift.quantity ?? 1) - this.boughtUnits(gift), 0);
+  }
+
+  // Bouton de la carte : coche tout d'un coup ; en plusieurs exemplaires, ouvre les détails
+  purchaseLabel(gift: Gift): string {
+    if (gift.is_purchased) return '✓ Acheté';
+    const bought = this.boughtUnits(gift);
+    if ((gift.quantity ?? 1) > 1 && bought) return `${bought} sur ${gift.quantity} achetés`;
+    return 'Marquer comme acheté';
+  }
+
+  // Date habituelle : Noël, sinon l'anniversaire du destinataire
+  revealOccasion(l: GiftPurchaseLot): string {
+    return l.reveal_on.endsWith('-12-25') ? 'Noël' : 'son anniversaire';
+  }
+
+  revealLongDate(date: string): string {
+    return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(
+      new Date(`${date}T12:00:00`),
+    );
+  }
+
+  // Date proposée dans « J'en achète » : celle de son achat s'il en a déjà un, sinon la date habituelle
+  revealDraft = '';
+
+  buyRevealValue(gift: Gift): string {
+    return (
+      this.revealDraft ||
+      this.lotsFor(gift.id).find((l) => l.is_mine)?.reveal_on ||
+      nextOccasion(this.today, this.memberBirthday())
+    );
+  }
+
+  // Prend (delta > 0) ou rend (delta < 0) des exemplaires, avec « Annuler » après un achat.
+  // revealOn : jour où ils seront offerts, choisi dans le formulaire (sinon rien ne change)
+  async changeMyPurchase(gift: Gift, delta: number, withUndo = true, revealOn = '') {
+    if (!gift.id) return;
+    const units = Math.round(Number(delta));
+    if (!Number.isFinite(units) || units === 0 || (units > 0 && units > this.remainingUnits(gift))) {
+      this.toastSvc.show(`Il reste ${this.remainingUnits(gift)} exemplaire(s) à acheter`, 'error');
+      return;
+    }
+    if (revealOn && revealOn < this.today) {
+      this.toastSvc.show('Choisis une date à partir d’aujourd’hui', 'error');
+      return;
+    }
+    this.savingLots.set(true);
+    try {
+      const mine = await this.supabaseSvc.changeMyPurchase(gift.id, units);
+      await this.refreshPurchaseStatus(gift.id);
+      const myLot = this.lotsFor(gift.id).find((l) => l.is_mine);
+      if (revealOn && myLot && revealOn !== myLot.reveal_on) {
+        await this.supabaseSvc.setPurchaseRevealOn(myLot.id, revealOn);
+        await this.loadLots();
+      }
+      this.revealDraft = '';
+      const message =
+        units > 0 ? `${units} exemplaire${units > 1 ? 's' : ''} acheté${units > 1 ? 's' : ''}` : mine ? 'Achat modifié' : 'Achat annulé';
+      this.toastSvc.show(
+        message,
+        'success',
+        withUndo && units > 0 ? { label: 'Annuler', run: () => this.changeMyPurchase(gift, -units, false) } : undefined,
+      );
+      this.unitsDraft = 1;
+    } catch (err: any) {
+      console.error(err);
+      this.toastSvc.show(err?.message ?? "L'achat n'a pas pu être enregistré", 'error');
+      await this.refreshPurchaseStatus(gift.id).catch(() => {});
+    } finally {
+      this.savingLots.set(false);
+    }
+  }
+
+  // Après un changement de lots : relit les lots et « acheté » (tous les exemplaires pris)
+  private async refreshPurchaseStatus(giftId: string) {
+    const [statuses] = await Promise.all([this.supabaseSvc.getGiftStatuses(this.memberId), this.loadLots()]);
+    const status = statuses.find((s) => s.gift_id === giftId);
+    if (status) this.patchGiftLocally(giftId, { is_purchased: status.is_purchased });
+  }
+
+  async changeRevealOn(lot: GiftPurchaseLot, date: string | null) {
+    if (date === '' || (date && date < this.today)) {
+      this.toastSvc.show('Choisis une date à partir d’aujourd’hui', 'error');
+      this.lots.update((list) => [...list]); // Remet la date enregistrée dans le champ
+      return;
+    }
+    this.savingLots.set(true);
+    try {
+      await this.supabaseSvc.setPurchaseRevealOn(lot.id, date);
+      this.toastSvc.show(
+        date ? `${this.memberName()} le découvrira le ${this.revealLongDate(date)}` : 'Date habituelle remise',
+      );
+    } catch (err: any) {
+      console.error(err);
+      this.toastSvc.show(err?.message ?? 'La date n’a pas pu être enregistrée', 'error');
+    } finally {
+      await this.loadLots();
+      this.savingLots.set(false);
+    }
   }
 
   // Tout le groupe peut noter un remboursement (pas seulement qui avance l'argent)

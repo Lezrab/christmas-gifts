@@ -27,6 +27,9 @@ const LINES = {
   gift_created: (actor, gift) => `💡 <strong>${actor}</strong> a ajouté « ${gift} »`,
   purchased: (actor, gift) => `🛍️ <strong>${actor}</strong> a marqué « ${gift} » comme acheté`,
   contribution: (actor, gift) => `👥 <strong>${actor}</strong> participe à « ${gift} »`,
+  // Quelques exemplaires d'une idée en plusieurs exemplaires (content : combien)
+  units: (actor, gift, content) =>
+    `🛍️ <strong>${actor}</strong> a acheté ${plural(Number(content) || 1, 'exemplaire')} de « ${gift} »`,
   comment: (actor, gift, content) =>
     `💬 <strong>${actor}</strong> a commenté « ${gift} » : <em style="white-space:pre-wrap">${content}</em>`,
 };
@@ -64,7 +67,9 @@ function digestSubject(items, lists, birthdays) {
   return items.length ? `${title}, et ${news}` : title;
 }
 
-function digestMail({ email, items, birthdays = [] }) {
+function digestMail({ email, items: allItems, birthdays = [] }) {
+  // Ligne d'un type inconnu (base mise à jour avant le site) : ignorée plutôt que tout le mail perdu
+  const items = allItems.filter((item) => LINES[item.kind]);
   const lists = new Map();
   for (const item of items) {
     lists.set(item.member_id, [...(lists.get(item.member_id) ?? []), item]);

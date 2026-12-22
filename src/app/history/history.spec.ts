@@ -67,6 +67,25 @@ describe('HistoryComponent', () => {
   const moreButton = () =>
     (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.history-more');
 
+  it('participation ajoutée ou retirée pour quelqu’un d’autre : nomme le participant', () => {
+    const added = { ...event(1, 'bob', 'Bob'), actor_name: 'Lucie', action: 'contribution_added' as const };
+    expect(component.labelOf({ ...added, details: { contributor: 'Mamie', amount: 20 } })).toBe(
+      '👥 a ajouté Mamie à la cagnotte de',
+    );
+    expect(component.labelOf({ ...added, action: 'contribution_removed', details: { contributor: 'Mamie' } })).toBe(
+      '↩️ a retiré Mamie de la cagnotte de',
+    );
+    // Sa propre participation : comme avant
+    expect(component.labelOf({ ...added, details: { amount: 20 } })).toBe('👥 participe à');
+    expect(component.labelOf({ ...added, details: { contributor: 'Lucie' } })).toBe('👥 participe à');
+  });
+
+  it('achat par exemplaires : dit combien', () => {
+    const lot = { ...event(1, 'bob', 'Bob'), action: 'units_purchased' as const };
+    expect(component.labelOf({ ...lot, details: { units: 2, quantity: 3 } })).toBe('🛍️ a acheté 2 exemplaires de');
+    expect(component.labelOf({ ...lot, action: 'units_returned', details: { units: 1 } })).toBe('↩️ a annulé 1 exemplaire de');
+  });
+
   it('charge 50 événements puis la suite, sans doublon ni trou', async () => {
     expect(ids()).toEqual(ALL.slice(0, 50).map((e) => e.id));
     expect(component.hasMore()).toBe(true);

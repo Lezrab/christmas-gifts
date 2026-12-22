@@ -64,7 +64,7 @@
           <time [attr.datetime]="event.created_at">{{ formatDate(event.created_at) }}</time>
           <p>
             <strong>{{ actorLabel(event.actor_name) }}</strong>
-            {{ actionLabels[event.action] ?? event.action }}
+            {{ labelOf(event) }}
             @switch (kindOf(event)) {
               @case ('gift') {
                 « {{ event.gift_title ?? 'cadeau inconnu' }} »

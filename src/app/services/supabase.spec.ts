@@ -123,13 +123,21 @@ describe('Supabase', () => {
     expect(rpcMock).toHaveBeenCalledWith('purge_trash', { p_gift_ids: ['g1', 'g2'] });
   });
 
-  it('date de remise : passe par la base, et remonte un refus', async () => {
+  it('achats par lots : exemplaires et date de remise passent par la base, et remontent un refus', async () => {
     rpcMock.mockResolvedValue({ data: null, error: null });
-    await service.setGiftRevealOn('g1', '2026-12-30');
-    expect(rpcMock).toHaveBeenCalledWith('set_gift_reveal_on', { p_gift_id: 'g1', p_reveal_on: '2026-12-30' });
+    await service.setPurchaseRevealOn('lot1', '2026-12-30');
+    expect(rpcMock).toHaveBeenCalledWith('set_purchase_reveal_on', { p_id: 'lot1', p_reveal_on: '2026-12-30' });
+
+    rpcMock.mockResolvedValue({ data: 2, error: null });
+    expect(await service.changeMyPurchase('g1', 2)).toBe(2);
+    expect(rpcMock).toHaveBeenLastCalledWith('change_my_purchase', { p_gift_id: 'g1', p_delta: 2 });
+
+    rpcMock.mockResolvedValue({ data: [{ id: 'lot1' }], error: null });
+    expect(await service.getGiftPurchases('m1')).toEqual([{ id: 'lot1' }]);
+    expect(rpcMock).toHaveBeenLastCalledWith('get_gift_purchases', { p_member_id: 'm1' });
 
     rpcMock.mockResolvedValue({ data: null, error: new Error('Date de remise refusée') });
-    await expect(service.setGiftRevealOn('g1', null)).rejects.toThrow('refusée');
+    await expect(service.setPurchaseRevealOn('lot1', null)).rejects.toThrow('refusée');
   });
 
   it('cagnotte : ajouter, modifier, retirer la participation d’un autre, noter un remboursement', async () => {

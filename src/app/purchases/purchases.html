@@ -44,7 +44,9 @@
                   <small class="removed">{{ p.member_name }} l'a retiré de sa liste.</small>
                 }
                 <small>
-                  @if (p.is_buyer) {
+                  @if (p.is_buyer && (p.quantity ?? 1) > 1) {
+                    Tu en as acheté {{ p.my_units }} sur {{ p.quantity }}.
+                  } @else if (p.is_buyer) {
                     Acheté par toi.
                   }
                   @if (p.is_advancer) {
@@ -64,6 +66,8 @@
                 }
                 @if (p.is_purchased && p.reveal_on && p.reveal_on < today) {
                   <small>🎁 Révélé à {{ p.member_name }} le {{ longDate(p.reveal_on) }}.</small>
+                } @else if (p.is_purchased && p.reveal_on && !p.purchase_id) {
+                  <small>🎁 Offert le {{ longDate(p.reveal_on) }}.</small>
                 } @else if (p.is_purchased && p.reveal_on) {
                   <!-- Jour où le cadeau apparaît dans la liste de son destinataire -->
                   <div class="reveal">

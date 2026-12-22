@@ -66,6 +66,8 @@ export type GiftEventAction =
   | 'edited'
   | 'purchased'
   | 'unpurchased'
+  | 'units_purchased' // Quelques exemplaires d'une idée en plusieurs exemplaires
+  | 'units_returned'
   | 'reserved' // anciennes réservations (fonction retirée, gardée pour l'historique)
   | 'unreserved'
   | 'contribution_added'

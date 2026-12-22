@@ -43,12 +43,29 @@ export class HistoryComponent implements OnInit {
   actorFilter = signal('');
   actionFilter = signal<'' | GiftEventAction>('');
 
+  // Participation ajoutée ou retirée pour quelqu'un d'autre : c'est l'auteur qui agit, pas le participant
+  labelOf(event: GiftEvent): string {
+    const units = Number(event.details?.['units']);
+    if (units && (event.action === 'units_purchased' || event.action === 'units_returned')) {
+      const pieces = `${units} exemplaire${units > 1 ? 's' : ''}`;
+      return event.action === 'units_purchased' ? `🛍️ a acheté ${pieces} de` : `↩️ a annulé ${pieces} de`;
+    }
+    const contributor = event.details?.['contributor'];
+    if (typeof contributor === 'string' && contributor !== event.actor_name) {
+      if (event.action === 'contribution_added') return `👥 a ajouté ${contributor} à la cagnotte de`;
+      if (event.action === 'contribution_removed') return `↩️ a retiré ${contributor} de la cagnotte de`;
+    }
+    return this.actionLabels[event.action] ?? event.action;
+  }
+
   // Partial : une action ajoutée côté base plus tard s'affiche quand même (nom brut)
   readonly actionLabels: Partial<Record<string, string>> = {
     created: '➕ a ajouté',
     edited: '✏️ a modifié',
     purchased: '🛍️ a marqué comme acheté',
     unpurchased: '↩️ a retiré « acheté » de',
+    units_purchased: '🛍️ a acheté des exemplaires de',
+    units_returned: '↩️ a annulé des exemplaires de',
     reserved: '🎁 a réservé',
     unreserved: '🔓 a libéré',
     contribution_added: '👥 participe à',
@@ -97,6 +114,8 @@ export class HistoryComponent implements OnInit {
         'edited',
         'purchased',
         'unpurchased',
+        'units_purchased',
+        'units_returned',
         'contribution_added',
         'contribution_removed',
         'reserved',

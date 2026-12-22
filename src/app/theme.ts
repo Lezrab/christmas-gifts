@@ -89,6 +89,24 @@ export function isBirthdaySoon(
   });
 }
 
+// Date de remise habituelle d'un cadeau acheté aujourd'hui : le prochain Noël ou le prochain
+// anniversaire (le plus proche, aujourd'hui compris), au format AAAA-MM-JJ.
+// La base fait le même calcul (gift_reveal_date) quand aucune date n'est choisie.
+export function nextOccasion(today: string, birthday?: string | null): string {
+  const [year, month, day] = today.split('-').map(Number);
+  const from = new Date(year, month - 1, day);
+  const next = (m: number, d: number) => {
+    const thisYear = birthdayInYear(year, m, d);
+    return thisYear >= from ? thisYear : birthdayInYear(year + 1, m, d);
+  };
+  const dates = [next(11, 25)];
+  const match = birthday && /^\d{4}-(\d{2})-(\d{2})/.exec(birthday);
+  if (match) dates.push(next(Number(match[1]) - 1, Number(match[2])));
+  const soonest = dates.reduce((a, b) => (b < a ? b : a));
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${soonest.getFullYear()}-${pad(soonest.getMonth() + 1)}-${pad(soonest.getDate())}`;
+}
+
 // --- Dates des fêtes ---
 
 // Dimanche de Pâques (algorithme de Meeus / Jones / Butcher, calendrier grégorien)

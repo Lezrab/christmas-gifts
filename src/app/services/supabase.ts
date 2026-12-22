@@ -30,6 +30,18 @@ export type EditableGiftFields = Partial<
   >
 >;
 
+// Lot d'exemplaires acheté par quelqu'un, offert (donc révélé à son destinataire) à sa date
+export interface GiftPurchaseLot {
+  id: string;
+  gift_id: string;
+  buyer_name: string;
+  units: number;
+  reveal_on: string; // Jour où le lot est offert
+  reveal_chosen: boolean; // Sinon : prochain Noël ou anniversaire
+  is_mine: boolean;
+  can_change: boolean; // Son lot, ou participe / avance l'argent
+}
+
 export interface GiftStatus {
   gift_id: string;
   is_purchased: boolean;
@@ -572,11 +584,28 @@ export class Supabase {
     return data || [];
   }
 
-  // Jour où un cadeau acheté est offert, donc révélé à son destinataire (null : prochain Noël ou
-  // anniversaire). Réservé à qui l'a acheté, y participe ou avance l'argent (vérifié côté base).
-  async setGiftRevealOn(giftId: string, date: string | null) {
-    const { error } = await this.supabase.rpc('set_gift_reveal_on', {
+  // Lots achetés des idées d'une liste (jamais pour son titulaire : liste vide)
+  async getGiftPurchases(memberId: string): Promise<GiftPurchaseLot[]> {
+    const { data, error } = await this.supabase.rpc('get_gift_purchases', { p_member_id: memberId });
+    if (error) throw error;
+    return data || [];
+  }
+
+  // Prend (delta > 0) ou rend (delta < 0) des exemplaires ; renvoie la taille de son lot
+  async changeMyPurchase(giftId: string, delta: number): Promise<number> {
+    const { data, error } = await this.supabase.rpc('change_my_purchase', {
       p_gift_id: giftId,
+      p_delta: delta,
+    });
+    if (error) throw error;
+    return data ?? 0;
+  }
+
+  // Jour où un lot est offert, donc révélé à son destinataire (null : prochain Noël ou
+  // anniversaire). Réservé à son acheteur, et à qui participe ou avance l'argent (vérifié côté base).
+  async setPurchaseRevealOn(purchaseId: string, date: string | null) {
+    const { error } = await this.supabase.rpc('set_purchase_reveal_on', {
+      p_id: purchaseId,
       p_reveal_on: date,
     });
     if (error) throw error;

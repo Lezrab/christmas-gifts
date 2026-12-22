@@ -86,6 +86,9 @@ describe('MemberListComponent', () => {
       saveContribution: vi.fn().mockResolvedValue(undefined),
       removeContribution: vi.fn().mockResolvedValue(undefined),
       getProfiles: vi.fn().mockResolvedValue([]),
+      getGiftPurchases: vi.fn().mockResolvedValue([]),
+      changeMyPurchase: vi.fn().mockResolvedValue(1),
+      setPurchaseRevealOn: vi.fn().mockResolvedValue(undefined),
       getMySubscriptions: vi.fn().mockResolvedValue([]),
       setSubscriptions: vi.fn().mockResolvedValue(undefined),
       contributeToGift: vi.fn().mockResolvedValue(undefined),
@@ -432,6 +435,120 @@ describe('MemberListComponent', () => {
     });
   });
 
+  describe('date de remise', () => {
+    const day = (offset: number) =>
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(Date.now() + offset * 86_400_000));
+
+    const lot = (over: object = {}) => ({
+      id: 'lot1',
+      gift_id: 'g1',
+      buyer_name: 'Zoé',
+      units: 1,
+      reveal_on: day(5),
+      reveal_chosen: false,
+      is_mine: false,
+      can_change: true,
+      ...over,
+    });
+
+    it('enregistre le jour où un achat est offert, puis relit les achats', async () => {
+      supabaseMock['getGiftPurchases'].mockResolvedValue([lot({ reveal_chosen: true })]);
+      await component.changeRevealOn(lot(), day(5));
+      expect(supabaseMock['setPurchaseRevealOn']).toHaveBeenCalledWith('lot1', day(5));
+      expect(component.lotsFor('g1')[0].reveal_chosen).toBe(true);
+
+      await component.changeRevealOn(lot(), null); // Retour à Noël / l'anniversaire
+      expect(supabaseMock['setPurchaseRevealOn']).toHaveBeenLastCalledWith('lot1', null);
+    });
+
+    it('refuse une date passée sans rien envoyer', async () => {
+      await component.changeRevealOn(lot(), day(-1));
+      expect(supabaseMock['setPurchaseRevealOn']).not.toHaveBeenCalled();
+    });
+
+    it('nomme la date habituelle', () => {
+      expect(component.revealOccasion(lot({ reveal_on: '2026-12-25' }))).toBe('Noël');
+      expect(component.revealOccasion(lot({ reveal_on: '2027-03-02' }))).toBe('son anniversaire');
+    });
+  });
+
+  describe('achat par exemplaires', () => {
+    const verres = { ...gifts[0], quantity: 3 };
+    const lot = (over: object = {}) => ({
+      id: 'lot1', gift_id: 'g1', buyer_name: 'Zoé', units: 2, reveal_on: '2026-12-25',
+      reveal_chosen: false, is_mine: false, can_change: false, ...over,
+    });
+
+    it('compte les exemplaires pris et ceux qui restent', () => {
+      component.lots.set([lot(), lot({ id: 'lot2', gift_id: 'g2', units: 5 })]);
+      expect([component.boughtUnits(verres), component.remainingUnits(verres)]).toEqual([2, 1]);
+      expect(component.purchaseLabel(verres)).toBe('2 sur 3 achetés');
+      expect(component.purchaseLabel({ ...verres, is_purchased: true })).toBe('✓ Acheté');
+      component.lots.set([]);
+      expect(component.purchaseLabel(verres)).toBe('Marquer comme acheté');
+    });
+
+    it('achète quelques exemplaires, relit « acheté », et propose d’annuler', async () => {
+      const toast = TestBed.inject(Toast);
+      const show = vi.spyOn(toast, 'show');
+      component.gifts.set([verres]);
+      supabaseMock['getGiftStatuses'].mockResolvedValue([{ gift_id: 'g1', is_purchased: true, reserved_by: null }]);
+
+      await component.changeMyPurchase(verres, 3);
+
+      expect(supabaseMock['changeMyPurchase']).toHaveBeenCalledWith('g1', 3);
+      expect(component.gifts()[0].is_purchased).toBe(true);
+      expect(show).toHaveBeenLastCalledWith('3 exemplaires achetés', 'success', expect.objectContaining({ label: 'Annuler' }));
+
+      await show.mock.lastCall![2]!.run();
+      expect(supabaseMock['changeMyPurchase']).toHaveBeenLastCalledWith('g1', -3);
+    });
+
+    it('« J’en achète » enregistre aussi le jour où ils seront offerts, s’il a été changé', async () => {
+      const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(Date.now() + 6 * 86_400_000));
+      component.gifts.set([verres]);
+      supabaseMock['getGiftPurchases'].mockResolvedValue([lot({ id: 'mon-lot', is_mine: true, units: 1, can_change: true })]);
+
+      await component.changeMyPurchase(verres, 1, true, day);
+      expect(supabaseMock['setPurchaseRevealOn']).toHaveBeenCalledWith('mon-lot', day);
+
+      // Date pas touchée : la date habituelle reste (rien d'envoyé)
+      supabaseMock['setPurchaseRevealOn'].mockClear();
+      await component.changeMyPurchase(verres, 1, true, '');
+      expect(supabaseMock['setPurchaseRevealOn']).not.toHaveBeenCalled();
+    });
+
+    it('« J’en achète » refuse une date passée avant d’acheter', async () => {
+      await component.changeMyPurchase(verres, 1, true, '2000-01-01');
+      expect(supabaseMock['changeMyPurchase']).not.toHaveBeenCalled();
+    });
+
+    it('refuse plus d’exemplaires qu’il n’en reste', async () => {
+      component.lots.set([lot()]);
+      await component.changeMyPurchase(verres, 2);
+      expect(supabaseMock['changeMyPurchase']).not.toHaveBeenCalled();
+    });
+
+    it('la cagnotte ne vise que les exemplaires qui ne sont pas achetés à part', () => {
+      const gift = { ...verres, price: 10 };
+      component.contributions.set([
+        { id: 'k1', gift_id: 'g1', contributor_name: 'Léo', amount: 5, created_at: '2026-12-20T10:00:00Z', is_mine: false },
+      ]);
+      // Zoé en a acheté 2 seule (elle ne participe pas) ; Léo, qui participe, en a acheté 1
+      component.lots.set([lot(), lot({ id: 'lot2', buyer_name: 'Léo', units: 1 })]);
+      expect(component.potGoal(gift)).toBe(10);
+      // Une seule pièce : la cagnotte couvre toujours le cadeau entier
+      expect(component.potGoal({ ...gift, quantity: 1 })).toBe(10);
+    });
+
+    it('sur la carte, une idée en plusieurs exemplaires ouvre les détails au lieu de tout cocher', async () => {
+      const open = vi.spyOn(component, 'openDetailsModal').mockImplementation(() => {});
+      await component.togglePurchased(new Event('click'), verres);
+      expect(open).toHaveBeenCalledWith(verres);
+      expect(supabaseMock['setGiftPurchased']).not.toHaveBeenCalled();
+    });
+  });
+
   describe('ordre de préférence', () => {
     it("favoris toujours en haut, puis l'ordre choisi, les achetés restent à la fin", () => {
       component.gifts.set([]);
@@ -508,6 +625,20 @@ describe('MemberListComponent', () => {
     expect(component.receivedGifts()[0].received.offered_by).toBe('Maman, Paul');
     // Le cadeau reçu sort de la liste active
     expect(component.gifts().map((g) => g.id)).toEqual(['g2']);
+  });
+
+  it('sur sa liste, une idée en plusieurs exemplaires reste tant qu’ils ne sont pas tous reçus', async () => {
+    logInAs('member-1', 'Alice', [{ profile_id: 'member-1', group_id: 'fam', role: 'member' }]);
+    supabaseMock['getGiftsByMember'].mockResolvedValue([{ ...gifts[0], quantity: 3 }, gifts[1]]);
+    supabaseMock['getReceivedGifts'].mockResolvedValue([
+      { gift_id: 'g1', purchased_at: '2026-12-02T10:00:00Z', revealed_on: '2026-12-25', offered_by: 'Zoé', title: 'Zebre en peluche', comment: null, url: null, price: null, image_url: null, quantity: 2, proposed_by: null, created_at: '2026-01-01T00:00:00.000Z' },
+    ]);
+
+    await component.loadMemberData();
+
+    expect(component.receivedGifts().map((g) => [g.title, g.quantity])).toEqual([['Zebre en peluche', 2]]);
+    expect(component.gifts().map((g) => g.id)).toEqual(['g2', 'g1']); // Toujours dans la liste
+    expect(component.receivedUnits().get('g1')).toBe(2);
   });
 
   it('enregistre la quantité, bornée entre 1 et 99', async () => {
@@ -803,6 +934,21 @@ describe('MemberListComponent', () => {
     await component.emptyTrash();
     expect(component.deletedGifts()).toEqual([gifts[0]]);
     expect(TestBed.inject(Toast).messages().at(-1)?.text).toMatch(/déjà acheté ou avec une cagnotte/);
+  });
+
+  it('marqué comme acheté : le message propose de choisir la date, qui ouvre les détails', async () => {
+    const toast = TestBed.inject(Toast);
+    const open = vi.spyOn(component, 'openDetailsModal').mockImplementation(() => {});
+    await component.togglePurchased(new Event('click'), gifts[0]);
+    const message = toast.messages().at(-1)!;
+    expect(message.text).toBe('Marqué comme acheté');
+    expect(message.action?.label).toBe('Choisir la date');
+    await toast.runAction(message.id);
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: 'g1' }));
+
+    // Décoché : « Annuler » le remet
+    await component.togglePurchased(new Event('click'), { ...gifts[0], is_purchased: true });
+    expect(toast.messages().at(-1)!.action?.label).toBe('Annuler');
   });
 
   it('une idée envoyée à la corbeille se rattrape depuis le message', async () => {

@@ -87,7 +87,9 @@ describe('Mes achats', () => {
     const nextChristmas = `${day(0) > `${day(0).slice(0, 4)}-12-25` ? Number(day(0).slice(0, 4)) + 1 : day(0).slice(0, 4)}-12-25`;
 
     it('propose la date habituelle, modifiable, pour un cadeau acheté pas encore révélé', async () => {
-      const fixture = await render(async () => [purchase({ is_buyer: true, reveal_on: nextChristmas, reveal_chosen: false })]);
+      const fixture = await render(async () => [
+        purchase({ is_buyer: true, reveal_on: nextChristmas, reveal_chosen: false, purchase_id: 'lot1' }),
+      ]);
       const input: HTMLInputElement = fixture.nativeElement.querySelector('input[type="date"]');
       expect(input.value).toBe(nextChristmas);
       expect(input.min).toBe(day(0));
@@ -100,27 +102,39 @@ describe('Mes achats', () => {
       const chosen = day(8);
       const getMyPurchases = vi
         .fn()
-        .mockResolvedValueOnce([purchase({ is_buyer: true, reveal_on: nextChristmas })])
-        .mockResolvedValue([purchase({ is_buyer: true, reveal_on: chosen, reveal_chosen: true })]);
-      const setGiftRevealOn = vi.fn().mockResolvedValue(undefined);
-      const fixture = await render(getMyPurchases, { setGiftRevealOn });
+        .mockResolvedValueOnce([purchase({ is_buyer: true, reveal_on: nextChristmas, purchase_id: 'lot1' })])
+        .mockResolvedValue([purchase({ is_buyer: true, reveal_on: chosen, reveal_chosen: true, purchase_id: 'lot1' })]);
+      const setPurchaseRevealOn = vi.fn().mockResolvedValue(undefined);
+      const fixture = await render(getMyPurchases, { setPurchaseRevealOn });
 
       await fixture.componentInstance.changeRevealOn(fixture.componentInstance.purchases()[0], chosen);
       fixture.detectChanges();
 
-      expect(setGiftRevealOn).toHaveBeenCalledWith('g1', chosen);
+      expect(setPurchaseRevealOn).toHaveBeenCalledWith('lot1', chosen);
       expect(fixture.nativeElement.querySelector('input[type="date"]').value).toBe(chosen);
       expect(fixture.nativeElement.textContent).toContain('Date habituelle'); // Pour revenir à Noël / l'anniversaire
 
       await fixture.componentInstance.changeRevealOn(fixture.componentInstance.purchases()[0], null);
-      expect(setGiftRevealOn).toHaveBeenLastCalledWith('g1', null);
+      expect(setPurchaseRevealOn).toHaveBeenLastCalledWith('lot1', null);
     });
 
     it('refuse une date passée sans rien envoyer', async () => {
-      const setGiftRevealOn = vi.fn();
-      const fixture = await render(async () => [purchase({ is_buyer: true, reveal_on: nextChristmas })], { setGiftRevealOn });
+      const setPurchaseRevealOn = vi.fn();
+      const fixture = await render(async () => [purchase({ is_buyer: true, reveal_on: nextChristmas, purchase_id: 'lot1' })], {
+        setPurchaseRevealOn,
+      });
       await fixture.componentInstance.changeRevealOn(fixture.componentInstance.purchases()[0], day(-1));
-      expect(setGiftRevealOn).not.toHaveBeenCalled();
+      expect(setPurchaseRevealOn).not.toHaveBeenCalled();
+    });
+
+    it('par exemplaires : ses exemplaires ; date seulement lue sans lot à soi', async () => {
+      const fixture = await render(async () => [
+        purchase({ is_buyer: true, my_units: 2, quantity: 3, reveal_on: nextChristmas, purchase_id: 'lot1' }),
+        purchase({ gift_id: 'g2', is_contributor: true, reveal_on: nextChristmas, purchase_id: null }),
+      ]);
+      expect(fixture.nativeElement.textContent).toContain('Tu en as acheté 2 sur 3.');
+      expect(fixture.nativeElement.querySelectorAll('input[type="date"]')).toHaveLength(1);
+      expect(fixture.nativeElement.textContent).toContain('🎁 Offert le');
     });
 
     it('cadeau déjà révélé : la date est juste rappelée', async () => {
