@@ -588,6 +588,19 @@ test('le logo de la boutique s’affiche en vignette sur la carte', async ({ pag
   await expect(dialog.locator('.input-suffix')).toContainText('€');
 });
 
+test('une idée sans logo prend celui gardé en base pour sa boutique', async ({ page, openAs }) => {
+  const lookups: string[] = [];
+  page.on('request', (r) => r.url().includes('link-preview') && lookups.push(r.url()));
+  await openAs('membre', '/list/p-hugo');
+  const card = page.locator('.gift-card', { hasText: 'Tasse' });
+  const logo = card.locator('img.site-icon');
+  await expect(logo).toBeVisible();
+  await expect(logo).toHaveAttribute('src', '/mock-images/logo-boutique.svg');
+  await card.getByRole('button', { name: 'Modifier le cadeau' }).click();
+  await expect(page.locator('dialog[open] .image-preview-wrapper img.site-icon')).toBeVisible();
+  expect(lookups, 'site déjà connu : aucune recherche').toEqual([]);
+});
+
 test('carte : favori, modifier et supprimer sur la ligne du prix, à droite', async ({ page, openAs }) => {
   await openAs('membre', '/list/p-hugo');
   const card = page.locator('.gift-card', { hasText: 'Casque de vélo' });

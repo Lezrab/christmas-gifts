@@ -127,6 +127,7 @@ export class MemberListComponent implements OnInit {
   );
   isEditingInfos = signal(false);
   openSizeCategory = signal<SizeCategory | null>(null);
+  siteIcons = signal<Record<string, string>>({}); // Logos gardés en base, par site
   sizesDraft: MemberSizes = {};
   notesDraft = '';
 
@@ -298,6 +299,7 @@ export class MemberListComponent implements OnInit {
       }
 
       this.gifts.set(this.sortGifts(data));
+      void this.loadSiteIcons(data);
     } catch (err) {
       if (stale()) return;
       console.error(err);
@@ -400,6 +402,69 @@ export class MemberListComponent implements OnInit {
     this.giftError.set('');
     this.previewFilled.set(false);
     this.giftModal.nativeElement.showModal();
+    // Idée enregistrée sans logo, d'un site encore jamais vu : on le cherche maintenant
+    // (gardé en base pour tout le site, et pour l'idée avec « Modifier »)
+    const host = this.siteHost(gift.url);
+    if (!gift.site_icon && host && !this.siteIcons()[host]) void this.findSiteIcon(gift);
+    // Photo encore chez la boutique (idée enregistrée avant les copies) : on la copie chez nous,
+    // gardée avec « Modifier »
+    if (gift.image_from_link_preview && gift.image_url && !this.isStoredImage(gift.image_url)) {
+      void this.copyShopImage(gift);
+    }
+  }
+
+  // Photo déjà dans le stockage Supabase (envoyée à la main, ou copiée depuis la boutique)
+  private isStoredImage(url: string): boolean {
+    return url.includes('/storage/v1/object/public/');
+  }
+
+  private async copyShopImage(gift: Gift) {
+    try {
+      const token = this.auth.session()?.access_token;
+      const response = await fetch(
+        `/.netlify/functions/link-preview?q=${encodeURIComponent(gift.image_url)}&only=image`,
+        { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+      );
+      if (!response.ok) return;
+      const { image }: { image?: string | null } = await response.json();
+      // Toujours la même idée, avec la même photo
+      if (image && this.newGift.id === gift.id && this.newGift.image_url === gift.image_url) {
+        this.newGift.image_url = image;
+      }
+    } catch (err) {
+      console.error(err); // Pas de copie : l'idée garde la photo de la boutique
+    }
+  }
+
+  // Logos gardés en base pour les sites des idées qui n'ont pas le leur
+  private async loadSiteIcons(gifts: Gift[]) {
+    const hosts = [
+      ...new Set(gifts.filter((g) => !g.site_icon).map((g) => this.siteHost(g.url))),
+    ].filter((host): host is string => !!host && !this.siteIcons()[host]);
+    if (!hosts.length) return;
+    const found = await this.supabaseSvc.getSiteIcons(hosts);
+    this.siteIcons.update((icons) => ({ ...icons, ...found }));
+  }
+
+  private async findSiteIcon(gift: Gift) {
+    try {
+      const token = this.auth.session()?.access_token;
+      const response = await fetch(
+        `/.netlify/functions/link-preview?q=${encodeURIComponent(gift.url!.trim())}&only=page`,
+        { headers: token ? { Authorization: `Bearer ${token}` } : {} },
+      );
+      if (!response.ok) return;
+      const { icon }: { icon?: string | null } = await response.json();
+      // Toujours la même idée, avec le même lien
+      if (!icon) return;
+      const host = this.siteHost(gift.url)!;
+      this.siteIcons.update((icons) => ({ ...icons, [host]: icon })); // Les autres cartes du site aussi
+      if (this.newGift.id === gift.id && this.newGift.url?.trim() === gift.url!.trim()) {
+        this.newGift.site_icon = icon;
+      }
+    } catch (err) {
+      console.error(err); // Pas de logo : la carte garde l'icône habituelle du site
+    }
   }
 
   closeGiftModal() {
@@ -974,6 +1039,8 @@ export class MemberListComponent implements OnInit {
       } = await response.json();
       let filled = false;
       this.newGift.site_icon = data.icon ?? null;
+      const host = this.siteHost(url);
+      if (data.icon && host) this.siteIcons.update((icons) => ({ ...icons, [host]: data.icon! }));
 
       // On ne remplace jamais ce que la personne a saisi elle-même :
       // photo envoyée à la main, titre déjà renseigné
@@ -999,23 +1066,26 @@ export class MemberListComponent implements OnInit {
     }
   }
 
-  // Logo du site marchand : celui trouvé avec l'aperçu, sinon l'icône habituelle du site
-  // (idées ajoutées avant les logos, ou aperçu impossible)
+  // Logo du site marchand : celui de l'idée, sinon celui gardé en base pour le site,
+  // sinon l'icône habituelle du site (cachée si elle n'existe pas)
   siteIcon(gift: Gift): string | null {
     if (gift.site_icon) return gift.site_icon;
-    try {
-      const url = new URL(gift.url ?? '');
-      return /^https?:$/.test(url.protocol) ? `${url.origin}/favicon.ico` : null;
-    } catch {
-      return null;
-    }
+    const host = this.siteHost(gift.url);
+    if (!host) return null;
+    return this.siteIcons()[host] ?? `${new URL(gift.url!).origin}/favicon.ico`;
   }
 
   siteName(gift: Gift): string {
+    return this.siteHost(gift.url) ?? '';
+  }
+
+  // « www.Boutique.fr » → « boutique.fr » (comme la table site_icons)
+  private siteHost(url: string | undefined | null): string | null {
     try {
-      return new URL(gift.url ?? '').hostname.replace(/^www\./, '');
+      const parsed = new URL(url ?? '');
+      return /^https?:$/.test(parsed.protocol) ? parsed.hostname.replace(/^www\./, '') : null;
     } catch {
-      return '';
+      return null;
     }
   }
 

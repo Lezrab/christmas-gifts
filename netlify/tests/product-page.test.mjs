@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 import {
+  fetchImage,
   fetchPage,
   findIcon,
   findImage,
@@ -55,7 +56,7 @@ test('prix dans les balises meta, en euros seulement', () => {
   assert.equal(findPrice('<html>rien</html>'), null);
 });
 
-test('logo du site : la plus grande icône, sinon /favicon.ico', () => {
+test('logo du site : la plus grande icône déclarée, sinon rien', () => {
   const page = 'https://boutique.test/produits/casque';
   assert.equal(
     findIcon('<link rel="icon" href="/i16.png" sizes="16x16"><link rel="apple-touch-icon" href="/apple.png"><link rel="mask-icon" href="/m.svg">', page),
@@ -65,8 +66,13 @@ test('logo du site : la plus grande icône, sinon /favicon.ico', () => {
     findIcon('<link rel="shortcut icon" href="i32.png" sizes="32x32"><link rel="icon" href="//cdn.test/i192.png" sizes="192x192">', page),
     'https://cdn.test/i192.png',
   );
-  assert.equal(findIcon('<link rel="icon" href="javascript:alert(1)">', page), 'https://boutique.test/favicon.ico');
-  assert.equal(findIcon('<html></html>', page), 'https://boutique.test/favicon.ico');
+  // Boutique Shopify : adresse sans « https: » et &amp; dans le lien
+  assert.equal(
+    findIcon('<link rel="icon" type="image/png" href="//shop.test/cdn/fav.jpg?crop=center&amp;height=32&amp;width=32">', page),
+    'https://shop.test/cdn/fav.jpg?crop=center&height=32&width=32',
+  );
+  assert.equal(findIcon('<link rel="icon" href="javascript:alert(1)">', page), null);
+  assert.equal(findIcon('<html></html>', page), null);
 });
 
 test('titre et photo de la page', () => {
@@ -96,6 +102,20 @@ test('refuse les ports inhabituels, les identifiants et les noms locaux', async 
 test('ignore ce qui n’est pas une page web', async () => {
   globalThis.fetch = async () => new Response('%PDF', { headers: { 'Content-Type': 'application/pdf' } });
   assert.equal(await fetchPage('https://203.0.113.7/notice.pdf'), null);
+});
+
+test('photo : formats du stockage seulement, 5 Mo au plus', async () => {
+  let response;
+  globalThis.fetch = async () => response();
+  response = () => new Response(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'image/webp' } });
+  assert.deepEqual(await fetchImage('https://203.0.113.7/a.webp'), { type: 'image/webp', bytes: new Uint8Array([1, 2, 3]) });
+  response = () => new Response('<svg onload="x()"/>', { headers: { 'Content-Type': 'image/svg+xml' } });
+  assert.equal(await fetchImage('https://203.0.113.7/a.svg'), null);
+  response = () => new Response('<html>', { headers: { 'Content-Type': 'text/html' } });
+  assert.equal(await fetchImage('https://203.0.113.7/a.jpg'), null);
+  response = () => new Response(new Uint8Array(6 * 1024 * 1024), { headers: { 'Content-Type': 'image/png' } });
+  assert.equal(await fetchImage('https://203.0.113.7/enorme.png'), null);
+  await assert.rejects(fetchImage('http://10.0.0.1/a.png'), /non publique/);
 });
 
 test('suit une redirection publique et coupe les pages trop lourdes', async () => {

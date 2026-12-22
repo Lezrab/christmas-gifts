@@ -262,6 +262,7 @@
               [src]="icon"
               [title]="siteName(gift)"
               alt=""
+              (load)="$any($event.target).hidden = false"
               (error)="$any($event.target).hidden = true">
           }
         </div>
@@ -422,6 +423,7 @@
             [src]="icon"
             [title]="siteName($any(newGift))"
             alt=""
+            (load)="$any($event.target).hidden = false"
             (error)="$any($event.target).hidden = true">
         }
       }

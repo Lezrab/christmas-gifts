@@ -368,6 +368,17 @@ export class Supabase {
 
   // --- Cadeaux ---
 
+  // Logos des sites marchands gardés en base (site → adresse du logo), pour les sites demandés
+  async getSiteIcons(hosts: string[]): Promise<Record<string, string>> {
+    if (!hosts.length) return {};
+    const { data, error } = await this.supabase.from('site_icons').select('host, icon').in('host', hosts);
+    if (error) {
+      console.error(error); // Pas de logo gardé : les cartes essaient /favicon.ico
+      return {};
+    }
+    return Object.fromEntries((data ?? []).map((row: { host: string; icon: string }) => [row.host, row.icon]));
+  }
+
   async getGiftsByMember(memberId: string): Promise<Gift[]> {
     const { data, error } = await this.supabase
       .from('gifts')

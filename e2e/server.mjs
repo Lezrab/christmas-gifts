@@ -47,6 +47,10 @@ function applyFilters(rows, params) {
     if (condition === 'is.null') rows = rows.filter((r) => r[column] == null);
     else if (condition === 'not.is.null') rows = rows.filter((r) => r[column] != null);
     else if (condition.startsWith('eq.')) rows = rows.filter((r) => String(r[column]) === condition.slice(3));
+    else if (condition.startsWith('in.(')) {
+      const values = condition.slice(4, -1).split(',').map((v) => v.replace(/^"|"$/g, ''));
+      rows = rows.filter((r) => values.includes(String(r[column])));
+    }
     else throw new Error(`Filtre non géré : ${column}=${condition}`);
   }
   return rows;
@@ -184,6 +188,7 @@ function supabase(req, url, body) {
     profile_groups: db.memberships,
     gift_comments: db.comments,
     list_subscriptions: [], // Personne n'est abonné par défaut
+    site_icons: db.siteIcons,
     // Comme la base : les idées proposées sont cachées au titulaire
     gifts: db.gifts.filter((g) => {
       const owner = db.profiles.find((p) => p.id === g.member_id);

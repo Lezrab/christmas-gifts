@@ -1,5 +1,6 @@
-// Lecture d'une page produit par le serveur, pour l'aperçu d'un lien : prix et logo du site.
-// LinkPreview (offre gratuite) ne donne ni l'un ni l'autre.
+// Lecture d'une page produit par le serveur, pour l'aperçu d'un lien : prix et logo du site
+// (LinkPreview gratuit ne donne ni l'un ni l'autre), et téléchargement de la photo du produit
+// pour en garder une copie.
 //
 // Le lien vient de la personne qui ajoute l'idée : on ne suit que des adresses publiques
 // (jamais le réseau interne de l'hébergeur), avec un temps et une taille limités.
@@ -48,8 +49,8 @@ async function assertPublicUrl(url) {
   }
 }
 
-// Page HTML d'une adresse publique (redirections vérifiées une à une), ou null
-export async function fetchPage(target, signal) {
+// Réponse d'une adresse publique (redirections vérifiées une à une), ou null
+async function safeFetch(target, signal, accept) {
   let url = new URL(target);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     await assertPublicUrl(url);
@@ -60,7 +61,7 @@ export async function fetchPage(target, signal) {
         // Beaucoup de boutiques refusent les robots sans en-têtes de navigateur
         'User-Agent':
           'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36',
-        Accept: 'text/html,application/xhtml+xml',
+        Accept: accept,
         'Accept-Language': 'fr-FR,fr;q=0.9,en;q=0.5',
       },
     });
@@ -71,30 +72,69 @@ export async function fetchPage(target, signal) {
       url = new URL(next, url);
       continue;
     }
-    if (!res.ok || !/html/i.test(res.headers.get('content-type') ?? '')) {
+    if (!res.ok) {
       await res.body?.cancel();
       return null;
     }
-    return { url: url.href, html: await readText(res) };
+    return { url, res };
   }
   return null;
 }
 
-// Corps de la réponse, coupé au-delà de MAX_BYTES
-async function readText(res) {
+// Page HTML d'une adresse publique, ou null
+export async function fetchPage(target, signal) {
+  const found = await safeFetch(target, signal, 'text/html,application/xhtml+xml');
+  if (!found) return null;
+  if (!/html/i.test(found.res.headers.get('content-type') ?? '')) {
+    await found.res.body?.cancel();
+    return null;
+  }
+  return { url: found.url.href, html: new TextDecoder().decode(await readBytes(found.res, MAX_BYTES)) };
+}
+
+// Mêmes formats que le stockage Supabase des photos (pas de SVG, qui peut contenir du script)
+export const IMAGE_TYPES = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+  'image/avif': 'avif',
+};
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // Limite du stockage
+
+// Photo d'une adresse publique : { type, bytes }, ou null (pas une image acceptée, trop lourde)
+export async function fetchImage(target, signal) {
+  const found = await safeFetch(target, signal, 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8');
+  if (!found) return null;
+  const type = (found.res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase();
+  if (!IMAGE_TYPES[type]) {
+    await found.res.body?.cancel();
+    return null;
+  }
+  const bytes = await readBytes(found.res, MAX_IMAGE_BYTES + 1);
+  return bytes.length > MAX_IMAGE_BYTES || !bytes.length ? null : { type, bytes };
+}
+
+// Corps de la réponse, coupé au-delà de max octets
+async function readBytes(res, max) {
   const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let text = '';
+  const chunks = [];
   let size = 0;
-  while (size < MAX_BYTES) {
+  while (size < max) {
     const { done, value } = await reader.read();
     if (done) break;
-    const chunk = value.subarray(0, MAX_BYTES - size);
+    const chunk = value.subarray(0, max - size);
     size += chunk.length;
-    text += decoder.decode(chunk, { stream: true });
+    chunks.push(chunk);
   }
   await reader.cancel().catch(() => {});
-  return text;
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return bytes;
 }
 
 // --- Lecture du HTML ---------------------------------------------------------------------
@@ -183,7 +223,8 @@ export function findPrice(html) {
   return amount > 0 && amount < 100_000 ? Math.round(amount * 100) / 100 : null;
 }
 
-// Logo du site : la plus grande icône déclarée, sinon /favicon.ico
+// Logo du site : la plus grande icône déclarée par la page, sinon null
+// (le site essaie alors /favicon.ico, qui n'existe pas toujours : rien à garder en base)
 export function findIcon(html, pageUrl) {
   const size = (a) => Math.max(0, ...(a.sizes ?? '').split(/\s+/).map((s) => parseInt(s, 10) || 0));
   const icons = tags(html, 'link')
@@ -198,7 +239,7 @@ export function findIcon(html, pageUrl) {
       /* Lien d'icône invalide */
     }
   }
-  return new URL('/favicon.ico', pageUrl).href;
+  return null;
 }
 
 // Titre et photo de la page, si LinkPreview n'a rien trouvé

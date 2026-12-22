@@ -75,6 +75,7 @@ describe('MemberListComponent', () => {
       getReceivedGifts: vi.fn().mockResolvedValue([]),
       getProfileById: vi.fn().mockResolvedValue({ id: 'member-1', name: 'Alice' }),
       getGiftsByMember: vi.fn().mockResolvedValue([...gifts]),
+      getSiteIcons: vi.fn().mockResolvedValue({}),
       addGift: vi.fn().mockResolvedValue(undefined),
       updateGift: vi.fn().mockResolvedValue({ data: [], error: null }),
       deleteGift: vi.fn().mockResolvedValue(null),
@@ -513,11 +514,24 @@ describe('MemberListComponent', () => {
 
     it("ne relance pas l'aperçu à l'ouverture d'une idée existante", async () => {
       const fetchSpy = preview({ title: 'Autre' });
-      component.openGiftUpdateModal({ ...gifts[0], url: 'https://boutique.fr/zebre' });
+      component.openGiftUpdateModal({ ...gifts[0], url: 'https://boutique.fr/zebre', site_icon: 'https://b/l.png' });
 
       await component.onUrlPaste();
 
       expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('cherche le logo d’une idée enregistrée sans logo, sans toucher au reste', async () => {
+      const fetchSpy = preview({ title: 'Autre', price: 1, icon: 'https://boutique.fr/logo.png' });
+      component.openGiftUpdateModal({ ...gifts[0], url: 'https://boutique.fr/zebre' });
+
+      await vi.waitFor(() => expect(component.newGift.site_icon).toBe('https://boutique.fr/logo.png'));
+      expect(fetchSpy).toHaveBeenCalledWith(
+        `/.netlify/functions/link-preview?q=${encodeURIComponent('https://boutique.fr/zebre')}&only=page`,
+        expect.anything(),
+      );
+      expect(component.newGift.title).toBe(gifts[0].title);
+      expect(component.newGift.price).toBe(gifts[0].price);
     });
 
     it('remplit le prix et garde le logo du site', async () => {
@@ -555,6 +569,50 @@ describe('MemberListComponent', () => {
     expect(component.siteIcon({ ...gifts[0], url: '' })).toBeNull();
     expect(component.siteIcon({ ...gifts[0], url: 'javascript:alert(1)' })).toBeNull();
     expect(component.siteName({ ...gifts[0], url: 'https://www.b.fr/x' })).toBe('b.fr');
+  });
+
+  it('copie chez nous la photo d’une idée encore chez la boutique', async () => {
+    const copy = 'https://base.supabase.co/storage/v1/object/public/human_image_url/lien/a.jpg';
+    const fetchSpy = vi
+      .spyOn(window, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify({ image: copy }), { status: 200 }));
+    const gift = {
+      ...gifts[0],
+      url: 'https://b.fr/x',
+      site_icon: 'https://b.fr/logo.png',
+      image_url: 'https://cdn.b.fr/photo.jpg',
+      image_from_link_preview: true,
+    };
+
+    component.openGiftUpdateModal(gift);
+
+    await vi.waitFor(() => expect(component.newGift.image_url).toBe(copy));
+    expect(fetchSpy).toHaveBeenCalledWith(
+      `/.netlify/functions/link-preview?q=${encodeURIComponent('https://cdn.b.fr/photo.jpg')}&only=image`,
+      expect.anything(),
+    );
+
+    // Photo déjà chez nous, ou envoyée à la main : rien à copier
+    fetchSpy.mockClear();
+    component.openGiftUpdateModal({ ...gift, image_url: copy });
+    component.openGiftUpdateModal({ ...gift, image_from_link_preview: false });
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+
+  it('logos gardés en base : pour toutes les idées du site, sans nouvelle recherche', async () => {
+    const shop = { ...gifts[0], url: 'https://www.shop.fr/a' };
+    supabaseMock['getGiftsByMember'].mockResolvedValue([shop]);
+    supabaseMock['getSiteIcons'].mockResolvedValue({ 'shop.fr': 'https://cdn.shop.fr/logo.png' });
+
+    await component.loadMemberData();
+
+    await vi.waitFor(() => expect(component.siteIcon(shop)).toBe('https://cdn.shop.fr/logo.png'));
+    expect(supabaseMock['getSiteIcons']).toHaveBeenCalledWith(['shop.fr']);
+    const fetchSpy = vi.spyOn(window, 'fetch');
+    component.openGiftUpdateModal(shop);
+    expect(fetchSpy).not.toHaveBeenCalled(); // Site déjà connu : pas de recherche
+    fetchSpy.mockRestore();
   });
 
   it('validates URLs before accepting them', () => {

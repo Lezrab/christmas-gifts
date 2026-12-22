@@ -109,7 +109,8 @@ export const gifts = [
     comment: 'Un commentaire assez long lui aussi, qui doit être coupé proprement au bout de deux lignes.',
   }),
   gift('c-puzzle', 'p-hugo', 'Puzzle 1000 pièces', { proposed_by: 'Lucie' }),
-  gift('c-tasse', 'p-hugo', 'Tasse', { price: 12, image_url: '/mock-images/tasse.svg' }),
+  // Ajoutée avant les logos : celui de la boutique vient de la table site_icons
+  gift('c-tasse', 'p-hugo', 'Tasse', { price: 12, image_url: '/mock-images/tasse.svg', url: 'https://www.boutique.test/tasse' }),
   gift('c-vieux1', 'p-hugo', 'Vieille idée', { deleted_at: '2026-12-01T10:00:00Z' }),
   gift('c-vieux2', 'p-hugo', 'Doublon', { deleted_at: '2026-12-02T10:00:00Z' }),
   gift('c-plaid', 'p-lucie', 'Plaid', { price: 35 }),
@@ -117,6 +118,8 @@ export const gifts = [
   gift('c-secret', 'p-lucie', 'Surprise proposée par Hugo', { proposed_by: 'Hugo' }),
 ];
 export const purchased = ['c-tasse', 'c-plaid'];
+// Logos gardés en base, un par site (table site_icons)
+export const siteIcons = [{ host: 'boutique.test', icon: '/mock-images/logo-boutique.svg' }];
 export const contributions = [
   { gift_id: 'c-velo', contributor_name: 'Camille', amount: 20, created_at: '2026-12-01T10:00:00Z', user_id: 'u-camille' },
   { gift_id: 'c-livre', contributor_name: 'Camille', amount: 25, created_at: '2026-12-01T10:00:00Z', user_id: 'u-camille' },

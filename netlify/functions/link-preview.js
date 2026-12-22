@@ -4,16 +4,32 @@
 // de Supabase à chaque appel.
 //
 // Le prix et le logo du site, absents de LinkPreview gratuit, sont lus sur la page elle-même.
+// La photo du produit est copiée dans le stockage Supabase (comme les photos envoyées à la main) :
+// elle reste visible si la boutique la retire, et la boutique ne voit pas qui regarde la liste.
 //
 // Appel : GET /.netlify/functions/link-preview?q=<url>  avec  Authorization: Bearer <jeton Supabase>
+//   &only=page  : juste le prix et le logo (idée enregistrée avant les logos), sans LinkPreview
+//   &only=image : q est l'adresse d'une photo à copier (idée enregistrée avant les copies)
 // Réponse : { title, image, price, icon } (null pour ce qui n'a pas été trouvé)
 //
 // Variables d'environnement Netlify (déjà présentes) :
 //   LINK_PREVIEW_KEY : clé api.linkpreview.net
 //   SUPABASE_URL, SUPABASE_KEY : pour vérifier le jeton de l'utilisateur
-import { fetchPage, findIcon, findImage, findPrice, findTitle } from '../lib/product-page.mjs';
+import { randomUUID } from 'node:crypto';
+import {
+  fetchImage,
+  fetchPage,
+  findIcon,
+  findImage,
+  findPrice,
+  findTitle,
+  IMAGE_TYPES,
+} from '../lib/product-page.mjs';
 
-const PAGE_TIMEOUT_MS = 6000; // Les fonctions Netlify s'arrêtent à 10 s
+// Les fonctions Netlify s'arrêtent à 10 s : page et LinkPreview en même temps, puis la photo
+const PAGE_TIMEOUT_MS = 5000;
+const IMAGE_TIMEOUT_MS = 3500;
+const BUCKET = 'human_image_url'; // Celui des photos envoyées à la main
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -57,17 +73,63 @@ export default async (req) => {
   if (status === 'limit') return json({ error: 'Trop d’aperçus : réessaie dans une heure' }, 429);
   if (status !== 'ok') return json({ error: 'Unauthorized' }, 401);
 
-  // Les deux en même temps : LinkPreview (titre, photo) et la page elle-même (prix, logo)
-  const [preview, page] = await Promise.all([linkPreview(target), readPage(target)]);
+  const authorization = req.headers.get('authorization');
+  const only = new URL(req.url).searchParams.get('only');
+
+  // Photo d'une idée déjà enregistrée : juste la copie
+  if (only === 'image') {
+    return json({ title: null, image: await copyImage(authorization, target), price: null, icon: null });
+  }
+
+  // Les deux en même temps : LinkPreview (titre, photo) et la page elle-même (prix, logo).
+  // only=page : sans LinkPreview (pas de quota utilisé)
+  const pageOnly = only === 'page';
+  const [preview, page] = await Promise.all([pageOnly ? {} : linkPreview(target), readPage(target)]);
+
+  // Logo gardé en base pour tout le site : les autres idées de cette boutique l'auront aussi
+  if (page?.icon) await rememberIcon(authorization, parsed.hostname, page.icon);
+
+  // Photo de la boutique copiée chez nous ; si la copie échoue, on garde l'adresse de la boutique
+  const shopImage = pageOnly ? null : preview.image || page?.image || null;
+  const image = shopImage && ((await copyImage(authorization, shopImage)) ?? shopImage);
 
   // On ne renvoie que ce qui sert au site
   return json({
     title: preview.title || page?.title || null,
-    image: preview.image || page?.image || null,
+    image,
     price: page?.price ?? null,
     icon: page?.icon ?? null,
   });
 };
+
+// Copie d'une photo dans le stockage Supabase, avec le jeton de la personne (mêmes règles que
+// l'envoi à la main) : adresse publique de la copie, ou null
+async function copyImage(authorization, imageUrl) {
+  try {
+    const image = await fetchImage(imageUrl, AbortSignal.timeout(IMAGE_TIMEOUT_MS));
+    if (!image) return null;
+    const name = `lien/${randomUUID()}.${IMAGE_TYPES[image.type]}`;
+    const res = await fetch(`${process.env.SUPABASE_URL}/storage/v1/object/${BUCKET}/${name}`, {
+      method: 'POST',
+      headers: {
+        apikey: process.env.SUPABASE_KEY,
+        Authorization: authorization,
+        'Content-Type': image.type,
+        'Cache-Control': 'max-age=31536000', // Une copie ne change jamais
+      },
+      body: image.bytes,
+      signal: AbortSignal.timeout(IMAGE_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      console.error('Photo non copiée :', res.status);
+      return null;
+    }
+    return `${process.env.SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${name}`;
+  } catch (err) {
+    console.error('Photo non copiée :', err.message);
+    return null;
+  }
+}
 
 async function linkPreview(target) {
   try {
@@ -81,6 +143,25 @@ async function linkPreview(target) {
     console.error('LinkPreview KO :', err.message);
   }
   return {}; // Pas d'aperçu : le site continue sans image
+}
+
+// Table site_icons (voir supabase/migrations/20261228_logos_par_site.sql) ; un échec n'empêche pas l'aperçu
+async function rememberIcon(authorization, host, icon) {
+  try {
+    const res = await fetch(`${process.env.SUPABASE_URL}/rest/v1/rpc/remember_site_icon`, {
+      method: 'POST',
+      headers: {
+        apikey: process.env.SUPABASE_KEY,
+        Authorization: authorization,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ p_host: host, p_icon: icon }),
+      signal: AbortSignal.timeout(2000),
+    });
+    if (!res.ok) console.error('Logo non gardé :', res.status);
+  } catch (err) {
+    console.error('Logo non gardé :', err.message);
+  }
 }
 
 // Prix et logo lus sur la page (voir netlify/lib/product-page.mjs), ou null
