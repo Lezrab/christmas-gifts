@@ -344,7 +344,7 @@
   }
 </div>
 
-<dialog #giftModal class="modal" (click)="onBackdropClick($event)">
+<dialog #giftModal class="modal">
   <button type="button" class="modal-close" aria-label="Fermer" (click)="closeGiftModal()">×</button>
   <div class="modal-content">
     <h2 tabindex="-1" autofocus>{{ newGift.id ? 'Modifier Idée Cadeau 🎁' : 'Nouvelle Idée Cadeau 🎁' }}</h2>
@@ -442,7 +442,7 @@
     </div>
   </div>
 </dialog>
-<dialog #detailsModal class="modal details-view" (click)="onBackdropClick($event)">
+<dialog #detailsModal class="modal details-view">
   <button type="button" class="modal-close" aria-label="Fermer" (click)="closeDetailsModal()">×</button>
   @if (selectedGift(); as gift) {
     <div class="modal-content">
@@ -621,7 +621,7 @@
   }
 </dialog>
 
-<dialog #trashModal class="modal" (click)="onBackdropClick($event)">
+<dialog #trashModal class="modal">
   <button type="button" class="modal-close" aria-label="Fermer" (click)="closeTrash()">×</button>
   <div class="modal-content">
     <h2 tabindex="-1" autofocus>Corbeille</h2>

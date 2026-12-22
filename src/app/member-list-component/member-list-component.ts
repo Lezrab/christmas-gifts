@@ -532,19 +532,6 @@ export class MemberListComponent implements OnInit {
     }
   }
 
-  onBackdropClick(event: MouseEvent) {
-    const dialogElement = event.target as HTMLDialogElement;
-    if (dialogElement.tagName !== 'DIALOG') return;
-
-    dialogElement.close();
-    if (dialogElement === this.giftModal?.nativeElement) {
-      this.newGift = {};
-    }
-    if (dialogElement === this.detailsModal?.nativeElement) {
-      this.selectedGift.set(null);
-    }
-  }
-
   // Suppression douce : le cadeau part à la corbeille
   async deleteGift(event: Event, id: string) {
     event.stopPropagation(); // Empêche de déclencher d'autres clics

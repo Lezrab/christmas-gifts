@@ -513,17 +513,6 @@ export class LandingComponent implements OnInit {
     }
   }
 
-  onBackdropClick(event: MouseEvent) {
-    // On récupère l'élément dialog
-    const dialogElement = event.target as HTMLDialogElement;
-
-    // Si l'élément cliqué est le dialog lui-même (et non ses enfants comme la div modal-content)
-    // cela signifie qu'on a cliqué sur le "backdrop" (le fond sombre)
-    if (dialogElement.tagName === 'DIALOG') {
-      dialogElement.close();
-    }
-  }
-
   // Couleur stable par membre : dérivée de son id, pas recalculée à chaque
   // cycle de détection de changement (sinon elle "clignote" à l'écran).
   getAvatarColor(member: Member): string {
