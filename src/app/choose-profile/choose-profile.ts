@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { Auth } from '../services/auth';
 import { Supabase } from '../services/supabase';
 import { Toast } from '../services/toast';
+import { ConfirmService } from '../services/confirm';
 import { Member } from '../models/member/member';
 import { ProfileClaim } from '../models/claim/claim';
 
@@ -18,6 +19,7 @@ export class ChooseProfileComponent implements OnInit {
   private supabaseSvc = inject(Supabase);
   private router = inject(Router);
   private toastSvc = inject(Toast);
+  private confirmSvc = inject(ConfirmService);
 
   profiles = signal<Member[]>([]);
   pendingClaim = signal<ProfileClaim | null>(null);
@@ -53,11 +55,11 @@ export class ChooseProfileComponent implements OnInit {
 
   async choose(member: Member) {
     if (this.isClaiming()) return;
-    if (
-      !confirm(`Tu es bien ${member.name} ? Un admin va vérifier ta demande avant de l'accepter.`)
-    ) {
-      return;
-    }
+    const sure = await this.confirmSvc.ask(
+      `Tu es bien ${member.name} ? Un admin va vérifier ta demande avant de l'accepter.`,
+      'Oui, c’est moi',
+    );
+    if (!sure) return;
 
     this.isClaiming.set(true);
     try {

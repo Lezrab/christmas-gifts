@@ -29,7 +29,8 @@ test('Android : le bouton ouvre la fenêtre d’installation, un refus est reten
   await offerInstall(page, 'accepted');
   await expect(banner(page)).toHaveCount(0);
   // Toujours possible depuis Mon compte
-  await page.getByRole('link', { name: 'Mon compte' }).click();
+  await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('menuitem', { name: 'Mon compte' }).click();
   await expect(page.getByRole('button', { name: 'Installer l’application' })).toBeVisible();
 });
 
@@ -55,7 +56,8 @@ test('ordinateur : pas de bandeau', async ({ page, openAs }, { project }) => {
   test.skip(project.name !== 'chrome');
   await openAs('membre', '/');
   await offerInstall(page, 'accepted');
-  await page.getByRole('link', { name: 'Mon compte' }).click();
+  await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('menuitem', { name: 'Mon compte' }).click();
   await expect(page.getByRole('button', { name: 'Installer l’application' })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Idées Cadeaux' })).toBeVisible();

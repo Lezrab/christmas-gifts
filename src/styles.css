@@ -523,17 +523,97 @@ textarea {
    Authentification : connexion, choix du profil, barre utilisateur
    ========================================================= */
 
+/* Fixée en haut : on change de page même en bas d'une longue liste. Fond flouté sur toute la
+   largeur : les cartes passent dessous, aucun bouton ne flotte par-dessus. */
 .user-bar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
   display: flex;
   justify-content: flex-end;
   align-items: center;
   gap: 10px;
-  flex-wrap: wrap;
-  padding: 10px 20px 0;
+  padding: 8px 20px;
+  padding-top: max(8px, env(safe-area-inset-top));
   font-size: 0.9rem;
   color: var(--color-muted);
-  position: relative;
-  z-index: 5;
+  background: color-mix(in srgb, var(--color-bg, var(--color-surface)) 75%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.bar-mode {
+  margin-left: auto;
+  font-weight: 600;
+  color: var(--color-teal-dark);
+}
+
+.menu-button {
+  gap: 6px;
+}
+
+.menu-button [aria-hidden] {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+/* Menu du compte (popover : au-dessus de tout, fermé par Échap ou un clic à côté) */
+.user-menu {
+  position: fixed;
+  inset: auto;
+  top: calc(max(8px, env(safe-area-inset-top)) + 46px);
+  right: 16px;
+  margin: 0;
+  min-width: 230px;
+  max-width: calc(100vw - 32px);
+  padding: 6px;
+  border: 1px solid var(--color-line);
+  border-radius: 16px;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 12px 30px rgba(46, 52, 64, 0.25);
+}
+
+.user-menu:popover-open {
+  display: flex;
+  flex-direction: column;
+}
+
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px; /* Facile à toucher */
+  padding: 0 14px;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 1rem;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--color-soft);
+}
+
+.menu-item.menu-name {
+  font-weight: 700;
+  border-bottom: 1px solid var(--color-line);
+  border-radius: 10px 10px 0 0;
+  margin-bottom: 4px;
+}
+
+.menu-item.static {
+  cursor: default;
+}
+
+.menu-item.static:hover {
+  background: none;
 }
 
 /* =========================================================
@@ -693,16 +773,21 @@ textarea {
 @media (max-width: 600px) {
   .user-bar {
     gap: 6px;
-    padding: 10px 12px 0;
+    padding-inline: 12px;
   }
 
-  .bar-btn.icon-only-mobile {
-    width: 36px;
+  .menu-button {
+    width: 40px;
     padding: 0;
+    justify-content: center;
   }
 
-  .bar-btn.icon-only-mobile .bar-label {
+  .menu-button .bar-label {
     display: none;
+  }
+
+  .user-menu {
+    right: 12px;
   }
 }
 
@@ -1000,6 +1085,19 @@ textarea {
     flex: 1;
     text-align: center;
   }
+}
+
+/* Confirmation (« Supprimer ? », « Tu es bien… ? ») */
+.confirm-modal {
+  max-width: 420px;
+}
+
+.confirm-message {
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.45;
+  text-align: center;
+  white-space: pre-line; /* Les retours à la ligne du message sont gardés */
 }
 
 /* Croix des fenêtres, en haut à droite. C'est le contenu qui défile, pas la fenêtre :

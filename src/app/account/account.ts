@@ -6,6 +6,7 @@ import type { PasskeyListItem } from '@supabase/auth-js';
 import { Auth } from '../services/auth';
 import { Supabase } from '../services/supabase';
 import { Toast } from '../services/toast';
+import { ConfirmService } from '../services/confirm';
 import { ThemeService } from '../services/theme';
 import { Mode, MODE_LABELS, ModeService } from '../services/mode';
 import { InstallService } from '../services/install';
@@ -28,6 +29,7 @@ export class AccountComponent implements OnInit {
   private supabaseSvc = inject(Supabase);
   private router = inject(Router);
   private toastSvc = inject(Toast);
+  private confirmSvc = inject(ConfirmService);
 
   identities = signal<UserIdentity[]>([]);
   isLoading = signal(true);
@@ -195,7 +197,7 @@ export class AccountComponent implements OnInit {
   }
 
   async removePasskey(passkey: PasskeyListItem) {
-    if (!confirm('Retirer cet appareil ? Il ne permettra plus de se connecter sans mail.')) return;
+    if (!(await this.confirmSvc.ask('Retirer cet appareil ? Il ne permettra plus de se connecter sans mail.', 'Retirer'))) return;
     this.isSavingPasskey.set(true);
     try {
       await this.auth.removePasskey(passkey.id);
@@ -231,7 +233,7 @@ export class AccountComponent implements OnInit {
   async unlink(identity: UserIdentity) {
     if (this.identities().length < 2) return;
     const label = this.providerLabels[identity.provider] ?? identity.provider;
-    if (!confirm(`Retirer la connexion « ${label} » de ton compte ?`)) return;
+    if (!(await this.confirmSvc.ask(`Retirer la connexion « ${label} » de ton compte ?`, 'Retirer'))) return;
 
     try {
       await this.auth.unlinkIdentity(identity);

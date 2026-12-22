@@ -58,7 +58,8 @@
 
   @if (isReordering()) {
     <p class="mode-banner">
-      ↕️ Classe tes idées par ordre de préférence avec les flèches ▲ ▼, puis clique sur « Terminer ».
+      ↕️ Classe les idées par ordre de préférence : avec ▲ ▼, ou en les faisant glisser à la souris.
+      C'est enregistré à chaque fois ; « Terminer » revient à la liste.
     </p>
   }
 
@@ -123,6 +124,42 @@
     }
   </section>
 
+  @if (isReordering()) {
+    <!-- Ordre de préférence : une ligne par idée, gros boutons ▲ ▼ (téléphone), ou glisser-déposer à la souris -->
+    <ol class="reorder-list" aria-label="Ordre de préférence">
+      @for (gift of reorderableGifts(); track gift.id; let i = $index, first = $first, last = $last) {
+        <li
+          class="reorder-item"
+          [class.dragging]="draggedId() === gift.id"
+          draggable="true"
+          (dragstart)="onDragStart($event, gift)"
+          (dragover)="onDragOver($event, gift)"
+          (drop)="$event.preventDefault()"
+          (dragend)="onDragEnd()">
+          <span class="drag-handle" aria-hidden="true">⠿</span>
+          <span class="reorder-rank">{{ i + 1 }}</span>
+          @if (gift.image_url) {
+            <img class="reorder-thumb" [src]="gift.image_url" alt="">
+          } @else {
+            <span class="reorder-thumb" aria-hidden="true">🎁</span>
+          }
+          <span class="reorder-title">{{ gift.title }}</span>
+          <span class="reorder-buttons">
+            <button
+              type="button"
+              [attr.aria-label]="'Monter « ' + gift.title + ' »'"
+              [disabled]="first"
+              (click)="moveGift($event, gift, -1)">▲</button>
+            <button
+              type="button"
+              [attr.aria-label]="'Descendre « ' + gift.title + ' »'"
+              [disabled]="last"
+              (click)="moveGift($event, gift, 1)">▼</button>
+          </span>
+        </li>
+      }
+    </ol>
+  } @else {
   <div class="filter-container">
     <input
       type="search"
@@ -194,21 +231,6 @@
           </div>
         }
 
-        @if (isReordering() && !gift.is_purchased) {
-          <div class="reorder-controls" (click)="$event.stopPropagation()">
-            <button
-              type="button"
-              aria-label="Monter dans la liste"
-              [disabled]="$first"
-              (click)="moveGift($event, gift, -1)">▲</button>
-            <button
-              type="button"
-              aria-label="Descendre dans la liste"
-              [disabled]="$last || filteredGifts()[$index + 1]?.is_purchased"
-              (click)="moveGift($event, gift, 1)">▼</button>
-          </div>
-        }
-
         <div class="gift-image-preview">
           @if (gift.image_url) {
             <img [attr.loading]="$index < 4 ? null : 'lazy'" [src]="gift.image_url" alt="">
@@ -265,6 +287,7 @@
       </div>
     }
   </div>
+  }
 
   @if (receivedGifts().length) {
     <section class="received-section">

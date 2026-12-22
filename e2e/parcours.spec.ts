@@ -1,6 +1,10 @@
 import { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
+// Répond « oui » à la fenêtre de confirmation du site (elle passe par-dessus une fenêtre déjà ouverte)
+const confirmWith = (page: Page, label: string) =>
+  page.locator('dialog.confirm-modal').getByRole('button', { name: label }).click();
+
 test.describe('Accès', () => {
   test('sans compte : toujours la page de connexion, même après un ancien passage en visiteur', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('guestMode', '1'));
@@ -15,7 +19,9 @@ test.describe('Accès', () => {
   test("un membre n'a pas accès à l'historique", async ({ page, openAs }) => {
     await openAs('membre', '/history');
     await expect(page).toHaveURL('/');
-    await expect(page.getByRole('link', { name: 'Historique' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await expect(page.getByRole('menuitem', { name: 'Mes achats' })).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Historique' })).toHaveCount(0);
   });
 
   test('un membre ne voit que les profils de ses groupes', async ({ page, openAs }) => {
@@ -64,7 +70,8 @@ test('passkey : ajoutée dans Mon compte, puis utilisée toute seule à l’arri
 
   // Après une déconnexion voulue : pas d'ouverture automatique de la fenêtre
   await first.cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId: first.authenticatorId });
-  await page.getByRole('button', { name: 'Se déconnecter' }).click();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('menuitem', { name: 'Se déconnecter' }).click();
   await expect(page.getByRole('button', { name: 'Utiliser Windows Hello' })).toBeEnabled();
 
   // Nouvelle visite sur le même appareil : connecté sans rien toucher
@@ -121,8 +128,8 @@ test('passkey : on peut la retirer', async ({ page, openAs }) => {
   await openAs('membre', '/account');
   const section = page.locator('section', { has: page.getByRole('heading', { name: 'Connexion rapide' }) });
   test.skip(!(await page.evaluate(() => 'PublicKeyCredential' in window)), 'Navigateur sans passkeys');
-  page.on('dialog', (dialog) => dialog.accept());
   await section.getByRole('button', { name: 'Retirer' }).click();
+  await confirmWith(page, 'Retirer');
   await expect(page.getByText('Appareil retiré')).toBeVisible();
   await expect(section.getByRole('listitem')).toHaveCount(0);
 });
@@ -292,7 +299,8 @@ test.describe('Liste de cadeaux', () => {
 
   test('mes achats : toutes les listes et le total', async ({ page, openAs }) => {
     await openAs('membre', '/');
-    await page.getByRole('link', { name: 'Mes achats' }).click();
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('menuitem', { name: 'Mes achats' }).click();
     await expect(page.getByRole('heading', { name: 'Pas encore acheté' })).toBeVisible();
     await expect(page.getByText(/On te doit\s+25\s€/)).toBeVisible();
     await expect(page.getByText(/Tu dois\s+15\s€/)).toBeVisible();
@@ -455,9 +463,9 @@ test.describe('Corbeille', () => {
     await page.getByRole('button', { name: 'Corbeille' }).click();
     const dialog = page.locator('dialog[open]');
     await expect(dialog.getByText('Vieille idée')).toBeVisible();
-    page.once('dialog', (d) => d.accept());
     const request = page.waitForRequest(/rpc\/purge_trash/);
-    await dialog.getByRole('button', { name: 'Tout supprimer' }).click();
+    await dialog.first().getByRole('button', { name: 'Tout supprimer' }).click();
+    await confirmWith(page, 'Tout supprimer');
     // La base n'efface que ce qui est encore à la corbeille, et jamais une idée payée
     expect((await request).postDataJSON()).toEqual({ p_gift_ids: ['c-vieux1', 'c-vieux2'] });
     await expect(dialog).toHaveCount(0); // La corbeille vidée se ferme
@@ -469,8 +477,8 @@ test.describe('Corbeille', () => {
     await page.getByRole('button', { name: 'Corbeille' }).click();
     const dialog = page.locator('dialog[open]');
     await expect(dialog.getByText('Idée abandonnée')).toBeVisible();
-    page.once('dialog', (d) => d.accept());
-    await dialog.getByRole('button', { name: 'Tout supprimer' }).click();
+    await dialog.first().getByRole('button', { name: 'Tout supprimer' }).click();
+    await confirmWith(page, 'Tout supprimer');
     await expect(dialog).toHaveCount(0);
   });
 
@@ -514,4 +522,67 @@ test.describe('Historique (admin)', () => {
     await page.getByRole('button', { name: 'Réinitialiser' }).click();
     await expect(items).toHaveCount(50);
   });
+});
+
+test.describe('Ordre de préférence', () => {
+  test('monter une idée avec les gros boutons, enregistré tout de suite', async ({ page, openAs }) => {
+    await openAs('admin', '/list/p-hugo');
+    await page.getByRole('button', { name: 'Réorganiser' }).click();
+    const titles = page.locator('.reorder-item .reorder-title');
+    const before = await titles.allTextContents();
+    expect(before.length).toBeGreaterThan(1);
+
+    const up = page.getByRole('button', { name: `Monter « ${before[1]} »` });
+    const box = (await up.boundingBox())!;
+    expect(box.width, 'facile à toucher').toBeGreaterThanOrEqual(44);
+    const saved = page.waitForRequest(/rpc\/reorder_gifts/);
+    await up.click();
+    await saved;
+    await expect(titles).toHaveText([before[1], before[0], ...before.slice(2)]);
+    await expect(page.getByRole('button', { name: `Monter « ${before[1]} »` })).toBeDisabled();
+
+    await page.getByRole('button', { name: 'Terminer' }).click();
+    await expect(page.locator('.reorder-list')).toHaveCount(0);
+  });
+
+  test('glisser-déposer à la souris', async ({ page, openAs }, { project }) => {
+    test.skip(!!project.use.isMobile, 'Sur téléphone : les boutons ▲ ▼');
+    await openAs('admin', '/list/p-hugo');
+    await page.getByRole('button', { name: 'Réorganiser' }).click();
+    const titles = page.locator('.reorder-item .reorder-title');
+    const before = await titles.allTextContents();
+    test.skip(before.length < 3, 'Pas assez d’idées');
+    const saved = page.waitForRequest(/rpc\/reorder_gifts/);
+    await page.locator('.reorder-item').nth(2).dragTo(page.locator('.reorder-item').nth(0));
+    await saved;
+    await expect(titles).toHaveText([before[2], before[0], before[1], ...before.slice(3)]);
+  });
+});
+
+test('la barre reste en haut : on change de page même en bas de la liste', async ({ page, openAs }) => {
+  await openAs('membre', '/list/p-hugo');
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(page.getByRole('link', { name: 'Retour à l\'accueil' })).toBeInViewport();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('menuitem', { name: 'Mes achats' }).click();
+  await expect(page).toHaveURL('/purchases');
+  await expect(page.getByRole('menu')).toBeHidden(); // Le menu se ferme après le choix
+});
+
+test('choisir son profil demande une confirmation, dans le site', async ({ page, openAs }) => {
+  await openAs('nouveau', '/');
+  await expect(page).toHaveURL('/choose-profile');
+  const choice = page.locator('.profile-choice').first();
+  const name = (await choice.locator('.name').textContent())!.trim();
+  const claimed = page.waitForRequest(/rpc\/claim_profile/);
+
+  await choice.click();
+  const confirm = page.locator('dialog.confirm-modal');
+  await expect(confirm).toContainText(`Tu es bien ${name}`);
+  await confirm.getByRole('button', { name: 'Annuler' }).click();
+  await expect(confirm).toBeHidden();
+
+  await choice.click();
+  await confirm.getByRole('button', { name: 'Oui, c’est moi' }).click();
+  await claimed;
 });

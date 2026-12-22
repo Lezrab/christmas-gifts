@@ -19,6 +19,7 @@ import { GiftComment } from '../models/gift-comment/gift-comment';
 import { FormsModule } from '@angular/forms';
 import { Title } from '@angular/platform-browser';
 import { Toast } from '../services/toast';
+import { ConfirmService } from '../services/confirm';
 import { Auth } from '../services/auth';
 import { MemberSizes, SizeCategory } from '../models/member/member';
 import { euros } from '../models/purchase/purchase';
@@ -48,6 +49,7 @@ export class MemberListComponent implements OnInit {
   @ViewChild('trashModal') trashModal!: ElementRef<HTMLDialogElement>;
   private titleService = inject(Title);
   private toastSvc = inject(Toast);
+  private confirmSvc = inject(ConfirmService);
   protected auth = inject(Auth);
   private themeSvc = inject(ThemeService);
   private destroyRef = inject(DestroyRef);
@@ -592,8 +594,9 @@ export class MemberListComponent implements OnInit {
   }
 
   async permanentlyDeleteGift(id: string) {
-    const confirmDelete = confirm(
+    const confirmDelete = await this.confirmSvc.ask(
       'Supprimer définitivement ce cadeau ? Cette action est irréversible.',
+      'Supprimer',
     );
     if (!confirmDelete) return;
 
@@ -614,9 +617,10 @@ export class MemberListComponent implements OnInit {
   async emptyTrash() {
     const ids = this.deletedGifts().map((g) => g.id!);
     if (
-      !confirm(
+      !(await this.confirmSvc.ask(
         `Supprimer définitivement tout le contenu de la corbeille (${ids.length}) ? Cette action est irréversible.`,
-      )
+        'Tout supprimer',
+      ))
     ) {
       return;
     }
@@ -707,6 +711,9 @@ export class MemberListComponent implements OnInit {
     if (this.isReordering()) this.searchQuery.set(''); // On classe toute la liste
   }
 
+  // Idées à classer : les achetées restent en fin de liste
+  readonly reorderableGifts = computed(() => this.gifts().filter((g) => !g.is_purchased));
+
   // Déplace une idée d'un cran (-1 : plus haut, +1 : plus bas) puis enregistre tout l'ordre
   async moveGift(event: Event, gift: Gift, direction: -1 | 1) {
     event.stopPropagation();
@@ -718,8 +725,46 @@ export class MemberListComponent implements OnInit {
 
     [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
     const previous = this.gifts();
-    this.gifts.set(ordered.map((g, i) => ({ ...g, position: i + 1 })));
+    this.gifts.set(ordered);
+    await this.saveOrder(previous);
+  }
 
+  // Glisser-déposer (souris) : la liste se réordonne pendant le geste, enregistrée au lâcher
+  readonly draggedId = signal<string | null>(null);
+  private orderBeforeDrag: Gift[] | null = null;
+
+  onDragStart(event: DragEvent, gift: Gift) {
+    this.draggedId.set(gift.id!);
+    this.orderBeforeDrag = this.gifts();
+    event.dataTransfer?.setData('text/plain', gift.id!); // Requis par Firefox
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+  }
+
+  onDragOver(event: DragEvent, target: Gift) {
+    const id = this.draggedId();
+    if (!id) return;
+    event.preventDefault(); // Autorise le dépôt ici
+    if (id === target.id || target.is_purchased) return;
+    const ordered = [...this.gifts()];
+    const from = ordered.findIndex((g) => g.id === id);
+    const to = ordered.findIndex((g) => g.id === target.id);
+    const [moved] = ordered.splice(from, 1);
+    ordered.splice(to, 0, moved);
+    this.gifts.set(ordered);
+  }
+
+  async onDragEnd() {
+    const previous = this.orderBeforeDrag;
+    this.draggedId.set(null);
+    this.orderBeforeDrag = null;
+    if (!previous || previous.every((g, i) => g.id === this.gifts()[i]?.id)) return;
+    await this.saveOrder(previous);
+  }
+
+  // Enregistre l'ordre affiché ; en cas d'échec, revient à l'ordre d'avant
+  private async saveOrder(previous: Gift[]) {
+    const ordered = this.gifts().map((g, i) => ({ ...g, position: i + 1 }));
+    this.gifts.set(ordered);
     try {
       await this.supabaseSvc.reorderGifts(
         this.memberId,

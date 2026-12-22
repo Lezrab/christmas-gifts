@@ -6,13 +6,14 @@ import {
   DOCUMENT,
   ElementRef,
   inject,
+  signal,
   viewChild,
 } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
-import { NgTemplateOutlet } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
 import { Toast } from './services/toast';
+import { ConfirmService } from './services/confirm';
 import { Auth } from './services/auth';
 import { ThemeService } from './services/theme';
 import { ModeService } from './services/mode';
@@ -52,7 +53,7 @@ const SCENE_THEMES: Theme[] = ['christmas', 'spring', 'summer'];
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, NgTemplateOutlet, UnlockIconComponent],
+  imports: [RouterOutlet, RouterLink, UnlockIconComponent],
   templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './app.css',
@@ -68,6 +69,18 @@ export class App {
     if (count) el.showPopover();
   });
 
+  // Fenêtre de confirmation du site : ouverte tant qu'une question attend sa réponse
+  protected readonly confirmSvc = inject(ConfirmService);
+  private confirmDialog = viewChild.required<ElementRef<HTMLDialogElement>>('confirmDialog');
+  private showConfirm = afterRenderEffect(() => {
+    const dialog = this.confirmDialog().nativeElement;
+    if (this.confirmSvc.request()) {
+      if (!dialog.open) dialog.showModal();
+    } else if (dialog.open) {
+      dialog.close();
+    }
+  });
+
   protected readonly toastSvc = inject(Toast);
   protected readonly auth = inject(Auth);
   private readonly router = inject(Router);
@@ -79,6 +92,7 @@ export class App {
   protected readonly unlock = UNLOCK;
 
   constructor() {
+    this.confirmSvc.hostReady = true;
     this.themeSvc.load();
   }
 
@@ -100,6 +114,15 @@ export class App {
     { initialValue: this.router.url },
   );
   protected readonly isHome = computed(() => this.currentUrl().split(/[?#]/)[0] === '/');
+
+  // Menu du compte : se ferme dès qu'on choisit une entrée (Échap et un clic à côté le ferment aussi)
+  protected readonly menuOpen = signal(false);
+  private readonly userMenu = viewChild<ElementRef<HTMLElement>>('userMenu');
+  protected closeMenu(event: Event) {
+    if ((event.target as HTMLElement).closest('.menu-item:not(.static)')) {
+      this.userMenu()?.nativeElement.hidePopover?.();
+    }
+  }
 
   async signOut() {
     await this.auth.signOut();

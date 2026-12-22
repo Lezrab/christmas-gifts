@@ -68,6 +68,8 @@ function rpc(name, args, user) {
         .map(({ id, name, avatar_url }) => ({ id, name, avatar_url }));
     case 'purge_trash':
       return [{ removed: args.p_gift_ids.length, kept: 0 }];
+    case 'claim_profile':
+      return null;
     case 'get_pending_claims':
       return isAdmin ? db.claims : [];
     case 'get_gift_statuses':

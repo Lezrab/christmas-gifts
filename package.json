@@ -10,6 +10,9 @@
     "test": "ng test",
     "e2e:build": "ng build --configuration production,e2e",
     "e2e": "npm run e2e:build && playwright test",
+    "e2e:rapide": "npm run e2e:build && playwright test --project=chrome --project=android",
+    "e2e:ui": "npm run e2e:build && playwright test --ui",
+    "e2e:watch": "ng build --configuration production,e2e --watch",
     "e2e:update": "npm run e2e:build && playwright test captures --update-snapshots",
     "lighthouse": "npm run e2e:build && node e2e/lighthouse.mjs",
     "test:functions": "node --test netlify/tests/*.test.mjs"

@@ -82,41 +82,58 @@
 }
 
 @if (auth.isLoggedIn()) {
+  <!-- Barre fixée en haut : la maison à gauche, le reste dans le menu, accessible même en bas de page -->
   <nav class="user-bar" aria-label="Compte">
-    <ng-container *ngTemplateOutlet="homeButton" />
+    @if (!isHome()) {
+      <a routerLink="/" class="bar-btn home-button" title="Accueil" aria-label="Retour à l'accueil">🏠</a>
+    }
+    @if (auth.viewAsMember()) {
+      <span class="bar-mode">👁️ Vue membre</span>
+    }
+    <button
+      type="button"
+      class="bar-btn menu-button"
+      popovertarget="user-menu"
+      aria-label="Menu"
+      [attr.aria-expanded]="menuOpen()">
+      <span aria-hidden="true">☰</span><span class="bar-label">Menu</span>
+    </button>
+  </nav>
+
+  <div
+    #userMenu
+    id="user-menu"
+    class="user-menu"
+    popover
+    role="menu"
+    aria-label="Menu"
+    (toggle)="menuOpen.set($any($event).newState === 'open')"
+    (click)="closeMenu($event)">
     @if (auth.myProfile(); as profile) {
-      <a [routerLink]="['/list', profile.id]" class="bar-btn bar-name" title="Voir ma liste">
-        <span aria-hidden="true">👤</span>{{ auth.displayName() }}
+      <a role="menuitem" [routerLink]="['/list', profile.id]" class="menu-item menu-name">
+        <span aria-hidden="true">👤</span>Ma liste · {{ auth.displayName() }}
       </a>
     } @else {
-      <span class="bar-btn bar-name static"><span aria-hidden="true">👤</span>{{ auth.displayName() }}</span>
+      <span class="menu-item menu-name static"><span aria-hidden="true">👤</span>{{ auth.displayName() }}</span>
     }
-    <a routerLink="/purchases" class="bar-btn icon-only-mobile" title="Mes achats" aria-label="Mes achats"><span aria-hidden="true">🛍️</span><span class="bar-label">Mes achats</span></a>
+    <a role="menuitem" routerLink="/purchases" class="menu-item"><span aria-hidden="true">🛍️</span>Mes achats</a>
     @if (auth.isAdmin()) {
-      <a routerLink="/history" class="bar-btn icon-only-mobile" title="Historique" aria-label="Historique"><span aria-hidden="true">📜</span><span class="bar-label">Historique</span></a>
+      <a role="menuitem" routerLink="/history" class="menu-item"><span aria-hidden="true">📜</span>Historique</a>
     }
     @if (auth.canSwitchView()) {
       <button
         type="button"
-        class="bar-btn icon-only-mobile"
-        aria-label="Vue membre"
-        [class.active]="auth.viewAsMember()"
-        [attr.aria-pressed]="auth.viewAsMember()"
-        [title]="auth.viewAsMember() ? 'Vue membre active : clique pour retrouver tes droits d’admin' : 'Voir le site comme un membre simple'"
+        role="menuitemcheckbox"
+        class="menu-item"
+        [attr.aria-checked]="auth.viewAsMember()"
         (click)="toggleMemberView()">
-        <span aria-hidden="true">👁️</span><span class="bar-label">Vue membre</span>
+        <span aria-hidden="true">👁️</span>Vue membre {{ auth.viewAsMember() ? '✓' : '' }}
       </button>
     }
-    <a routerLink="/account" class="bar-btn icon-only-mobile" title="Mon compte" aria-label="Mon compte"><span aria-hidden="true">⚙️</span><span class="bar-label">Mon compte</span></a>
-    <button type="button" class="bar-btn icon-only-mobile" title="Se déconnecter" aria-label="Se déconnecter" (click)="signOut()"><span aria-hidden="true">🚪</span><span class="bar-label">Se déconnecter</span></button>
-  </nav>
+    <a role="menuitem" routerLink="/account" class="menu-item"><span aria-hidden="true">⚙️</span>Mon compte</a>
+    <button type="button" role="menuitem" class="menu-item" (click)="signOut()"><span aria-hidden="true">🚪</span>Se déconnecter</button>
+  </div>
 }
-<!-- Bouton maison en haut à gauche : retour à l'accueil depuis n'importe quelle page -->
-<ng-template #homeButton>
-  @if (!isHome()) {
-    <a routerLink="/" class="bar-btn home-button" title="Accueil" aria-label="Retour à l'accueil">🏠</a>
-  }
-</ng-template>
 
 <main>
   <router-outlet />
@@ -157,6 +174,19 @@
     </div>
   </section>
 }
+
+<!-- Confirmations (voir ConfirmService) : par-dessus une fenêtre déjà ouverte si besoin -->
+<dialog #confirmDialog class="modal confirm-modal" aria-labelledby="confirm-message" (close)="confirmSvc.answer(false)">
+  @if (confirmSvc.request(); as request) {
+    <div class="modal-content">
+      <p id="confirm-message" class="confirm-message">{{ request.message }}</p>
+      <div class="modal-actions">
+        <button type="button" class="btn-cancel" (click)="confirmSvc.answer(false)">Annuler</button>
+        <button type="button" class="btn-save" autofocus (click)="confirmSvc.answer(true)">{{ request.confirmLabel }}</button>
+      </div>
+    </div>
+  }
+</dialog>
 
 <div #toasts class="toast-container" popover="manual" role="status" aria-live="polite">
   @for (toast of toastSvc.messages(); track toast.id) {

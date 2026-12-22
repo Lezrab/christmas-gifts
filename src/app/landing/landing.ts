@@ -16,6 +16,7 @@ import { Member } from '../models/member/member';
 import { Group, GroupRole, ProfileGroup } from '../models/group/group';
 import { ProfileClaim } from '../models/claim/claim';
 import { Toast } from '../services/toast';
+import { ConfirmService } from '../services/confirm';
 import { Auth } from '../services/auth';
 import { BirthdayInputComponent } from '../birthday-input/birthday-input';
 
@@ -59,6 +60,7 @@ export class LandingComponent implements OnInit {
   newGroupName = '';
   groupNameDrafts: Record<string, string> = {};
   private toastSvc = inject(Toast);
+  private confirmSvc = inject(ConfirmService);
   protected auth = inject(Auth);
 
   // Palette d'avatars par défaut
@@ -151,7 +153,7 @@ export class LandingComponent implements OnInit {
   async unlinkAccount() {
     const id = this.selectedMember.id;
     if (!id) return;
-    if (!confirm(`Dissocier le compte du profil ${this.selectedMember.name} ?`)) return;
+    if (!(await this.confirmSvc.ask(`Dissocier le compte du profil ${this.selectedMember.name} ?`, 'Dissocier'))) return;
 
     const error = await this.supabaseSvc.unlinkProfile(id);
     if (error) {
@@ -199,7 +201,7 @@ export class LandingComponent implements OnInit {
     const question = approve
       ? `Associer ${claim.email ?? 'ce compte'} au profil ${claim.profile_name} ?`
       : `Refuser la demande de ${claim.email ?? 'ce compte'} pour le profil ${claim.profile_name} ?`;
-    if (!confirm(question)) return;
+    if (!(await this.confirmSvc.ask(question, approve ? 'Associer' : 'Refuser'))) return;
 
     try {
       await this.supabaseSvc.decideClaim(claim.id, approve);
@@ -229,7 +231,7 @@ export class LandingComponent implements OnInit {
   async deleteMember(event: Event, id: string) {
     event.stopPropagation();
 
-    const confirmDelete = confirm('Envoyer ce profil à la corbeille ?');
+    const confirmDelete = await this.confirmSvc.ask('Envoyer ce profil à la corbeille ?', 'Envoyer à la corbeille');
     if (confirmDelete) {
       const error = await this.supabaseSvc.deleteProfile(id);
       if (!error) {
@@ -275,8 +277,9 @@ export class LandingComponent implements OnInit {
   }
 
   async permanentlyDeleteMember(id: string) {
-    const confirmDelete = confirm(
+    const confirmDelete = await this.confirmSvc.ask(
       'Supprimer définitivement ce profil ? Cette action est irréversible.',
+      'Supprimer',
     );
     if (!confirmDelete) return;
 
@@ -293,9 +296,10 @@ export class LandingComponent implements OnInit {
   async emptyTrash() {
     const ids = this.deletedMembers().map((m) => m.id);
     if (
-      !confirm(
+      !(await this.confirmSvc.ask(
         `Supprimer définitivement tous les profils de la corbeille (${ids.length}), avec leurs listes de cadeaux ? Cette action est irréversible.`,
-      )
+        'Tout supprimer',
+      ))
     ) {
       return;
     }
@@ -472,7 +476,7 @@ export class LandingComponent implements OnInit {
     const warning = count
       ? `Supprimer le groupe « ${group.name} » ? Ses ${count} profil(s) ne seront pas supprimés, seulement retirés du groupe.`
       : `Supprimer le groupe « ${group.name} » ?`;
-    if (!confirm(warning)) return;
+    if (!(await this.confirmSvc.ask(warning, 'Supprimer'))) return;
 
     try {
       await this.supabaseSvc.deleteGroup(group.id);

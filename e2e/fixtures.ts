@@ -1,7 +1,7 @@
 import { expect, Page, test as base } from '@playwright/test';
 import { SESSION_KEY, session, users } from './mock-data.mjs';
 
-export type Role = 'membre' | 'admin';
+export type Role = 'membre' | 'admin' | 'nouveau';
 
 // Date fixe : le thème et les dates affichées ne dépendent pas du jour où l'on lance les tests
 const DEFAULT_DATE = '2026-12-10T12:00:00+01:00';
@@ -57,7 +57,7 @@ export const test = base.extend<Fixtures>({
       await page.clock.setFixedTime(new Date(date));
       const stored = [
         SESSION_KEY,
-        JSON.stringify(session(role === 'admin' ? users.admin : users.member)),
+        JSON.stringify(session({ admin: users.admin, membre: users.member, nouveau: users.newcomer }[role])),
       ];
       await page.addInitScript(([key, value]) => localStorage.setItem(key, value), stored);
       if (!installBanner) await page.addInitScript(() => localStorage.setItem('installDismissed', '1'));

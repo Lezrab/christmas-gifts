@@ -9,6 +9,8 @@ const jwt = (sub) =>
 export const users = {
   admin: { id: 'u-camille', email: 'camille@example.test', admin: true, token: jwt('u-camille') },
   member: { id: 'u-lucie', email: 'lucie@example.test', admin: false, token: jwt('u-lucie') },
+  // Compte tout juste créé, sans profil : il doit en choisir un
+  newcomer: { id: 'u-nouveau', email: 'nouveau@example.test', admin: false, token: jwt('u-nouveau') },
 };
 
 export const authUser = (user) => ({
