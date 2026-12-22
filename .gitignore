@@ -57,5 +57,7 @@ supabase/
 /test-results
 /playwright-report
 /lighthouse
-docs/
+# Documentation : les pages .md sont versionnées, pas le reste
+docs/*
+!docs/*.md
 docs/sauvegarde
