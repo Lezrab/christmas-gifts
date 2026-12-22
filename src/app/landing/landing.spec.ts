@@ -260,11 +260,19 @@ describe('Landing', () => {
       expect(component.hasNoGroup()).toBe(true);
     });
 
+    it('son propre profil est en tête de chacun de ses groupes, les autres par ordre alphabétique', () => {
+      logInAs('2', { admin: true }); // Bob
+      expect(sectionOf('Famille')).toEqual(['Bob', 'Alice']);
+      logInAs('1', { admin: true }); // Alice, déjà première
+      expect(sectionOf('Famille')).toEqual(['Alice', 'Bob']);
+      expect(sectionOf('Amis')).toEqual(['Alice']);
+    });
+
     it('le super-admin voit tout', () => {
       logInAs('2', { admin: true });
 
       expect(sectionNames()).toEqual(['Famille', 'Amis', 'Sans groupe']);
-      expect(sectionOf('Famille')).toEqual(['Alice', 'Bob']);
+      expect(sectionOf('Famille')).toEqual(['Bob', 'Alice']); // Son propre profil en tête
       expect(sectionOf('Amis')).toEqual(['Alice']);
       expect(sectionOf('Sans groupe')).toEqual(['Chloé']);
       expect(component.sections().filter((s) => s.canAdd).map((s) => s.name)).toEqual([

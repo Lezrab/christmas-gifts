@@ -1025,8 +1025,10 @@ export class MemberListComponent implements OnInit {
     return this.contributionsFor(giftId).find((c) => c.is_mine);
   }
 
+  // Arrondi au centime : additionner des montants à virgule donne sinon 104,99999999999999
   contributionTotal(giftId: string | undefined): number {
-    return this.contributionsFor(giftId).reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
+    const cents = this.contributionsFor(giftId).reduce((sum, c) => sum + Math.round((Number(c.amount) || 0) * 100), 0);
+    return cents / 100;
   }
 
   // Objectif de la cagnotte : prix × exemplaires qu'elle finance (null si le prix est inconnu).
@@ -1050,7 +1052,7 @@ export class MemberListComponent implements OnInit {
   }
 
   potRemaining(gift: Gift): number {
-    return Math.max((this.potGoal(gift) ?? 0) - this.contributionTotal(gift.id), 0);
+    return Math.max(Math.round(((this.potGoal(gift) ?? 0) - this.contributionTotal(gift.id)) * 100) / 100, 0);
   }
 
   potPercent(gift: Gift): number {

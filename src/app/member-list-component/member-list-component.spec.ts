@@ -386,6 +386,16 @@ describe('MemberListComponent', () => {
       expect(box.checked).toBe(false);
     });
 
+    it('additionne au centime : 105 € en 9 parts égales font bien 105 €', () => {
+      const gift = { ...gifts[0], price: 105 };
+      component.contributions.set(
+        Array.from({ length: 9 }, (_, i) => contribution({ id: `c${i}`, amount: i < 6 ? 11.67 : 11.66 })),
+      );
+      expect(component.contributionTotal('g1')).toBe(105);
+      expect(component.potRemaining(gift)).toBe(0);
+      expect(component.potPercent(gift)).toBe(100);
+    });
+
     it("pas de case « Remboursé » pour qui avance l'argent : c'est lui qu'on rembourse", () => {
       component.advances.set([{ gift_id: 'g1', advancer_name: 'Zoé', is_mine: false, user_id: 'u-zoe' }]);
       expect(component.canBeReimbursed(gifts[0], contribution())).toBe(false);

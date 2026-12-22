@@ -69,7 +69,9 @@ export class LandingComponent implements OnInit {
   private readonly restricted = computed(() => !this.auth.isAdmin());
 
   readonly sections = computed<ProfileSection[]>(() => {
-    const members = this.familyMembers();
+    // Son propre profil en tête de chaque groupe, les autres par ordre alphabétique
+    const all = this.familyMembers();
+    const members = [...all.filter((m) => this.isMe(m)), ...all.filter((m) => !this.isMe(m))];
     const memberships = this.memberships();
     const groups = this.groups();
 

@@ -237,7 +237,7 @@
               <div class="badge contribution-badge">
                 <span>👥</span> {{ count }} participant{{ count > 1 ? 's' : '' }}
                 @if (potGoal(gift); as goal) {
-                  · {{ contributionTotal(gift.id) }} / {{ euros(goal) }}
+                  · {{ euros(contributionTotal(gift.id)) }} / {{ euros(goal) }}
                 }
               </div>
             }
