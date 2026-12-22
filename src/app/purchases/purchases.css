@@ -92,6 +92,10 @@
   font-weight: 600;
 }
 
+.purchase-main .removed {
+  font-style: italic;
+}
+
 .purchase-cost {
   flex-shrink: 0;
   text-align: right;

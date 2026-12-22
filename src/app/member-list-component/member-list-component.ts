@@ -23,6 +23,10 @@ import { Auth } from '../services/auth';
 import { MemberSizes, SizeCategory } from '../models/member/member';
 import { euros } from '../models/purchase/purchase';
 
+// Idées que la base refuse d'effacer : les comptes de la cagnotte en dépendent
+const KEPT_MESSAGE =
+  'Gardé dans la corbeille : déjà acheté ou avec une cagnotte, l’effacer ferait perdre les comptes';
+
 @Component({
   selector: 'app-member-list',
   standalone: true,
@@ -181,7 +185,13 @@ export class MemberListComponent implements OnInit {
     return `Idées cadeaux pour ${name}`;
   }
 
+  // Numéro du dernier chargement : en passant vite d'une liste à l'autre, un chargement plus
+  // ancien peut finir après le nouveau, et ne doit alors rien afficher
+  private loadId = 0;
+
   async loadMemberData() {
+    const loadId = ++this.loadId;
+    const stale = () => loadId !== this.loadId;
     try {
       // On récupère le profil (nom) et ses groupes (droits) avant tout le reste
       const [profile, memberships] = await Promise.all([
@@ -191,6 +201,7 @@ export class MemberListComponent implements OnInit {
           return [];
         }),
       ]);
+      if (stale()) return;
       this.memberGroupIds.set(memberships.map((m) => m.group_id));
       this.memberName.set(profile?.name || 'Inconnu');
       this.memberHasAccount.set(!!profile?.user_id);
@@ -204,6 +215,7 @@ export class MemberListComponent implements OnInit {
       // On récupère les cadeaux liés à ce membre
       // (les idées proposées par d'autres sont filtrées par la base sur sa propre liste)
       let data = await this.supabaseSvc.getGiftsByMember(this.memberId);
+      if (stale()) return;
 
       // Sa propre liste : les cadeaux révélés partent dans la section « Reçus ».
       // La base renvoie leurs détails complets, y compris les idées proposées qui étaient cachées.
@@ -212,6 +224,7 @@ export class MemberListComponent implements OnInit {
           console.error(err); // Migration SQL pas encore passée : on garde la liste telle quelle
           return [] as ReceivedGift[];
         });
+        if (stale()) return;
         const receivedIds = new Set(received.map((r) => r.gift_id));
         this.receivedGifts.set(
           received.map((r) => ({
@@ -253,6 +266,7 @@ export class MemberListComponent implements OnInit {
             return null;
           }),
         ]);
+        if (stale()) return;
         this.isSubscribed.set(subscriptions && subscriptions.includes(this.memberId));
         const byId = new Map(statuses.map((s) => [s.gift_id, s]));
         for (const gift of data) {
@@ -268,10 +282,11 @@ export class MemberListComponent implements OnInit {
 
       this.gifts.set(this.sortGifts(data));
     } catch (err) {
+      if (stale()) return;
       console.error(err);
       this.toastSvc.show('Erreur lors du chargement des données', 'error');
     } finally {
-      this.isLoading.set(false);
+      if (!stale()) this.isLoading.set(false);
     }
   }
 
@@ -523,7 +538,11 @@ export class MemberListComponent implements OnInit {
       return;
     }
     this.gifts.update((current) => current.filter((g) => g.id !== id));
-    this.toastSvc.show('Cadeau envoyé à la corbeille');
+    // Pas de confirmation, mais un clic accidentel (au doigt, sur la liste d'un autre) se rattrape
+    this.toastSvc.show('Cadeau envoyé à la corbeille', 'success', {
+      label: 'Annuler',
+      run: () => this.restoreGift(id),
+    });
   }
 
   async openTrash() {
@@ -564,9 +583,13 @@ export class MemberListComponent implements OnInit {
     );
     if (!confirmDelete) return;
 
-    const error = await this.supabaseSvc.permanentlyDeleteGift(id);
+    const { error, kept } = await this.supabaseSvc.permanentlyDeleteGift(id);
     if (error) {
       this.toastSvc.show('Erreur lors de la suppression définitive', 'error');
+      return;
+    }
+    if (kept) {
+      this.toastSvc.show(KEPT_MESSAGE, 'error');
       return;
     }
     this.deletedGifts.update((current) => current.filter((g) => g.id !== id));
@@ -584,10 +607,16 @@ export class MemberListComponent implements OnInit {
       return;
     }
 
-    const error = await this.supabaseSvc.permanentlyDeleteGifts(ids);
+    const { error, kept } = await this.supabaseSvc.permanentlyDeleteGifts(ids);
     if (error) {
       console.error(error);
       this.toastSvc.show('Erreur lors de la suppression définitive', 'error');
+      return;
+    }
+    if (kept) {
+      // Seulement sur la liste d'un autre : le titulaire ne doit pas apprendre qu'une idée est achetée
+      this.toastSvc.show(KEPT_MESSAGE, 'error');
+      this.deletedGifts.set(await this.supabaseSvc.getDeletedGiftsByMember(this.memberId));
       return;
     }
     this.deletedGifts.set([]);
@@ -847,7 +876,12 @@ export class MemberListComponent implements OnInit {
         },
       );
       // Le lien a changé pendant la recherche : on ignore cette réponse
-      if (!response.ok || this.newGift.url?.trim() !== url) return;
+      if (this.newGift.url?.trim() !== url) return;
+      if (response.status === 429) {
+        this.toastSvc.show('Trop d’aperçus de liens pour l’instant : remplis à la main, ou réessaie dans une heure');
+        return;
+      }
+      if (!response.ok) return;
 
       const data: { title?: string | null; image?: string | null } = await response.json();
       let filled = false;

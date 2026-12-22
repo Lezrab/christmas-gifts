@@ -19,7 +19,7 @@ const list = () =>
 // La page de connexion est la seule chargée d'office : c'est la première vue sans compte
 export const routes: Routes = [
   { path: 'login', component: LoginComponent, canActivate: [loginGuard] },
-  // Sans guard : on y arrive depuis le lien du mail, avant d'avoir une session
+  // Compte connecté pas encore associé à un profil (voir chooseProfileGuard)
   {
     path: 'choose-profile',
     canActivate: [chooseProfileGuard],

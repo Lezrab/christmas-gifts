@@ -15,6 +15,7 @@ export interface Purchase {
   others_due: number; // ... dont pas encore remboursées
   is_advancer: boolean;
   advancer_name: string | null;
+  is_removed?: boolean; // Retiré de sa liste par son titulaire (l'argent reste engagé)
 }
 
 // Ce que le cadeau me coûte vraiment, une fois tout le monde remboursé (null = inconnu).

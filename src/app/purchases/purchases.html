@@ -40,6 +40,9 @@
               <div class="purchase-main">
                 <strong>{{ p.title }}</strong>
                 <span>pour <a [routerLink]="['/list', p.member_id]">{{ p.member_name }}</a></span>
+                @if (p.is_removed) {
+                  <small class="removed">{{ p.member_name }} l'a retiré de sa liste.</small>
+                }
                 <small>
                   @if (p.is_buyer) {
                     Acheté par toi.

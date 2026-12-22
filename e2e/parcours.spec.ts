@@ -445,11 +445,10 @@ test.describe('Corbeille', () => {
     const dialog = page.locator('dialog[open]');
     await expect(dialog.getByText('Vieille idée')).toBeVisible();
     page.once('dialog', (d) => d.accept());
-    const request = page.waitForRequest((r) => r.method() === 'DELETE');
+    const request = page.waitForRequest(/rpc\/purge_trash/);
     await dialog.getByRole('button', { name: 'Tout supprimer' }).click();
-    const params = new URL((await request).url()).searchParams;
-    expect(params.get('id')).toBe('in.(c-vieux1,c-vieux2)');
-    expect(params.get('deleted_at')).toBe('not.is.null');
+    // La base n'efface que ce qui est encore à la corbeille, et jamais une idée payée
+    expect((await request).postDataJSON()).toEqual({ p_gift_ids: ['c-vieux1', 'c-vieux2'] });
     await expect(dialog).toHaveCount(0); // La corbeille vidée se ferme
     await expect(page.getByText('Corbeille vidée')).toBeVisible();
   });

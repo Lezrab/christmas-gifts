@@ -62,6 +62,8 @@ export default async (req) => {
     headers: {
       Authorization: `Bearer ${apiKey}`,
       'Content-Type': 'application/json',
+      // Un webhook rejoué n'envoie pas deux fois le même mail
+      ...(claim.id && { 'Idempotency-Key': `profile-claim-${claim.id}` }),
     },
     body: JSON.stringify({
       from: process.env.MAIL_FROM || 'Idées Cadeaux <onboarding@resend.dev>',

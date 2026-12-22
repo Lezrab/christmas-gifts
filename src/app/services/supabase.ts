@@ -54,6 +54,12 @@ export class Supabase {
   private readonly giftColumns =
     'id, created_at, member_id, title, comment, url, price, image_url, is_important, image_from_link_preview, deleted_at, quantity, position, proposed_by';
 
+  // Sans le droit de modifier une ligne, la base répond « OK » sans rien changer :
+  // les modifications demandent donc les lignes touchées, et aucune ligne est une erreur
+  private changed(data: unknown[] | null, error: Error | null): Error | null {
+    return error ?? (data?.length ? null : new Error('Modification refusée'));
+  }
+
   // Client brut, utilisé par le service d'authentification
   get client(): SiteClient {
     return this.supabase;
@@ -78,13 +84,9 @@ export class Supabase {
     return data;
   }
 
+  // Prénom et photo des profils libres : un compte pas encore validé ne lit pas la table profiles
   async getUnclaimedProfiles(): Promise<Member[]> {
-    const { data, error } = await this.supabase
-      .from('profiles')
-      .select('*')
-      .is('user_id', null)
-      .is('deleted_at', null)
-      .order('name');
+    const { data, error } = await this.supabase.rpc('get_unclaimed_profiles');
     if (error) throw error;
     return data || [];
   }
@@ -123,11 +125,12 @@ export class Supabase {
 
   // Réservé aux admins (vérifié côté base)
   async unlinkProfile(profileId: string) {
-    const { error } = await this.supabase
+    const { data, error } = await this.supabase
       .from('profiles')
       .update({ user_id: null })
-      .eq('id', profileId);
-    return error;
+      .eq('id', profileId)
+      .select('id');
+    return this.changed(data, error);
   }
 
   // Renvoie une liste vide pour sa propre liste ou hors de ses groupes (géré côté base)
@@ -276,11 +279,12 @@ export class Supabase {
 
   // Suppression douce : le profil part à la corbeille au lieu d'être supprimé
   async deleteProfile(id: string) {
-    const { error } = await this.supabase
+    const { data, error } = await this.supabase
       .from('profiles')
       .update({ deleted_at: new Date().toISOString() })
-      .eq('id', id);
-    return error;
+      .eq('id', id)
+      .select('id');
+    return this.changed(data, error);
   }
 
   async getDeletedProfiles() {
@@ -294,11 +298,12 @@ export class Supabase {
   }
 
   async restoreProfile(id: string) {
-    const { error } = await this.supabase
+    const { data, error } = await this.supabase
       .from('profiles')
       .update({ deleted_at: null })
-      .eq('id', id);
-    return error;
+      .eq('id', id)
+      .select('id');
+    return this.changed(data, error);
   }
 
   async permanentlyDeleteProfile(id: string) {
@@ -332,7 +337,7 @@ export class Supabase {
       .update(updates)
       .eq('id', id)
       .select();
-    return { data, error };
+    return { data, error: this.changed(data, error) };
   }
 
   private generateFileName(file: File): string {
@@ -382,11 +387,12 @@ export class Supabase {
 
   // Suppression douce : le cadeau part à la corbeille au lieu d'être supprimé
   async deleteGift(id: string) {
-    const { error } = await this.supabase
+    const { data, error } = await this.supabase
       .from('gifts')
       .update({ deleted_at: new Date().toISOString() })
-      .eq('id', id);
-    return error;
+      .eq('id', id)
+      .select('id');
+    return this.changed(data, error);
   }
 
   async getDeletedGiftsByMember(memberId: string): Promise<Gift[]> {
@@ -401,30 +407,37 @@ export class Supabase {
   }
 
   async restoreGift(id: string) {
-    const { error } = await this.supabase.from('gifts').update({ deleted_at: null }).eq('id', id);
-    return error;
+    const { data, error } = await this.supabase
+      .from('gifts')
+      .update({ deleted_at: null })
+      .eq('id', id)
+      .select('id');
+    return this.changed(data, error);
   }
 
   permanentlyDeleteGift(id: string) {
     return this.permanentlyDeleteGifts([id]);
   }
 
-  // Vide la corbeille : seulement les cadeaux listés, et s'ils y sont encore
-  async permanentlyDeleteGifts(ids: string[]) {
-    const { data, error } = await this.supabase
-      .from('gifts')
-      .delete()
-      .in('id', ids)
-      .not('deleted_at', 'is', null)
-      .select('id');
-    // Sans le droit de supprimer, la base répond « OK » sans rien effacer
-    return error ?? (data?.length ? null : new Error('Aucun cadeau supprimé'));
+  // Vide la corbeille : seulement les cadeaux listés, et s'ils y sont encore.
+  // Une idée achetée ou avec une cagnotte n'est jamais effacée (les comptes en dépendent) :
+  // kept = idées laissées dans la corbeille pour cette raison (jamais sur sa propre liste).
+  async permanentlyDeleteGifts(ids: string[]): Promise<{ error: Error | null; kept: number }> {
+    const { data, error } = await this.supabase.rpc('purge_trash', { p_gift_ids: ids });
+    if (error) return { error, kept: 0 };
+    const [{ removed, kept }] = data as { removed: number; kept: number }[];
+    return { error: removed || kept ? null : new Error('Aucun cadeau supprimé'), kept };
   }
 
-  // Pas de .select() après les updates : les colonnes acheté / réservé ne sont pas lisibles
+  // Seulement « id » après les updates : les colonnes acheté / réservé ne sont pas lisibles
   async updateGift(id: string, updates: EditableGiftFields) {
-    const { error } = await this.supabase.from('gifts').update(updates).eq('id', id);
-    if (error) throw error;
+    const { data, error } = await this.supabase
+      .from('gifts')
+      .update(updates)
+      .eq('id', id)
+      .select('id');
+    const refused = this.changed(data, error);
+    if (refused) throw refused;
   }
 
   async uploadGiftImage(file: File): Promise<string> {
@@ -441,19 +454,21 @@ export class Supabase {
   }
 
   async setGiftPurchased(id: string, isPurchased: boolean) {
-    const { error } = await this.supabase
+    const { data, error } = await this.supabase
       .from('gifts')
       .update({ is_purchased: isPurchased })
-      .eq('id', id);
-    return { error };
+      .eq('id', id)
+      .select('id');
+    return { error: this.changed(data, error) };
   }
 
   async setGiftImportant(id: string, isImportant: boolean) {
-    const { error } = await this.supabase
+    const { data, error } = await this.supabase
       .from('gifts')
       .update({ is_important: isImportant })
-      .eq('id', id);
-    return { error };
+      .eq('id', id)
+      .select('id');
+    return { error: this.changed(data, error) };
   }
 
   // Ordre de préférence (titulaire de la liste ou admin, vérifié côté base)

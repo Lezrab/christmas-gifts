@@ -193,12 +193,13 @@ test('demande de profil : mail à l’admin, noté dans l’historique', async (
       body: JSON.stringify({
         type: 'INSERT',
         table: 'profile_claims',
-        record: { profile_name: 'Zoé', email: 'zoe@example.test', mail_token: 't2' },
+        record: { id: 'c1', profile_name: 'Zoé', email: 'zoe@example.test', mail_token: 't2' },
       }),
     }),
   );
   assert.equal(res.status, 200);
   assert.deepEqual(calls[0].body.to, ['admin@example.test']);
+  assert.equal(calls[0].headers['Idempotency-Key'], 'profile-claim-c1', 'rejoué : pas de second mail');
   assert.deepEqual(calls[1].body, { p_token: 't2', p_ok: true, p_error: null });
 });
 

@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { Supabase, SUPABASE_CLIENT } from './supabase';
 
 const fromMock = vi.fn();
+const rpcMock = vi.fn();
 const storageFromMock = vi.fn();
 
 interface QueryResult {
@@ -33,12 +34,13 @@ describe('Supabase', () => {
 
   beforeEach(() => {
     fromMock.mockReset();
+    rpcMock.mockReset();
     storageFromMock.mockReset();
     TestBed.configureTestingModule({
       providers: [
         {
           provide: SUPABASE_CLIENT,
-          useValue: { from: fromMock, storage: async () => ({ from: storageFromMock }) },
+          useValue: { from: fromMock, rpc: rpcMock, storage: async () => ({ from: storageFromMock }) },
         },
       ],
     });
@@ -85,7 +87,7 @@ describe('Supabase', () => {
   });
 
   it('deleteProfile soft-deletes by setting deleted_at instead of removing the row', async () => {
-    const builder = queryBuilder({ data: null, error: null });
+    const builder = queryBuilder({ data: [{ id: '1' }], error: null });
     fromMock.mockReturnValue(builder);
 
     const error = await service.deleteProfile('1');
@@ -114,20 +116,32 @@ describe('Supabase', () => {
     expect(builder.in).toHaveBeenCalledWith('member_id', ['p1']);
   });
 
-  it('vider la corbeille ne vise que les éléments listés et encore supprimés', async () => {
-    const builder = queryBuilder({ data: [{ id: 'g1' }, { id: 'g2' }], error: null });
-    fromMock.mockReturnValue(builder);
+  it('vider la corbeille passe par la base, qui garde les idées payées', async () => {
+    rpcMock.mockResolvedValue({ data: [{ removed: 1, kept: 1 }], error: null });
 
-    expect(await service.permanentlyDeleteGifts(['g1', 'g2'])).toBeNull();
-
-    expect(fromMock).toHaveBeenCalledWith('gifts');
-    expect(builder.in).toHaveBeenCalledWith('id', ['g1', 'g2']);
-    expect(builder.not).toHaveBeenCalledWith('deleted_at', 'is', null);
+    expect(await service.permanentlyDeleteGifts(['g1', 'g2'])).toEqual({ error: null, kept: 1 });
+    expect(rpcMock).toHaveBeenCalledWith('purge_trash', { p_gift_ids: ['g1', 'g2'] });
   });
 
   it('signale une suppression que la base a ignorée (pas le droit)', async () => {
+    rpcMock.mockResolvedValue({ data: [{ removed: 0, kept: 0 }], error: null });
+    expect((await service.permanentlyDeleteGift('g1')).error).toBeInstanceOf(Error);
+  });
+
+  it('signale une modification que la base a ignorée (pas le droit)', async () => {
     fromMock.mockReturnValue(queryBuilder({ data: [], error: null }));
-    expect(await service.permanentlyDeleteGift('g1')).toBeInstanceOf(Error);
+    expect(await service.deleteGift('g1')).toBeInstanceOf(Error);
+    expect(await service.restoreGift('g1')).toBeInstanceOf(Error);
+    expect((await service.setGiftPurchased('g1', true)).error).toBeInstanceOf(Error);
+    expect((await service.updateProfile('p1', { notes: 'x' })).error).toBeInstanceOf(Error);
+    await expect(service.updateGift('g1', { title: 'x' })).rejects.toThrow('Modification refusée');
+  });
+
+  it('un compte sans profil voit seulement le prénom et la photo des profils libres', async () => {
+    rpcMock.mockResolvedValue({ data: [{ id: 'p1', name: 'Zoé', avatar_url: null }], error: null });
+    expect(await service.getUnclaimedProfiles()).toEqual([{ id: 'p1', name: 'Zoé', avatar_url: null }]);
+    expect(rpcMock).toHaveBeenCalledWith('get_unclaimed_profiles');
+    expect(fromMock).not.toHaveBeenCalled();
   });
 
   it('restoreProfile clears deleted_at', async () => {
@@ -149,7 +163,7 @@ describe('Supabase', () => {
   });
 
   it('deleteGift soft-deletes by setting deleted_at instead of removing the row', async () => {
-    const builder = queryBuilder({ data: null, error: null });
+    const builder = queryBuilder({ data: [{ id: 'g1' }], error: null });
     fromMock.mockReturnValue(builder);
 
     const error = await service.deleteGift('g1');

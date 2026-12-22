@@ -7,6 +7,7 @@ import { Supabase } from '../services/supabase';
 import { Gift } from '../models/gift/gift';
 import { ProfileGroup } from '../models/group/group';
 import { Auth } from '../services/auth';
+import { Toast } from '../services/toast';
 import { Session } from '@supabase/supabase-js';
 
 // jsdom n'implémente pas showModal()/close() sur <dialog>
@@ -90,8 +91,8 @@ describe('MemberListComponent', () => {
       setGiftImportant: vi.fn().mockResolvedValue({ data: [], error: null }),
       getDeletedGiftsByMember: vi.fn().mockResolvedValue([]),
       restoreGift: vi.fn().mockResolvedValue(null),
-      permanentlyDeleteGift: vi.fn().mockResolvedValue(null),
-      permanentlyDeleteGifts: vi.fn().mockResolvedValue(null),
+      permanentlyDeleteGift: vi.fn().mockResolvedValue({ error: null, kept: 0 }),
+      permanentlyDeleteGifts: vi.fn().mockResolvedValue({ error: null, kept: 0 }),
     };
 
     await TestBed.configureTestingModule({
@@ -614,10 +615,43 @@ describe('MemberListComponent', () => {
   it('garde la corbeille affichée si la suppression échoue', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    supabaseMock['permanentlyDeleteGifts'].mockResolvedValue(new Error('refusé'));
+    supabaseMock['permanentlyDeleteGifts'].mockResolvedValue({ error: new Error('refusé'), kept: 0 });
     component.deletedGifts.set([...gifts]);
     await component.emptyTrash();
     expect(component.deletedGifts().length).toBe(2);
+  });
+
+  it('explique pourquoi une idée payée reste dans la corbeille', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    supabaseMock['permanentlyDeleteGifts'].mockResolvedValue({ error: null, kept: 1 });
+    supabaseMock['getDeletedGiftsByMember'].mockResolvedValue([gifts[0]]);
+    component.deletedGifts.set([...gifts]);
+    await component.emptyTrash();
+    expect(component.deletedGifts()).toEqual([gifts[0]]);
+    expect(TestBed.inject(Toast).messages().at(-1)?.text).toMatch(/déjà acheté ou avec une cagnotte/);
+  });
+
+  it('une idée envoyée à la corbeille se rattrape depuis le message', async () => {
+    const toast = TestBed.inject(Toast);
+    await component.deleteGift(new Event('click'), 'g1');
+    const message = toast.messages().at(-1)!;
+    expect(message.action?.label).toBe('Annuler');
+    await toast.runAction(message.id);
+    expect(supabaseMock['restoreGift']).toHaveBeenCalledWith('g1');
+  });
+
+  it('en passant vite d’une liste à l’autre, l’ancienne ne remplace pas la nouvelle', async () => {
+    let finishFirst!: (value: Gift[]) => void;
+    supabaseMock['getGiftsByMember']
+      .mockImplementationOnce(() => new Promise<Gift[]>((resolve) => (finishFirst = resolve)))
+      .mockResolvedValueOnce([gifts[1]]);
+    supabaseMock['getGiftsByMember'].mockClear();
+    const first = component.loadMemberData();
+    await vi.waitFor(() => expect(supabaseMock['getGiftsByMember']).toHaveBeenCalled());
+    await component.loadMemberData();
+    finishFirst([gifts[0]]);
+    await first;
+    expect(component.gifts()).toEqual([gifts[1]]);
   });
 
   it('triggers the browser print dialog', () => {

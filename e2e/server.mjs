@@ -62,6 +62,12 @@ function rpc(name, args, user) {
       return isAdmin;
     case 'get_my_pending_claim':
       return [];
+    case 'get_unclaimed_profiles':
+      return db.profiles
+        .filter((p) => !p.user_id && !p.deleted_at)
+        .map(({ id, name, avatar_url }) => ({ id, name, avatar_url }));
+    case 'purge_trash':
+      return [{ removed: args.p_gift_ids.length, kept: 0 }];
     case 'get_pending_claims':
       return isAdmin ? db.claims : [];
     case 'get_gift_statuses':
@@ -159,6 +165,10 @@ function supabase(req, url, body) {
   if (req.method === 'DELETE' && url.searchParams.has('select')) {
     const ids = url.searchParams.get('id').replace(/^in\.\(|\)$/g, '').split(',');
     return [200, ids.map((id) => ({ id }))];
+  }
+  // Modification qui demande les lignes touchées : celle visée par id=eq.x
+  if (req.method === 'PATCH' && url.searchParams.has('select')) {
+    return [200, [{ id: (url.searchParams.get('id') ?? '').replace(/^eq\./, '') }]];
   }
   if (req.method !== 'GET') return [req.method === 'POST' ? 201 : 204, null];
 
