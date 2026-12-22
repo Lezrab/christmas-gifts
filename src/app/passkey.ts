@@ -1,3 +1,5 @@
+import { signal } from '@angular/core';
+
 // Une passkey ne marche que sur le domaine où elle a été créée. Ce domaine doit être le même que
 // « Relying Party ID » dans Supabase (Authentication > Passkeys). Le changer rend inutilisables
 // les passkeys existantes : chacun devra en recréer une.
@@ -11,7 +13,7 @@ export function passkeyAvailable(hostname = location.hostname): boolean {
 // Un navigateur ne dit pas si une passkey existe : on retient qu'elle a servi sur cet appareil
 const DEVICE_KEY = 'passkey';
 
-export function deviceHasPasskey(): boolean {
+function readDevice(): boolean {
   try {
     return localStorage.getItem(DEVICE_KEY) === '1';
   } catch {
@@ -19,7 +21,15 @@ export function deviceHasPasskey(): boolean {
   }
 }
 
+// Signal partagé : le bandeau d'accueil disparaît dès qu'une passkey est créée, d'où qu'elle vienne
+export const passkeyOnDevice = signal(readDevice());
+
+export function deviceHasPasskey(): boolean {
+  return passkeyOnDevice();
+}
+
 export function rememberPasskey(known: boolean) {
+  passkeyOnDevice.set(known);
   try {
     if (known) localStorage.setItem(DEVICE_KEY, '1');
     else localStorage.removeItem(DEVICE_KEY);

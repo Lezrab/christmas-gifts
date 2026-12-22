@@ -143,6 +143,21 @@
   </section>
 }
 
+<!-- Après l'installation (un bandeau à la fois) : proposer Face ID ou l'empreinte -->
+@if (isHome() && !installSvc.showBanner() && passkeyOffer.show()) {
+  <section class="install-banner" aria-label="Se connecter plus vite">
+    <span class="banner-icon" aria-hidden="true">👆</span>
+    <p>
+      <strong>Connecte-toi plus vite</strong>
+      La prochaine fois, avec Face ID, ton empreinte ou le code de cet appareil.
+    </p>
+    <div class="install-actions">
+      <button type="button" class="btn-save" [disabled]="passkeyOffer.saving()" (click)="passkeyOffer.accept()">Activer</button>
+      <button type="button" class="btn-cancel" [disabled]="passkeyOffer.saving()" (click)="passkeyOffer.dismiss()">Plus tard</button>
+    </div>
+  </section>
+}
+
 <div #toasts class="toast-container" popover="manual" role="status" aria-live="polite">
   @for (toast of toastSvc.messages(); track toast.id) {
     <div class="toast" [class.error]="toast.type === 'error'" (click)="toastSvc.dismiss(toast.id)">

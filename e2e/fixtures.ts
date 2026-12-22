@@ -9,12 +9,15 @@ const DEFAULT_DATE = '2026-12-10T12:00:00+01:00';
 interface Fixtures {
   errors: string[];
   installBanner: boolean;
+  passkeyOffer: boolean;
   openAs: (role: Role, path: string, date?: string) => Promise<void>;
 }
 
 export const test = base.extend<Fixtures>({
   // Bandeau « Installe l'application » : déjà refusé, sauf dans installation.spec.ts
   installBanner: [false, { option: true }],
+  // Bandeau « Connecte-toi plus vite » : déjà refusé, sauf dans les tests qui le demandent
+  passkeyOffer: [false, { option: true }],
 
   // Toute erreur JavaScript ou requête refusée par le faux serveur fait échouer le test
   errors: [
@@ -49,7 +52,7 @@ export const test = base.extend<Fixtures>({
     { auto: true },
   ],
 
-  openAs: async ({ page, installBanner }, use) => {
+  openAs: async ({ page, installBanner, passkeyOffer }, use) => {
     await use(async (role, path, date = DEFAULT_DATE) => {
       await page.clock.setFixedTime(new Date(date));
       const stored = [
@@ -58,6 +61,7 @@ export const test = base.extend<Fixtures>({
       ];
       await page.addInitScript(([key, value]) => localStorage.setItem(key, value), stored);
       if (!installBanner) await page.addInitScript(() => localStorage.setItem('installDismissed', '1'));
+      if (!passkeyOffer) await page.addInitScript(() => localStorage.setItem('passkeyOfferDismissed', '1'));
       await page.goto(path);
       await settled(page);
     });

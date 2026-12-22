@@ -74,6 +74,37 @@ test('passkey : aucun bouton sur un appareil qui n’en a pas utilisé', async (
   await expect(page.getByLabel('Email')).toHaveAttribute('autocomplete', /webauthn$/);
 });
 
+test.describe('Bandeau passkey', () => {
+  test.use({ passkeyOffer: true });
+  const banner = (page: Page) => page.getByRole('region', { name: 'Se connecter plus vite' });
+
+  test('proposé après la connexion, accepté une fois pour toutes', async ({ page, context, openAs }, { project }) => {
+    test.skip(project.name !== 'chrome', 'Lecteur d’empreinte simulé : Chrome seulement');
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('WebAuthn.enable');
+    await cdp.send('WebAuthn.addVirtualAuthenticator', {
+      options: { protocol: 'ctap2', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true },
+    });
+    await openAs('membre', '/');
+    await banner(page).getByRole('button', { name: 'Activer' }).click();
+    await expect(page.getByText('C’est prêt')).toBeVisible();
+    await expect(banner(page)).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole('link', { name: 'Hugo' })).toBeVisible();
+    await expect(banner(page)).toHaveCount(0);
+  });
+
+  test('« Plus tard » est retenu', async ({ page, openAs }, { project }) => {
+    test.skip(project.name !== 'chrome', 'Lecteur d’empreinte simulé : Chrome seulement');
+    await openAs('membre', '/');
+    await banner(page).getByRole('button', { name: 'Plus tard' }).click();
+    await expect(banner(page)).toHaveCount(0);
+    await page.reload();
+    await expect(page.getByRole('link', { name: 'Hugo' })).toBeVisible();
+    await expect(banner(page)).toHaveCount(0);
+  });
+});
+
 test('passkey : on peut la retirer', async ({ page, openAs }) => {
   await openAs('membre', '/account');
   const section = page.locator('section', { has: page.getByRole('heading', { name: 'Passkeys' }) });

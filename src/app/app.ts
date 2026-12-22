@@ -17,6 +17,7 @@ import { Auth } from './services/auth';
 import { ThemeService } from './services/theme';
 import { ModeService } from './services/mode';
 import { InstallService } from './services/install';
+import { PasskeyOfferService } from './services/passkey-offer';
 import { Theme } from './theme';
 
 interface Particle {
@@ -72,6 +73,7 @@ export class App {
   protected readonly theme = this.themeSvc.theme;
   protected readonly dark = inject(ModeService).dark;
   protected readonly installSvc = inject(InstallService);
+  protected readonly passkeyOffer = inject(PasskeyOfferService);
 
   constructor() {
     this.themeSvc.load();
