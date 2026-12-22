@@ -79,9 +79,9 @@
                   <button
                     type="button"
                     class="btn-cancel preview-btn"
-                    [attr.aria-label]="'Voir le site comme ' + member.name"
+                    [attr.aria-label]="'Voir comme ' + member.name"
                     (click)="previewAs(member)">
-                    👁️ Voir comme
+                    <span aria-hidden="true">👁️</span> Voir comme
                   </button>
                 }
               }

@@ -306,9 +306,9 @@ describe('Landing', () => {
       expect(buttons()).toEqual([]);
       logInAs('2', { admin: true }); // Alice est dans deux groupes, Chloé dans aucun
       expect(buttons()).toEqual([
-        'Voir le site comme Alice',
-        'Voir le site comme Alice',
-        'Voir le site comme Chloé',
+        'Voir comme Alice',
+        'Voir comme Alice',
+        'Voir comme Chloé',
       ]);
     });
 

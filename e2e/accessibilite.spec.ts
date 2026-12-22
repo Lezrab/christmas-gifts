@@ -73,6 +73,30 @@ test('compte admin', async ({ page, openAs }) => {
   await check(page);
 });
 
+test('« Voir comme » un autre profil, en lecture seule', async ({ page, openAs }) => {
+  await openAs('admin', '/');
+  await page.getByRole('button', { name: 'Voir comme Lucie' }).first().click();
+  const leave = page.getByRole('button', { name: 'Quitter la vue de Lucie' });
+  await expect(leave).toBeVisible();
+  await expect(leave.locator('.name-avatar')).toBeVisible();
+  await settled(page);
+  await expect(page.getByRole('button', { name: /^Voir comme/ })).toHaveCount(0);
+  await check(page);
+
+  await page.goto('/list/p-hugo'); // Gardé en changeant de page
+  await settled(page);
+  await expect(page.getByRole('button', { name: 'Ajouter une idée' })).toHaveCount(0);
+  await check(page);
+  await page.getByRole('button', { name: 'Casque de vélo' }).click();
+  await expect(page.getByText('Je l’ai vu en promo !')).toBeVisible();
+  await expect(page.getByLabel('Écrire un commentaire')).toHaveCount(0);
+  await check(page);
+  await page.getByRole('button', { name: 'Fermer' }).click();
+
+  await leave.click();
+  await expect(page.getByRole('button', { name: 'Voir comme Lucie' }).first()).toBeVisible();
+});
+
 test('connexion', async ({ page }) => {
   await page.goto('/login');
   await settled(page);

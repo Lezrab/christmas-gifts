@@ -566,6 +566,22 @@ textarea {
   text-overflow: ellipsis;
 }
 
+/* Avatar à côté du prénom (barre et menu) */
+.name-avatar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  color: white;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
 .menu-button {
   gap: 6px;
 }

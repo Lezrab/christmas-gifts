@@ -81,6 +81,15 @@
   </div>
 }
 
+<!-- Petit avatar à côté d'un prénom : la photo du profil, sinon son initiale colorée (comme sur l'accueil) -->
+<ng-template #avatar let-profile>
+  @if (profile.avatar_url) {
+    <img class="name-avatar" [src]="profile.avatar_url" alt="" width="24" height="24">
+  } @else {
+    <span class="name-avatar" aria-hidden="true" [style.background-color]="avatarColor(profile.id)">{{ profile.name.charAt(0) }}</span>
+  }
+</ng-template>
+
 @if (auth.isLoggedIn()) {
   <!-- Barre fixée en haut : la maison à gauche, le reste dans le menu, accessible même en bas de page -->
   <nav class="user-bar" aria-label="Compte">
@@ -95,6 +104,7 @@
         title="Lecture seule : revenir à la vue admin"
         (click)="stopPreview()">
         <span aria-hidden="true">👁️</span>
+        <ng-container [ngTemplateOutlet]="avatar" [ngTemplateOutletContext]="{ $implicit: previewed }" />
         <span class="bar-preview-name">Vue de {{ previewed.name }}</span>
         <span aria-hidden="true">×</span>
       </button>
@@ -122,7 +132,7 @@
     (click)="closeMenu($event)">
     @if (auth.myProfile(); as profile) {
       <a role="menuitem" [routerLink]="['/list', profile.id]" class="menu-item menu-name">
-        <span aria-hidden="true">👤</span>Ma liste · {{ auth.displayName() }}
+        <ng-container [ngTemplateOutlet]="avatar" [ngTemplateOutletContext]="{ $implicit: profile }" />Ma liste · {{ auth.displayName() }}
       </a>
     } @else {
       <span class="menu-item menu-name static"><span aria-hidden="true">👤</span>{{ auth.displayName() }}</span>

@@ -9,6 +9,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map } from 'rxjs';
@@ -21,6 +22,7 @@ import { InstallService } from './services/install';
 import { PasskeyOfferService } from './services/passkey-offer';
 import { UNLOCK } from './passkey';
 import { UnlockIconComponent } from './unlock-icon/unlock-icon';
+import { avatarColor } from './avatar-color';
 import { Theme } from './theme';
 
 interface Particle {
@@ -53,7 +55,7 @@ const SCENE_THEMES: Theme[] = ['christmas', 'spring', 'summer'];
 
 @Component({
   selector: 'app-root',
-  imports: [RouterOutlet, RouterLink, UnlockIconComponent],
+  imports: [NgTemplateOutlet, RouterOutlet, RouterLink, UnlockIconComponent],
   templateUrl: './app.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './app.css',
@@ -90,6 +92,7 @@ export class App {
   protected readonly installSvc = inject(InstallService);
   protected readonly passkeyOffer = inject(PasskeyOfferService);
   protected readonly unlock = UNLOCK;
+  protected readonly avatarColor = avatarColor;
 
   constructor() {
     this.confirmSvc.hostReady = true;
