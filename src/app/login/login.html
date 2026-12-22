@@ -57,7 +57,7 @@
         <button class="btn-save" type="submit" [disabled]="isLoading() || !email || captchaMissing()">
           {{ isLoading() ? '...' : captchaMissing() ? 'Vérification anti-robot…' : 'Recevoir un code' }}
         </button>
-        <p class="account-hint">Première visite ou déjà un compte : c'est pareil, et sans mot de passe.</p>
+        <p class="account-hint">Demande d'accès via un code reçu par email.</p>
         @if (email) {
           <button class="btn-link" type="button" (click)="showCodeStep()">J'ai déjà un code</button>
         }
