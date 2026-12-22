@@ -409,8 +409,19 @@ export class MemberListComponent implements OnInit {
     this.giftModal.nativeElement.showModal();
   }
 
+  // Achats de l'idée en cours de modification dont on peut changer la date de remise
+  // (jamais sur sa propre liste : les achats n'y sont pas chargés)
+  editableLots(): GiftPurchaseLot[] {
+    if (!this.newGift.id || !this.showStatus()) return [];
+    return this.lotsFor(this.newGift.id).filter((l) => l.can_change);
+  }
+
+  // Dates de remise saisies dans la fenêtre « Modifier », par achat ; enregistrées avec « Modifier »
+  revealEdits: Record<string, string> = {};
+
   openGiftUpdateModal(gift: Gift) {
     this.newGift = { ...gift };
+    this.revealEdits = {};
     // Lien déjà enregistré : pas de nouvel aperçu tant qu'on ne le change pas
     this.lastPreviewedUrl = gift.url?.trim() ?? '';
     this.giftError.set('');
@@ -601,11 +612,25 @@ export class MemberListComponent implements OnInit {
       }
     }
 
+    const revealChanges = this.editableLots().filter((l) => {
+      const draft = this.revealEdits[l.id];
+      return draft && draft !== l.reveal_on;
+    });
+    if (revealChanges.some((l) => this.revealEdits[l.id] < this.today)) {
+      this.giftError.set('Choisis une date de remise à partir d’aujourd’hui.');
+      return;
+    }
+
     this.isSavingGift.set(true);
     try {
       if (this.newGift.id) {
         // MODIFICATION
         await this.supabaseSvc.updateGift(this.newGift.id, giftData);
+        // Date de remise de ses achats, changée dans la fenêtre
+        for (const l of revealChanges) {
+          await this.supabaseSvc.setPurchaseRevealOn(l.id, this.revealEdits[l.id]);
+        }
+        if (revealChanges.length) await this.loadLots();
       } else {
         // AJOUT
         await this.supabaseSvc.addGift({ ...giftData, member_id: this.memberId });
@@ -980,6 +1005,23 @@ export class MemberListComponent implements OnInit {
 
   lotsFor(giftId: string | undefined): GiftPurchaseLot[] {
     return this.lots().filter((l) => l.gift_id === giftId);
+  }
+
+  // Jours où les achats d'une idée seront (ou ont été) offerts, pour la carte : « 25 déc. · 30 déc. »
+  // Vide sur sa propre liste : les achats n'y sont pas chargés
+  revealDatesLabel(gift: Gift): string {
+    const days = [...new Set(this.lotsFor(gift.id).map((l) => l.reveal_on).filter(Boolean))].sort();
+    const thisYear = this.today.slice(0, 4);
+    return days
+      .map((day) =>
+        new Intl.DateTimeFormat('fr-FR', {
+          day: 'numeric',
+          month: 'short',
+          year: day.startsWith(thisYear) ? undefined : 'numeric',
+          timeZone: 'UTC',
+        }).format(new Date(`${day}T00:00:00Z`)),
+      )
+      .join(' · ');
   }
 
   boughtUnits(gift: Gift): number {

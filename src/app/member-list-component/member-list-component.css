@@ -790,6 +790,13 @@ span.favorite-toggle {
   color: var(--color-on);
 }
 
+/* Badge date de remise (cadeau acheté) */
+.reveal-badge {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line);
+}
+
 .filter-container {
   width: 100%;
   display: flex;
@@ -1301,7 +1308,8 @@ span.favorite-toggle {
 }
 
 @media print {
-  .contribution-badge {
+  .contribution-badge,
+  .reveal-badge {
     display: none !important;
   }
 }

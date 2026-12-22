@@ -718,6 +718,7 @@ test('idée en plusieurs exemplaires : chacun en achète quelques-uns, avec sa d
   const card = page.locator('.gift-card', { hasText: 'très long titre' });
   const button = card.getByRole('button', { name: '1 sur 2 achetés' });
   await expect(button).toBeVisible();
+  await expect(card.locator('.reveal-badge')).toHaveText(/Offert le 30 déc\./); // Visible dès la carte
 
   // La carte ouvre les détails : on choisit combien
   await button.click();
@@ -740,11 +741,34 @@ test('idée en plusieurs exemplaires : chacun en achète quelques-uns, avec sa d
   await expect(page.locator('.toast')).toContainText('1 exemplaire acheté');
 });
 
+test('la carte et la fenêtre « Modifier » montrent le jour où c’est offert', async ({ page, openAs }) => {
+  await openAs('membre', '/list/p-hugo');
+  const card = page.locator('.gift-card', { hasText: 'Tasse' });
+  await expect(card.locator('.reveal-badge')).toHaveText(/Offert le 25 déc\./);
+
+  await card.getByRole('button', { name: 'Modifier le cadeau' }).click();
+  const dialog = page.locator('dialog[open]');
+  const date = dialog.getByLabel(/Offert le/);
+  await expect(date).toHaveValue('2026-12-25');
+  await date.fill('2026-12-30');
+  await date.dispatchEvent('change');
+
+  const saved = page.waitForRequest(/rpc\/set_purchase_reveal_on/);
+  await dialog.getByRole('button', { name: 'Modifier', exact: true }).click();
+  expect((await saved).postDataJSON()).toEqual({ p_id: 'l-tasse', p_reveal_on: '2026-12-30' });
+});
+
 test('sur sa propre liste, aucune date de remise (même pour un cadeau acheté)', async ({ page, openAs }) => {
   await openAs('membre', '/list/p-lucie');
+  const plaid = page.locator('.gift-card', { hasText: 'Plaid' });
+  await expect(plaid.locator('.reveal-badge')).toHaveCount(0);
   await page.getByRole('button', { name: 'Plaid' }).click();
   await expect(page.locator('dialog[open]')).toBeVisible();
   await expect(page.locator('dialog[open]').getByText(/offert le|Achats/i)).toHaveCount(0);
+  await page.locator('dialog[open]').getByRole('button', { name: 'Fermer' }).click();
+
+  await plaid.getByRole('button', { name: 'Modifier le cadeau' }).click();
+  await expect(page.locator('dialog[open]').getByLabel(/Offert le/)).toHaveCount(0);
 });
 
 test('mes achats : choisir le jour où le cadeau est offert (révélé ce jour-là)', async ({ page, openAs }) => {

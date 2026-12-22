@@ -451,6 +451,33 @@ describe('MemberListComponent', () => {
       ...over,
     });
 
+    it('la fenêtre « Modifier » change aussi la date de remise de ses achats', async () => {
+      vi.spyOn(component, 'showStatus').mockReturnValue(true);
+      component.lots.set([lot({ can_change: true }), lot({ id: 'autre', can_change: false })]);
+      component.openGiftUpdateModal(gifts[0]);
+      expect(component.editableLots().map((l) => l.id)).toEqual(['lot1']); // Seulement ceux qu'on peut changer
+
+      component.revealEdits['lot1'] = day(9);
+      await component.saveGift();
+      expect(supabaseMock['setPurchaseRevealOn']).toHaveBeenCalledWith('lot1', day(9));
+
+      // Date passée : rien n'est enregistré
+      supabaseMock['updateGift'].mockClear();
+      component.lots.set([lot({ can_change: true })]);
+      component.openGiftUpdateModal(gifts[0]);
+      component.revealEdits['lot1'] = '2000-01-01';
+      await component.saveGift();
+      expect(supabaseMock['updateGift']).not.toHaveBeenCalled();
+      expect(component.giftError()).toMatch(/date de remise/);
+    });
+
+    it('pas de date dans la fenêtre « Modifier » sur sa propre liste', () => {
+      vi.spyOn(component, 'showStatus').mockReturnValue(false);
+      component.lots.set([lot({ can_change: true })]);
+      component.openGiftUpdateModal(gifts[0]);
+      expect(component.editableLots()).toEqual([]);
+    });
+
     it('enregistre le jour où un achat est offert, puis relit les achats', async () => {
       supabaseMock['getGiftPurchases'].mockResolvedValue([lot({ reveal_chosen: true })]);
       await component.changeRevealOn(lot(), day(5));
@@ -477,6 +504,18 @@ describe('MemberListComponent', () => {
     const lot = (over: object = {}) => ({
       id: 'lot1', gift_id: 'g1', buyer_name: 'Zoé', units: 2, reveal_on: '2026-12-25',
       reveal_chosen: false, is_mine: false, can_change: false, ...over,
+    });
+
+    it('la carte montre le jour où chaque achat est offert (sans l’année en cours)', () => {
+      const year = component.today.slice(0, 4);
+      component.lots.set([
+        lot({ reveal_on: `${year}-12-30` }),
+        lot({ id: 'lot2', reveal_on: '2099-03-02' }),
+        lot({ id: 'lot3', reveal_on: `${year}-12-30` }), // Même jour : une seule fois
+      ]);
+      expect(component.revealDatesLabel(verres)).toBe('30 déc. · 2 mars 2099');
+      component.lots.set([]);
+      expect(component.revealDatesLabel(verres)).toBe('');
     });
 
     it('compte les exemplaires pris et ceux qui restent', () => {

@@ -226,7 +226,7 @@
         [class.important]="gift.is_important"
         [class.purchased]="gift.is_purchased">
 
-        @if (gift.proposed_by || (showStatus() && contributionsFor(gift.id).length)) {
+        @if (gift.proposed_by || (showStatus() && (contributionsFor(gift.id).length || revealDatesLabel(gift)))) {
           <div class="badges-wrapper">
             @if (gift.proposed_by) {
               <div class="badge proposed-badge" [title]="'Idée proposée par ' + gift.proposed_by + ' (invisible pour ' + memberName() + ')'">
@@ -239,6 +239,12 @@
                 @if (potGoal(gift); as goal) {
                   · {{ contributionTotal(gift.id) }} / {{ euros(goal) }}
                 }
+              </div>
+            }
+            @if (showStatus() && revealDatesLabel(gift); as days) {
+              <!-- Jour où c'est offert (jamais sur sa propre liste) -->
+              <div class="badge reveal-badge" [title]="memberName() + ' le découvre dans sa liste ce jour-là'">
+                <span>🎁</span> Offert le {{ days }}
               </div>
             }
           </div>
@@ -467,6 +473,25 @@
         <input id="gift-quantity" type="number" min="1" max="99" step="1" [(ngModel)]="newGift.quantity">
       </div>
     </div>
+
+    <!-- Date de remise de ses achats : seulement une idée achetée, jamais sur sa propre liste -->
+    @for (lot of editableLots(); track lot.id) {
+      <div class="form-group">
+        <label [for]="'gift-reveal-' + lot.id">
+          🎁 Offert le
+          @if (editableLots().length > 1) {
+            ({{ lot.is_mine ? 'ton achat' : 'achat de ' + lot.buyer_name }}, ×{{ lot.units }})
+          }
+        </label>
+        <input
+          [id]="'gift-reveal-' + lot.id"
+          type="date"
+          [min]="today"
+          [value]="revealEdits[lot.id] || lot.reveal_on"
+          (change)="revealEdits[lot.id] = $any($event.target).value">
+        <small class="form-hint">{{ memberName() }} le découvrira dans sa liste ce jour-là.</small>
+      </div>
+    }
 
     @if (!newGift.id && !isOwnList() && memberHasAccount()) {
       <p class="form-hint">
