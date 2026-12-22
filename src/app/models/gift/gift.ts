@@ -35,13 +35,23 @@ export interface ReceivedGift {
 
 // Participation à un cadeau (cagnotte), invisible pour le titulaire de la liste
 export interface GiftContribution {
+  id: string;
   gift_id: string;
   contributor_name: string;
   amount: number | null;
   created_at: string;
   is_mine: boolean;
-  user_id?: string;
-  is_reimbursed?: boolean | null; // Connu seulement de l'intéressé et de qui avance l'argent
+  user_id?: string | null; // Vide : quelqu'un sans compte, ajouté par un autre
+  is_reimbursed?: boolean | null;
+}
+
+// Participation ajoutée ou modifiée pour quelqu'un d'autre
+export interface ContributionInput {
+  id?: string; // Absent : nouvelle participation
+  profileId?: string | null; // Un membre (son compte est relié), sinon name
+  name?: string;
+  amount: number | null;
+  reimbursed: boolean;
 }
 
 // Personne qui avance l'argent d'un cadeau à plusieurs

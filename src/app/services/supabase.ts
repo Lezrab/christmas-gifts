@@ -1,7 +1,14 @@
 import { inject, Injectable, InjectionToken } from '@angular/core';
 import { createSiteClient, SiteClient } from './supabase-client';
 import { environment } from '../../environments/environment';
-import { Gift, GiftAdvance, GiftContribution, GiftEvent, ReceivedGift } from '../models/gift/gift';
+import {
+  ContributionInput,
+  Gift,
+  GiftAdvance,
+  GiftContribution,
+  GiftEvent,
+  ReceivedGift,
+} from '../models/gift/gift';
 import { Purchase } from '../models/purchase/purchase';
 import { GiftComment } from '../models/gift-comment/gift-comment';
 import { Member, MemberSizes } from '../models/member/member';
@@ -531,13 +538,30 @@ export class Supabase {
     if (error) throw error;
   }
 
-  // Réservé à la personne qui avance l'argent (vérifié côté base)
-  async setReimbursed(giftId: string, userId: string, reimbursed: boolean) {
+  // Tout le groupe, sauf le titulaire de la liste (vérifié côté base)
+  async setReimbursed(contributionId: string, reimbursed: boolean) {
     const { error } = await this.supabase.rpc('set_reimbursed', {
-      p_gift_id: giftId,
-      p_user_id: userId,
+      p_id: contributionId,
       p_reimbursed: reimbursed,
     });
+    if (error) throw error;
+  }
+
+  // Ajoute ou modifie la participation de quelqu'un d'autre (membre, ou prénom sans compte)
+  async saveContribution(giftId: string, input: ContributionInput) {
+    const { error } = await this.supabase.rpc('save_contribution', {
+      p_gift_id: giftId,
+      p_id: input.id ?? null,
+      p_profile_id: input.profileId ?? null,
+      p_name: input.name ?? null,
+      p_amount: input.amount,
+      p_reimbursed: input.reimbursed,
+    });
+    if (error) throw error;
+  }
+
+  async removeContribution(contributionId: string) {
+    const { error } = await this.supabase.rpc('remove_contribution', { p_id: contributionId });
     if (error) throw error;
   }
 
@@ -546,6 +570,16 @@ export class Supabase {
     const { data, error } = await this.supabase.rpc('get_my_purchases');
     if (error) throw error;
     return data || [];
+  }
+
+  // Jour où un cadeau acheté est offert, donc révélé à son destinataire (null : prochain Noël ou
+  // anniversaire). Réservé à qui l'a acheté, y participe ou avance l'argent (vérifié côté base).
+  async setGiftRevealOn(giftId: string, date: string | null) {
+    const { error } = await this.supabase.rpc('set_gift_reveal_on', {
+      p_gift_id: giftId,
+      p_reveal_on: date,
+    });
+    if (error) throw error;
   }
 
   // --- Thème du site, commun à tout le monde (null : rien de choisi) ---

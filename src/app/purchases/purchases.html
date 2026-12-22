@@ -62,6 +62,32 @@
                 @if (iOwe(p); as due) {
                   <small class="due">À rembourser à {{ p.advancer_name }} : {{ euros(due) }}</small>
                 }
+                @if (p.is_purchased && p.reveal_on && p.reveal_on < today) {
+                  <small>🎁 Révélé à {{ p.member_name }} le {{ longDate(p.reveal_on) }}.</small>
+                } @else if (p.is_purchased && p.reveal_on) {
+                  <!-- Jour où le cadeau apparaît dans la liste de son destinataire -->
+                  <div class="reveal">
+                    <label [for]="'reveal-' + p.gift_id">
+                      🎁 Offert le
+                      @if (!p.reveal_chosen) {
+                        <span class="reveal-default">({{ occasionName(p) }})</span>
+                      }
+                    </label>
+                    <input
+                      type="date"
+                      [id]="'reveal-' + p.gift_id"
+                      [value]="p.reveal_on"
+                      [min]="today"
+                      [disabled]="savingReveal() === p.gift_id"
+                      (change)="changeRevealOn(p, $any($event.target).value)">
+                    @if (p.reveal_chosen) {
+                      <button type="button" class="btn-link" (click)="changeRevealOn(p, null)">
+                        Date habituelle
+                      </button>
+                    }
+                  </div>
+                  <small class="reveal-hint">{{ p.member_name }} le découvrira dans sa liste ce jour-là.</small>
+                }
               </div>
               <div class="purchase-cost">
                 @if (myCost(p); as cost) {

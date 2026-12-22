@@ -92,6 +92,8 @@ function rpc(name, args, user) {
             .map((c) => ({ ...c, is_mine: c.contributor_name === me?.name, is_reimbursed: false }));
     case 'get_advances':
       return hidden ? [] : db.advances.filter((a) => giftIds.has(a.gift_id)).map((a) => ({ ...a, is_mine: a.advancer_name === me?.name }));
+    case 'set_gift_reveal_on':
+      return null;
     case 'get_my_purchases':
       return user ? db.purchases : [];
     case 'get_received_gifts':
@@ -116,6 +118,8 @@ function rpc(name, args, user) {
     case 'set_site_theme':
     case 'set_advance':
     case 'set_reimbursed':
+    case 'save_contribution':
+    case 'remove_contribution':
     case 'reorder_gifts':
       return null;
     default:

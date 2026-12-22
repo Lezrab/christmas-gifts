@@ -16,6 +16,8 @@ export interface Purchase {
   is_advancer: boolean;
   advancer_name: string | null;
   is_removed?: boolean; // Retiré de sa liste par son titulaire (l'argent reste engagé)
+  reveal_on?: string | null; // Jour où le cadeau est révélé à son destinataire (acheté seulement)
+  reveal_chosen?: boolean; // Date de remise choisie (sinon : prochain Noël ou anniversaire)
 }
 
 // Ce que le cadeau me coûte vraiment, une fois tout le monde remboursé (null = inconnu).

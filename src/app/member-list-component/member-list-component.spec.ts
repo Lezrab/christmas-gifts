@@ -83,6 +83,9 @@ describe('MemberListComponent', () => {
       getAdvances: vi.fn().mockResolvedValue([]),
       setAdvance: vi.fn().mockResolvedValue(undefined),
       setReimbursed: vi.fn().mockResolvedValue(undefined),
+      saveContribution: vi.fn().mockResolvedValue(undefined),
+      removeContribution: vi.fn().mockResolvedValue(undefined),
+      getProfiles: vi.fn().mockResolvedValue([]),
       getMySubscriptions: vi.fn().mockResolvedValue([]),
       setSubscriptions: vi.fn().mockResolvedValue(undefined),
       contributeToGift: vi.fn().mockResolvedValue(undefined),
@@ -281,6 +284,7 @@ describe('MemberListComponent', () => {
 
   describe('participations', () => {
     const contribution = (over: object = {}) => ({
+      id: 'c-bob',
       gift_id: 'g1',
       contributor_name: 'Bob',
       amount: 20,
@@ -330,6 +334,7 @@ describe('MemberListComponent', () => {
 
   describe('cagnotte', () => {
     const contribution = (over: object = {}) => ({
+      id: 'c-zoe',
       gift_id: 'g1',
       contributor_name: 'Zoé',
       amount: 45,
@@ -361,13 +366,69 @@ describe('MemberListComponent', () => {
     it('note un remboursement, et remet la case en place si la base refuse', async () => {
       const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: true });
       await component.setReimbursed(contribution(), box);
-      expect(supabaseMock['setReimbursed']).toHaveBeenCalledWith('g1', 'u-zoe', true);
+      expect(supabaseMock['setReimbursed']).toHaveBeenCalledWith('c-zoe', true);
       expect(box.checked).toBe(true);
 
       vi.spyOn(console, 'error').mockImplementation(() => {});
       supabaseMock['setReimbursed'].mockRejectedValue(new Error('refusé'));
       await component.setReimbursed(contribution(), box);
       expect(box.checked).toBe(false);
+    });
+
+    it("pas de case « Remboursé » pour qui avance l'argent : c'est lui qu'on rembourse", () => {
+      component.advances.set([{ gift_id: 'g1', advancer_name: 'Zoé', is_mine: false }]);
+      expect(component.canBeReimbursed(gifts[0], contribution())).toBe(false);
+      expect(component.canBeReimbursed(gifts[0], contribution({ contributor_name: 'Léo' }))).toBe(true);
+    });
+
+    it('ajoute un membre du groupe (compte relié) ou quelqu’un sans compte', async () => {
+      supabaseMock['getProfiles'].mockResolvedValue([
+        { id: 'p-leo', name: 'Léo' },
+        { id: 'p-dehors', name: 'Inconnu' }, // Pas dans les groupes de la liste
+        { id: component.memberId, name: 'Titulaire' },
+      ]);
+      supabaseMock['getMemberships'].mockResolvedValue([
+        { profile_id: 'p-leo', group_id: 'fam' }, // Groupe de la liste
+        { profile_id: 'p-dehors', group_id: 'autre-groupe' },
+      ]);
+      await component.openPotEditor(gifts[0]);
+      expect(component.potPeople()).toEqual([{ id: 'p-leo', name: 'Léo' }]);
+
+      Object.assign(component.potEditor()!, { name: 'léo ', amount: 25, reimbursed: true });
+      await component.savePotEditor();
+      expect(supabaseMock['saveContribution']).toHaveBeenCalledWith('g1', {
+        id: undefined, profileId: 'p-leo', name: 'léo', amount: 25, reimbursed: true,
+      });
+      expect(component.potEditor()).toBeNull();
+
+      await component.openPotEditor(gifts[0]);
+      Object.assign(component.potEditor()!, { name: 'Mamie', amount: '' });
+      await component.savePotEditor();
+      expect(supabaseMock['saveContribution']).toHaveBeenLastCalledWith('g1', {
+        id: undefined, profileId: null, name: 'Mamie', amount: null, reimbursed: false,
+      });
+    });
+
+    it('modifie ou retire la participation de quelqu’un d’autre', async () => {
+      await component.openPotEditor(gifts[0], contribution({ is_reimbursed: true }));
+      expect(component.potEditor()).toEqual({ giftId: 'g1', id: 'c-zoe', name: 'Zoé', amount: 45, reimbursed: true });
+      component.potEditor()!.amount = 50;
+      await component.savePotEditor();
+      expect(supabaseMock['saveContribution']).toHaveBeenCalledWith('g1', {
+        id: 'c-zoe', profileId: null, name: undefined, amount: 50, reimbursed: true,
+      });
+
+      await component.removeContribution(contribution());
+      expect(supabaseMock['removeContribution']).toHaveBeenCalledWith('c-zoe');
+    });
+
+    it('refuse un ajout sans prénom ou avec un montant invalide', async () => {
+      await component.openPotEditor(gifts[0]);
+      await component.savePotEditor();
+      Object.assign(component.potEditor()!, { name: 'Mamie', amount: -3 });
+      await component.savePotEditor();
+      expect(supabaseMock['saveContribution']).not.toHaveBeenCalled();
+      expect(component.potEditor()).not.toBeNull();
     });
   });
 

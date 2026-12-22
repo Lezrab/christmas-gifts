@@ -58,6 +58,44 @@ export class PurchasesComponent implements OnInit {
   protected readonly owedToMe = owedToMe;
   protected readonly euros = euros;
 
+  // Aujourd'hui en heure de Paris, au format des champs date (AAAA-MM-JJ), comme la base
+  readonly today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
+  savingReveal = signal<string | null>(null);
+
+  // Date habituelle : Noël, sinon l'anniversaire du destinataire
+  occasionName(p: Purchase): string {
+    return p.reveal_on?.endsWith('-12-25') ? 'Noël' : 'son anniversaire';
+  }
+
+  longDate(date: string): string {
+    return new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }).format(
+      new Date(`${date}T12:00:00`),
+    );
+  }
+
+  // Jour où le cadeau est offert (null : date habituelle) ; la base recalcule la date affichée
+  async changeRevealOn(p: Purchase, date: string | null) {
+    if (date === '' || (date && date < this.today)) {
+      this.toastSvc.show('Choisis une date à partir d’aujourd’hui', 'error');
+      this.purchases.update((list) => [...list]); // Remet la date enregistrée dans le champ
+      return;
+    }
+    this.savingReveal.set(p.gift_id);
+    try {
+      await this.supabaseSvc.setGiftRevealOn(p.gift_id, date);
+      this.purchases.set(await this.supabaseSvc.getMyPurchases());
+      this.toastSvc.show(
+        date ? `${p.member_name} le découvrira le ${this.longDate(date)}` : 'Date habituelle remise',
+      );
+    } catch (err) {
+      console.error(err);
+      this.toastSvc.show('La date n’a pas pu être enregistrée', 'error');
+      this.purchases.update((list) => [...list]);
+    } finally {
+      this.savingReveal.set(null);
+    }
+  }
+
   async ngOnInit() {
     try {
       this.purchases.set(await this.supabaseSvc.getMyPurchases());

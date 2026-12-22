@@ -538,32 +538,94 @@
           <p class="no-comments">Personne ne participe encore. Un cadeau à plusieurs ?</p>
         } @else {
           <ul class="contribution-list">
-            @for (c of contributionsFor(gift.id); track c.created_at) {
+            @for (c of contributionsFor(gift.id); track c.id) {
               <li>
                 <strong>{{ c.contributor_name }}</strong>
                 <span class="contribution-state">
                   @if (c.amount) {
                     <span>{{ euros(c.amount) }}</span>
                   }
-                  @if (advanceFor(gift.id); as advance) {
-                    @if (advance.is_mine && !c.is_mine) {
-                      <label>
-                        <input
-                          #paid
-                          type="checkbox"
-                          [checked]="c.is_reimbursed"
-                          [disabled]="isSavingPot()"
-                          (change)="setReimbursed(c, paid)">
-                        Remboursé
-                      </label>
-                    } @else if (c.is_mine && !advance.is_mine) {
-                      <small>{{ c.is_reimbursed ? '✓ Remboursé' : 'À rembourser à ' + advance.advancer_name }}</small>
+                  @if (c.is_mine && !c.is_reimbursed && advanceFor(gift.id); as advance) {
+                    @if (!advance.is_mine) {
+                      <small>À rembourser à {{ advance.advancer_name }}</small>
                     }
+                  }
+                  @if (canBeReimbursed(gift, c)) {
+                    <label>
+                      <input
+                        #paid
+                        type="checkbox"
+                        [checked]="c.is_reimbursed"
+                        [disabled]="isSavingPot()"
+                        (change)="setReimbursed(c, paid)">
+                      Remboursé
+                    </label>
+                  }
+                  @if (!c.is_mine) {
+                    <button
+                      type="button"
+                      class="contribution-btn"
+                      [disabled]="isSavingPot()"
+                      [attr.aria-label]="'Modifier la participation de ' + c.contributor_name"
+                      (click)="openPotEditor(gift, c)">✎</button>
+                    <button
+                      type="button"
+                      class="contribution-btn"
+                      [disabled]="isSavingPot()"
+                      [attr.aria-label]="'Retirer la participation de ' + c.contributor_name"
+                      (click)="removeContribution(c)">×</button>
                   }
                 </span>
               </li>
             }
           </ul>
+        }
+
+        @if (potEditor(); as draft) {
+          <!-- Participation de quelqu'un d'autre : un membre du groupe, ou un prénom (sans compte) -->
+          <form class="contribution-other" (ngSubmit)="savePotEditor()">
+            @if (draft.id) {
+              <strong>{{ draft.name }}</strong>
+            } @else {
+              <input
+                name="potName"
+                [(ngModel)]="draft.name"
+                list="pot-people"
+                maxlength="60"
+                autocomplete="off"
+                placeholder="Prénom du participant"
+                aria-label="Prénom du participant">
+              <datalist id="pot-people">
+                @for (p of potPeople(); track p.id) {
+                  <option [value]="p.name"></option>
+                }
+              </datalist>
+            }
+            <div class="input-suffix">
+              <input
+                name="potAmount"
+                type="number"
+                min="1"
+                step="1"
+                inputmode="decimal"
+                [(ngModel)]="draft.amount"
+                placeholder="Montant (facultatif)"
+                aria-label="Montant de sa participation en euros">
+              <span aria-hidden="true">€</span>
+            </div>
+            <label>
+              <input name="potReimbursed" type="checkbox" [(ngModel)]="draft.reimbursed">
+              Déjà remboursé
+            </label>
+            <div class="contribution-other-actions">
+              <button type="submit" class="btn-save" [disabled]="isSavingPot()">Enregistrer</button>
+              <button type="button" class="btn-cancel" (click)="potEditor.set(null)">Annuler</button>
+            </div>
+          </form>
+        } @else {
+          <button type="button" class="btn-link add-contributor" (click)="openPotEditor(gift)">
+            + Ajouter un participant
+          </button>
         }
 
         @if (potGoal(gift); as goal) {

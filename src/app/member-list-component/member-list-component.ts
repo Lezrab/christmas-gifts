@@ -21,7 +21,7 @@ import { Title } from '@angular/platform-browser';
 import { Toast } from '../services/toast';
 import { ConfirmService } from '../services/confirm';
 import { Auth } from '../services/auth';
-import { MemberSizes, SizeCategory } from '../models/member/member';
+import { Member, MemberSizes, SizeCategory } from '../models/member/member';
 import { euros } from '../models/purchase/purchase';
 
 // Idées que la base refuse d'effacer : les comptes de la cagnotte en dépendent
@@ -475,6 +475,7 @@ export class MemberListComponent implements OnInit {
   openDetailsModal(gift: Gift) {
     this.selectedGift.set(gift);
     this.contributionAmountDraft = null;
+    this.potEditor.set(null);
     this.comments.set([]);
     this.newCommentContent = '';
     this.detailsModal.nativeElement.showModal();
@@ -904,13 +905,93 @@ export class MemberListComponent implements OnInit {
     );
   }
 
+  // Tout le groupe peut noter un remboursement (pas seulement qui avance l'argent)
   async setReimbursed(c: GiftContribution, checkbox: HTMLInputElement) {
     const reimbursed = checkbox.checked;
     const saved = await this.savePot(
-      () => this.supabaseSvc.setReimbursed(c.gift_id, c.user_id!, reimbursed),
-      reimbursed ? `${c.contributor_name} t'a remboursé` : 'Remboursement annulé',
+      () => this.supabaseSvc.setReimbursed(c.id, reimbursed),
+      reimbursed ? `${c.contributor_name} a remboursé` : 'Remboursement annulé',
     );
     if (!saved) checkbox.checked = !reimbursed;
+  }
+
+  // Le remboursement n'a pas de sens pour qui avance l'argent : c'est lui qu'on rembourse
+  canBeReimbursed(gift: Gift, c: GiftContribution): boolean {
+    const advance = this.advanceFor(gift.id);
+    return !advance || c.contributor_name !== advance.advancer_name;
+  }
+
+  // --- Participation de quelqu'un d'autre (ajoutée ou modifiée par n'importe qui du groupe) ---
+
+  potEditor = signal<{ giftId: string; id?: string; name: string; amount: number | null; reimbursed: boolean } | null>(
+    null,
+  );
+  // Membres des groupes de la liste, proposés quand on ajoute un participant
+  potPeople = signal<{ id: string; name: string }[]>([]);
+
+  async openPotEditor(gift: Gift, c?: GiftContribution) {
+    this.potEditor.set({
+      giftId: gift.id!,
+      id: c?.id,
+      name: c?.contributor_name ?? '',
+      amount: c?.amount ?? null,
+      reimbursed: !!c?.is_reimbursed,
+    });
+    if (!c && !this.potPeople().length) {
+      try {
+        const [profiles, memberships] = await Promise.all([
+          this.supabaseSvc.getProfiles(),
+          this.supabaseSvc.getMemberships(),
+        ]);
+        const groups = new Set(this.memberGroupIds());
+        const me = this.auth.myProfile()?.id;
+        this.potPeople.set(
+          profiles
+            .filter((p: Member) => p.id !== this.memberId && p.id !== me)
+            .filter((p: Member) => memberships.some((m) => m.profile_id === p.id && groups.has(m.group_id)))
+            .map((p: Member) => ({ id: p.id!, name: p.name })),
+        );
+      } catch (err) {
+        console.error(err); // On peut toujours taper un prénom
+      }
+    }
+  }
+
+  async savePotEditor() {
+    const draft = this.potEditor();
+    if (!draft) return;
+    const name = draft.name.trim();
+    const raw = draft.amount as unknown;
+    const amount = raw === null || raw === undefined || raw === '' ? null : Number(raw);
+    if (!draft.id && !name) {
+      this.toastSvc.show('Donne le prénom du participant', 'error');
+      return;
+    }
+    if (amount !== null && (!Number.isFinite(amount) || amount <= 0)) {
+      this.toastSvc.show('Montant invalide', 'error');
+      return;
+    }
+    const person = this.potPeople().find((p) => p.name.toLowerCase() === name.toLowerCase());
+    const saved = await this.savePot(
+      () =>
+        this.supabaseSvc.saveContribution(draft.giftId, {
+          id: draft.id,
+          profileId: draft.id ? null : (person?.id ?? null),
+          name: draft.id ? undefined : name,
+          amount,
+          reimbursed: draft.reimbursed,
+        }),
+      draft.id ? 'Participation modifiée' : `Participation de ${person?.name ?? name} ajoutée 👥`,
+    );
+    if (saved) this.potEditor.set(null);
+  }
+
+  async removeContribution(c: GiftContribution) {
+    await this.savePot(
+      () => this.supabaseSvc.removeContribution(c.id),
+      `${c.contributor_name} ne participe plus`,
+    );
+    if (this.potEditor()?.id === c.id) this.potEditor.set(null);
   }
 
   // Enregistre puis recharge la cagnotte ; en cas de refus, affiche la raison donnée par la base

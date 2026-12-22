@@ -1101,6 +1101,72 @@ span.favorite-toggle {
   color: var(--color-muted);
 }
 
+/* Modifier / retirer la participation de quelqu'un d'autre */
+.contribution-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--color-line);
+  border-radius: 50%;
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .contribution-btn:hover:not(:disabled) {
+    border-color: var(--color-teal);
+  }
+}
+
+.add-contributor {
+  display: block;
+  margin: 0 0 8px;
+}
+
+/* Ajouter un participant : prénom (ou membre), montant, déjà remboursé */
+.contribution-other {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 10px;
+  border: 1px dashed var(--color-line);
+  border-radius: 8px;
+}
+
+.contribution-other > input,
+.contribution-other .input-suffix {
+  flex: 1 1 140px;
+  min-width: 0;
+}
+
+.contribution-other input:not([type='checkbox']) {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  font-family: var(--font-body);
+  font-size: 16px; /* Pas de zoom automatique sur iPhone */
+  box-sizing: border-box;
+}
+
+.contribution-other label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.contribution-other-actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
 .pot-bar {
   height: 10px;
   margin: 10px 0 6px;

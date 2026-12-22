@@ -123,6 +123,34 @@ describe('Supabase', () => {
     expect(rpcMock).toHaveBeenCalledWith('purge_trash', { p_gift_ids: ['g1', 'g2'] });
   });
 
+  it('date de remise : passe par la base, et remonte un refus', async () => {
+    rpcMock.mockResolvedValue({ data: null, error: null });
+    await service.setGiftRevealOn('g1', '2026-12-30');
+    expect(rpcMock).toHaveBeenCalledWith('set_gift_reveal_on', { p_gift_id: 'g1', p_reveal_on: '2026-12-30' });
+
+    rpcMock.mockResolvedValue({ data: null, error: new Error('Date de remise refusée') });
+    await expect(service.setGiftRevealOn('g1', null)).rejects.toThrow('refusée');
+  });
+
+  it('cagnotte : ajouter, modifier, retirer la participation d’un autre, noter un remboursement', async () => {
+    rpcMock.mockResolvedValue({ data: null, error: null });
+    await service.saveContribution('g1', { name: 'Mamie', amount: 20, reimbursed: false });
+    expect(rpcMock).toHaveBeenCalledWith('save_contribution', {
+      p_gift_id: 'g1', p_id: null, p_profile_id: null, p_name: 'Mamie', p_amount: 20, p_reimbursed: false,
+    });
+    await service.saveContribution('g1', { id: 'c1', amount: null, reimbursed: true });
+    expect(rpcMock).toHaveBeenLastCalledWith('save_contribution', {
+      p_gift_id: 'g1', p_id: 'c1', p_profile_id: null, p_name: null, p_amount: null, p_reimbursed: true,
+    });
+    await service.removeContribution('c1');
+    expect(rpcMock).toHaveBeenLastCalledWith('remove_contribution', { p_id: 'c1' });
+    await service.setReimbursed('c1', true);
+    expect(rpcMock).toHaveBeenLastCalledWith('set_reimbursed', { p_id: 'c1', p_reimbursed: true });
+
+    rpcMock.mockResolvedValue({ data: null, error: new Error('Mamie participe déjà') });
+    await expect(service.saveContribution('g1', { name: 'Mamie', amount: 5, reimbursed: false })).rejects.toThrow('déjà');
+  });
+
   it('signale une suppression que la base a ignorée (pas le droit)', async () => {
     rpcMock.mockResolvedValue({ data: [{ removed: 0, kept: 0 }], error: null });
     expect((await service.permanentlyDeleteGift('g1')).error).toBeInstanceOf(Error);

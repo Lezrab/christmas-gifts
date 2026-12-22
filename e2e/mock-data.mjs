@@ -121,9 +121,9 @@ export const purchased = ['c-tasse', 'c-plaid'];
 // Logos gardés en base, un par site (table site_icons)
 export const siteIcons = [{ host: 'boutique.test', icon: '/mock-images/logo-boutique.svg' }];
 export const contributions = [
-  { gift_id: 'c-velo', contributor_name: 'Camille', amount: 20, created_at: '2026-12-01T10:00:00Z', user_id: 'u-camille' },
-  { gift_id: 'c-livre', contributor_name: 'Camille', amount: 25, created_at: '2026-12-01T10:00:00Z', user_id: 'u-camille' },
-  { gift_id: 'c-livre', contributor_name: 'Lucie', amount: 12, created_at: '2026-12-02T10:00:00Z', user_id: 'u-lucie' },
+  { id: 'k-velo-camille', gift_id: 'c-velo', contributor_name: 'Camille', amount: 20, created_at: '2026-12-01T10:00:00Z', user_id: 'u-camille' },
+  { id: 'k-livre-camille', gift_id: 'c-livre', contributor_name: 'Camille', amount: 25, created_at: '2026-12-01T10:00:00Z', user_id: 'u-camille' },
+  { id: 'k-livre-lucie', gift_id: 'c-livre', contributor_name: 'Lucie', amount: 12, created_at: '2026-12-02T10:00:00Z', user_id: 'u-lucie' },
 ];
 export const advances = [{ gift_id: 'c-livre', advancer_name: 'Lucie' }];
 
@@ -143,12 +143,15 @@ const purchase = (gift_id, title, member_name, extra = {}) => ({
   others_due: 0,
   is_advancer: false,
   advancer_name: null,
+  reveal_on: '2026-12-25', // Date habituelle : Noël
+  reveal_chosen: false,
   ...extra,
 });
 export const purchases = [
   purchase('c-livre', 'Un très long titre de livre pour vérifier que la ligne garde sa forme quoi qu’il arrive', 'Hugo', {
     is_purchased: false,
     purchased_at: null,
+    reveal_on: null,
     total_price: 37,
     is_contributor: true,
     my_amount: 12,
@@ -170,6 +173,7 @@ export const purchases = [
     member_id: 'p-camille',
     is_buyer: true,
     purchased_at: '2025-12-05T10:00:00Z',
+    reveal_on: '2025-12-25', // Déjà révélé
   }),
 ];
 export const comments = [

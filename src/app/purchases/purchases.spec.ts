@@ -51,10 +51,10 @@ describe('Mes achats', () => {
     expect(euros(18.5)).toMatch(/^18,50\s€$/);
   });
 
-  const render = async (getMyPurchases: () => Promise<Purchase[]>) => {
+  const render = async (getMyPurchases: () => Promise<Purchase[]>, more: object = {}) => {
     await TestBed.configureTestingModule({
       imports: [PurchasesComponent],
-      providers: [provideRouter([]), { provide: Supabase, useValue: { getMyPurchases } }],
+      providers: [provideRouter([]), { provide: Supabase, useValue: { getMyPurchases, ...more } }],
     }).compileComponents();
     const fixture = TestBed.createComponent(PurchasesComponent);
     fixture.detectChanges();
@@ -78,6 +78,56 @@ describe('Mes achats', () => {
       ['Acheté en 2025', 1, 12, 0],
     ]);
     expect(fixture.nativeElement.textContent).toContain('(1 sans prix)');
+  });
+
+  describe('date de remise', () => {
+    // Dates relatives à aujourd'hui (AAAA-MM-JJ, heure de Paris)
+    const day = (offset: number) =>
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(Date.now() + offset * 86_400_000));
+    const nextChristmas = `${day(0) > `${day(0).slice(0, 4)}-12-25` ? Number(day(0).slice(0, 4)) + 1 : day(0).slice(0, 4)}-12-25`;
+
+    it('propose la date habituelle, modifiable, pour un cadeau acheté pas encore révélé', async () => {
+      const fixture = await render(async () => [purchase({ is_buyer: true, reveal_on: nextChristmas, reveal_chosen: false })]);
+      const input: HTMLInputElement = fixture.nativeElement.querySelector('input[type="date"]');
+      expect(input.value).toBe(nextChristmas);
+      expect(input.min).toBe(day(0));
+      expect(fixture.nativeElement.textContent).toContain('(Noël)');
+      expect(fixture.nativeElement.textContent).toContain('Hugo le découvrira dans sa liste ce jour-là');
+      expect(fixture.nativeElement.textContent).not.toContain('Date habituelle');
+    });
+
+    it('enregistre la date choisie, puis recharge les achats', async () => {
+      const chosen = day(8);
+      const getMyPurchases = vi
+        .fn()
+        .mockResolvedValueOnce([purchase({ is_buyer: true, reveal_on: nextChristmas })])
+        .mockResolvedValue([purchase({ is_buyer: true, reveal_on: chosen, reveal_chosen: true })]);
+      const setGiftRevealOn = vi.fn().mockResolvedValue(undefined);
+      const fixture = await render(getMyPurchases, { setGiftRevealOn });
+
+      await fixture.componentInstance.changeRevealOn(fixture.componentInstance.purchases()[0], chosen);
+      fixture.detectChanges();
+
+      expect(setGiftRevealOn).toHaveBeenCalledWith('g1', chosen);
+      expect(fixture.nativeElement.querySelector('input[type="date"]').value).toBe(chosen);
+      expect(fixture.nativeElement.textContent).toContain('Date habituelle'); // Pour revenir à Noël / l'anniversaire
+
+      await fixture.componentInstance.changeRevealOn(fixture.componentInstance.purchases()[0], null);
+      expect(setGiftRevealOn).toHaveBeenLastCalledWith('g1', null);
+    });
+
+    it('refuse une date passée sans rien envoyer', async () => {
+      const setGiftRevealOn = vi.fn();
+      const fixture = await render(async () => [purchase({ is_buyer: true, reveal_on: nextChristmas })], { setGiftRevealOn });
+      await fixture.componentInstance.changeRevealOn(fixture.componentInstance.purchases()[0], day(-1));
+      expect(setGiftRevealOn).not.toHaveBeenCalled();
+    });
+
+    it('cadeau déjà révélé : la date est juste rappelée', async () => {
+      const fixture = await render(async () => [purchase({ is_buyer: true, reveal_on: day(-3) })]);
+      expect(fixture.nativeElement.querySelector('input[type="date"]')).toBeNull();
+      expect(fixture.nativeElement.textContent).toContain('Révélé à Hugo le');
+    });
   });
 
   it('signale une erreur au lieu d’une page vide', async () => {

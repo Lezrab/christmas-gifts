@@ -294,7 +294,36 @@ test.describe('Liste de cadeaux', () => {
     await expect(dialog.getByRole('checkbox')).toHaveCount(1); // Pas de case pour sa propre part
     const paid = page.waitForRequest(/rpc\/set_reimbursed/);
     await dialog.getByLabel('Remboursé').check({ force: true });
-    expect((await paid).postDataJSON()).toEqual({ p_gift_id: 'c-livre', p_user_id: 'u-camille', p_reimbursed: true });
+    expect((await paid).postDataJSON()).toEqual({ p_id: 'k-livre-camille', p_reimbursed: true });
+  });
+
+  test('cagnotte : ajouter quelqu’un d’autre, modifier ou retirer sa part', async ({ page, openAs }) => {
+    await openAs('membre', '/list/p-hugo');
+    const dialog = page.locator('dialog[open]');
+    await page.getByRole('button', { name: 'Casque de vélo' }).click();
+
+    // Quelqu'un sans compte, déjà remboursé
+    await dialog.getByRole('button', { name: 'Ajouter un participant' }).click();
+    await dialog.getByLabel('Prénom du participant').fill('Mamie');
+    await dialog.getByLabel('Montant de sa participation en euros').fill('30');
+    await dialog.getByLabel('Déjà remboursé').check({ force: true });
+    const added = page.waitForRequest(/rpc\/save_contribution/);
+    await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+    expect((await added).postDataJSON()).toEqual({
+      p_gift_id: 'c-velo', p_id: null, p_profile_id: null, p_name: 'Mamie', p_amount: 30, p_reimbursed: true,
+    });
+    await expect(dialog.getByLabel('Prénom du participant')).toHaveCount(0);
+
+    // La part de Camille : montant modifié, puis retirée
+    await dialog.getByRole('button', { name: 'Modifier la participation de Camille' }).click();
+    await dialog.getByLabel('Montant de sa participation en euros').fill('25');
+    const edited = page.waitForRequest(/rpc\/save_contribution/);
+    await dialog.getByRole('button', { name: 'Enregistrer' }).click();
+    expect((await edited).postDataJSON()).toMatchObject({ p_id: 'k-velo-camille', p_amount: 25, p_name: null });
+
+    const removed = page.waitForRequest(/rpc\/remove_contribution/);
+    await dialog.getByRole('button', { name: 'Retirer la participation de Camille' }).click();
+    expect((await removed).postDataJSON()).toEqual({ p_id: 'k-velo-camille' });
   });
 
   test('mes achats : toutes les listes et le total', async ({ page, openAs }) => {
@@ -653,6 +682,25 @@ test('carte : favori, modifier et supprimer sur la ligne du prix, à droite', as
   const photo = (await card.locator('.gift-image-preview').boundingBox())!;
   const remove = (await card.getByRole('button', { name: 'Supprimer le cadeau' }).boundingBox())!;
   expect(remove.y, 'sous la photo').toBeGreaterThan(photo.y + photo.height);
+});
+
+test('mes achats : choisir le jour où le cadeau est offert (révélé ce jour-là)', async ({ page, openAs }) => {
+  await openAs('membre', '/purchases');
+  const tasse = page.locator('.purchase-list li', { hasText: 'Tasse' });
+  const date = tasse.getByLabel(/Offert le/);
+  await expect(date).toHaveValue('2026-12-25');
+  await expect(tasse).toContainText('(Noël)');
+
+  const saved = page.waitForRequest(/rpc\/set_gift_reveal_on/);
+  await date.fill('2026-12-30');
+  await date.dispatchEvent('change');
+  expect((await saved).postDataJSON()).toEqual({ p_gift_id: 'c-tasse', p_reveal_on: '2026-12-30' });
+
+  // Déjà révélé : rappel, sans champ ; pas encore acheté : rien
+  const echarpe = page.locator('.purchase-list li', { hasText: 'Écharpe' });
+  await expect(echarpe).toContainText('Révélé à Camille le 25 décembre 2025');
+  await expect(echarpe.locator('input[type="date"]')).toHaveCount(0);
+  await expect(page.locator('.purchase-list li', { hasText: 'très long titre' }).locator('input[type="date"]')).toHaveCount(0);
 });
 
 test('infos utiles : les tailles se choisissent catégorie par catégorie', async ({ page, openAs }) => {
