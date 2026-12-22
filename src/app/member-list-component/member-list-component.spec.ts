@@ -21,6 +21,10 @@ if (!HTMLDialogElement.prototype.close) {
     this.removeAttribute('open');
   };
 }
+// Ni scrollTo() sur les éléments (ouverture des détails d'une idée)
+if (!Element.prototype.scrollTo) {
+  Element.prototype.scrollTo = () => {};
+}
 
 // Client Supabase minimal pour le service Auth (personne n'est connecté au départ)
 const fakeClient = {
