@@ -627,7 +627,7 @@ test('le logo de la boutique s’affiche en vignette sur la carte', async ({ pag
   const dialog = page.locator('dialog[open]');
   await expect(dialog.locator('.image-preview-wrapper img.site-icon')).toBeVisible();
   await expect(dialog.getByLabel('Prix', { exact: true })).toHaveValue('60');
-  await expect(dialog.locator('.input-suffix')).toContainText('€');
+  await expect(dialog.locator('.input-suffix', { has: page.getByLabel('Prix', { exact: true }) })).toContainText('€');
 });
 
 test.describe('Logo trouvé sur la page (<link rel="icon" href>)', () => {

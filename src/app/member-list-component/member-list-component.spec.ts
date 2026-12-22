@@ -414,7 +414,7 @@ describe('MemberListComponent', () => {
       component.contributions.set([contribution({ contributor_name: 'Ana' })]);
       expect(component.missingPeople(gifts[0]).map((p) => p.name)).toEqual(['Léo']); // Ana y est déjà
 
-      await component.addPerson(gifts[0], { id: 'p-leo', name: 'Léo' });
+      await component.addPerson(gifts[0], { id: 'p-leo', name: 'Léo', userId: null, label: 'Léo' });
       expect(supabaseMock['saveContribution']).toHaveBeenCalledWith('g1', {
         profileId: 'p-leo', name: 'Léo', amount: null, reimbursed: false,
       });

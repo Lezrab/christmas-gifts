@@ -120,9 +120,9 @@ export const gifts = [
 export const purchased = ['c-tasse', 'c-plaid'];
 // Achats par lots : la tasse en entier, et 1 livre sur 2 (pas encore tous pris)
 export const lots = [
-  { id: 'l-tasse', gift_id: 'c-tasse', buyer_name: 'Lucie', units: 1, reveal_on: '2026-12-25', reveal_chosen: false },
-  { id: 'l-plaid', gift_id: 'c-plaid', buyer_name: 'Hugo', units: 1, reveal_on: '2026-12-25', reveal_chosen: false },
-  { id: 'l-livre', gift_id: 'c-livre', buyer_name: 'Camille', units: 1, reveal_on: '2026-12-30', reveal_chosen: true },
+  { id: 'l-tasse', gift_id: 'c-tasse', buyer_name: 'Lucie', units: 1, reveal_on: '2026-12-25', reveal_chosen: false, user_id: 'u-lucie' },
+  { id: 'l-plaid', gift_id: 'c-plaid', buyer_name: 'Hugo', units: 1, reveal_on: '2026-12-25', reveal_chosen: false, user_id: 'u-hugo' },
+  { id: 'l-livre', gift_id: 'c-livre', buyer_name: 'Camille', units: 1, reveal_on: '2026-12-30', reveal_chosen: true, user_id: 'u-camille' },
 ];
 // Logos gardés en base, un par site (table site_icons)
 export const siteIcons = [{ host: 'boutique.test', icon: '/mock-images/logo-boutique.svg' }];
@@ -131,7 +131,8 @@ export const contributions = [
   { id: 'k-livre-camille', gift_id: 'c-livre', contributor_name: 'Camille', amount: 25, created_at: '2026-12-01T10:00:00Z', user_id: 'u-camille' },
   { id: 'k-livre-lucie', gift_id: 'c-livre', contributor_name: 'Lucie', amount: 12, created_at: '2026-12-02T10:00:00Z', user_id: 'u-lucie' },
 ];
-export const advances = [{ gift_id: 'c-livre', advancer_name: 'Lucie' }];
+// user_id : comme la base, qui rapproche les personnes par compte (deux homonymes restent deux)
+export const advances = [{ gift_id: 'c-livre', advancer_name: 'Lucie', user_id: 'u-lucie' }];
 
 const purchase = (gift_id, title, member_name, extra = {}) => ({
   gift_id,
