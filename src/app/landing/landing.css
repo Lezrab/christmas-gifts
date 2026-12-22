@@ -254,8 +254,24 @@
   border-radius: 50%;
 }
 
+/* Le cadre ne coupe plus ce qui dépasse : seule la photo est arrondie, la croix reste entière */
+.avatar-preview {
+  overflow: visible;
+}
+
 .avatar-preview img {
   object-fit: cover;
+  border-radius: 50%;
+  overflow: hidden; /* Photo qui ne charge pas : son texte de remplacement reste dans le rond */
+}
+
+/* Croix posée sur le bord du rond, en haut à droite (au lieu du coin d'un carré) */
+.avatar-preview .remove-img-btn {
+  top: 6px;
+  right: 6px;
+  width: 30px;
+  height: 30px;
+  box-shadow: 0 1px 4px rgba(46, 52, 64, 0.3);
 }
 
 /* Statut du compte associé (visible par l'admin) */
