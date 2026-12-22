@@ -274,8 +274,9 @@
   transition: transform 0.5s ease;
 }
 
-/* Logo du site marchand, en vignette dans le coin de la photo */
-.gift-image-preview img.site-icon {
+/* Logo du site marchand, en vignette dans le coin de la photo (carte et fenêtre d'ajout) */
+.gift-image-preview img.site-icon,
+.image-preview-wrapper img.site-icon {
   position: absolute;
   left: 10px;
   bottom: 10px;
@@ -288,13 +289,48 @@
   box-shadow: 0 1px 4px rgba(46, 52, 64, 0.25);
 }
 
-/* --- ACTIONS (EDIT/DELETE) --- */
-.edit-btn, .delete-btn {
+/* Prix de la fenêtre d'ajout : « € » toujours au bout du champ */
+.input-suffix {
+  position: relative;
+}
+
+.modal .form-group .input-suffix input {
+  padding-right: 32px;
+}
+
+.input-suffix span {
   position: absolute;
-  top: 10px;
-  z-index: 20;
-  width: 30px;
-  height: 30px;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-muted);
+  font-weight: 600;
+  pointer-events: none; /* Un clic sur « € » place le curseur dans le champ */
+}
+
+/* --- PRIX ET ACTIONS (favori, modifier, supprimer), sous la photo --- */
+.gift-topline {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  margin-bottom: 10px;
+}
+
+.gift-topline .price-tag {
+  margin-bottom: 0;
+  align-self: center;
+}
+
+.card-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto; /* Tout à droite, même sans prix */
+}
+
+.card-btn {
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -302,17 +338,13 @@
   cursor: pointer;
   font-size: 16px;
   transition: all 0.2s;
-  border: none;
-  background: var(--color-float);
-  box-shadow: 0 2px 5px rgba(46, 52, 64, 0.1);
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
   color: var(--color-muted);
 }
 
-.edit-btn { left: 10px; }
-.delete-btn { left: 45px; }
-
-.edit-btn:hover { background: var(--color-teal); color: var(--color-on); transform: scale(1.1); }
-.delete-btn:hover { background: var(--color-accent-dark); color: var(--color-on); transform: scale(1.1); }
+.edit-btn:hover { background: var(--color-teal); border-color: var(--color-teal); color: var(--color-on); }
+.delete-btn:hover { background: var(--color-accent-dark); border-color: var(--color-accent-dark); color: var(--color-on); }
 
 /* --- TEXTES --- */
 .gift-info {
@@ -671,7 +703,7 @@
 
 .badges-wrapper {
   position: absolute;
-  top: 50px;
+  top: 10px;
   right: 10px;
   display: flex;
   flex-direction: row;
@@ -693,34 +725,24 @@
   white-space: nowrap;
 }
 
-/* Favori : icône ronde sur la photo, toujours visible */
+/* Favori : à côté de « modifier » et « supprimer » */
 .favorite-toggle {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 20;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
   font-size: 18px;
-  border: none;
-  background: var(--color-float);
-  box-shadow: 0 2px 5px rgba(46, 52, 64, 0.1);
-  color: var(--color-muted);
-  transition: all 0.2s;
 }
 
 .favorite-toggle:hover {
-  transform: scale(1.1);
+  border-color: var(--color-mustard);
+  color: var(--color-mustard);
 }
 
 .favorite-toggle.active {
   background: var(--color-mustard);
+  border-color: var(--color-mustard);
   color: #3b2e0a;
+}
+
+span.favorite-toggle {
+  cursor: default;
 }
 
 /* Barre pleine largeur sous la photo : impossible à manquer */
@@ -766,11 +788,6 @@
 .contribution-badge {
   background: var(--color-accent-dark);
   color: var(--color-on);
-}
-
-/* Ajustement pour les boutons d'actions */
-.gift-card .card-actions {
-  top: 42px; /* On descend un peu les boutons pour ne pas gêner les badges */
 }
 
 .filter-container {

@@ -232,7 +232,7 @@ test.describe('Liste de cadeaux', () => {
     await openAs('membre', '/list/p-hugo');
     await page.getByRole('button', { name: 'Ajouter une idée' }).click();
     await page.getByLabel('Titre').fill('Gants');
-    await page.getByLabel('Prix (€)').fill('25');
+    await page.getByLabel('Prix', { exact: true }).fill('25');
     const request = page.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname.endsWith('/gifts'));
     await page.getByRole('button', { name: 'Ajouter à la liste' }).click();
 
@@ -579,6 +579,27 @@ test('le logo de la boutique s’affiche en vignette sur la carte', async ({ pag
   await expect(logo).toBeVisible();
   await expect(logo).toHaveAttribute('title', 'example.test');
   expect(await logo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+
+  // Aussi dans la fenêtre de modification, en bas à gauche de la photo
+  await page.locator('.gift-card', { hasText: 'Casque de vélo' }).getByRole('button', { name: 'Modifier le cadeau' }).click();
+  const dialog = page.locator('dialog[open]');
+  await expect(dialog.locator('.image-preview-wrapper img.site-icon')).toBeVisible();
+  await expect(dialog.getByLabel('Prix', { exact: true })).toHaveValue('60');
+  await expect(dialog.locator('.input-suffix')).toContainText('€');
+});
+
+test('carte : favori, modifier et supprimer sur la ligne du prix, à droite', async ({ page, openAs }) => {
+  await openAs('membre', '/list/p-hugo');
+  const card = page.locator('.gift-card', { hasText: 'Casque de vélo' });
+  const price = (await card.locator('.price-tag').boundingBox())!;
+  for (const name of ['Marquer comme favori', 'Modifier le cadeau', 'Supprimer le cadeau']) {
+    const button = (await card.getByRole('button', { name }).boundingBox())!;
+    expect(Math.abs(button.y + button.height / 2 - (price.y + price.height / 2)), name).toBeLessThan(4);
+    expect(button.x, name).toBeGreaterThan(price.x + price.width);
+  }
+  const photo = (await card.locator('.gift-image-preview').boundingBox())!;
+  const remove = (await card.getByRole('button', { name: 'Supprimer le cadeau' }).boundingBox())!;
+  expect(remove.y, 'sous la photo').toBeGreaterThan(photo.y + photo.height);
 });
 
 test('infos utiles : les tailles se choisissent catégorie par catégorie', async ({ page, openAs }) => {

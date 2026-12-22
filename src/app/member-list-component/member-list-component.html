@@ -226,20 +226,6 @@
         [class.important]="gift.is_important"
         [class.purchased]="gift.is_purchased">
 
-        @if (canEdit()) {
-          <button
-            type="button"
-            class="favorite-toggle"
-            [class.active]="gift.is_important"
-            [attr.aria-pressed]="gift.is_important"
-            aria-label="Marquer comme favori"
-            (click)="toggleImportant($event, gift)">
-            {{ gift.is_important ? '⭐' : '☆' }}
-          </button>
-        } @else if (gift.is_important) {
-          <span class="favorite-toggle active" role="img" aria-label="Favori">⭐</span>
-        }
-
         @if (gift.proposed_by || (showStatus() && contributionsFor(gift.id).length)) {
           <div class="badges-wrapper">
             @if (gift.proposed_by) {
@@ -291,16 +277,31 @@
           </button>
         }
 
-        @if (canEdit()) {
-          <div class="card-actions" (click)="$event.stopPropagation()">
-            <button class="edit-btn" aria-label="Modifier le cadeau" (click)="openGiftUpdateModal(gift)">&#8942;</button>
-            <button class="delete-btn" aria-label="Supprimer le cadeau" (click)="deleteGift($event, gift.id!)">&times;</button>
-          </div>
-        }
-
         <div class="gift-info">
-          @if (gift.price) {
-            <span class="price-tag">{{ gift.price }}€</span>
+          <!-- Prix à gauche, favori / modifier / supprimer tout à droite -->
+          @if (gift.price || canEdit() || gift.is_important) {
+            <div class="gift-topline">
+              @if (gift.price) {
+                <span class="price-tag">{{ gift.price }}€</span>
+              }
+              <div class="card-actions" (click)="$event.stopPropagation()">
+                @if (canEdit()) {
+                  <button
+                    type="button"
+                    class="card-btn favorite-toggle"
+                    [class.active]="gift.is_important"
+                    [attr.aria-pressed]="gift.is_important"
+                    aria-label="Marquer comme favori"
+                    (click)="toggleImportant($event, gift)">
+                    {{ gift.is_important ? '⭐' : '☆' }}
+                  </button>
+                  <button type="button" class="card-btn edit-btn" aria-label="Modifier le cadeau" (click)="openGiftUpdateModal(gift)">&#8942;</button>
+                  <button type="button" class="card-btn delete-btn" aria-label="Supprimer le cadeau" (click)="deleteGift($event, gift.id!)">&times;</button>
+                } @else if (gift.is_important) {
+                  <span class="card-btn favorite-toggle active" role="img" aria-label="Favori">⭐</span>
+                }
+              </div>
+            </div>
           }
           <h3 [class.done]="gift.is_purchased">
             <!-- Ouvre les détails au clavier ; à la souris, toute la carte est cliquable -->
@@ -414,6 +415,15 @@
             <p>Aucune image</p>
           </div>
         }
+        @if (isValidUrl(newGift.url) && siteIcon($any(newGift)); as icon) {
+          <img
+            class="site-icon"
+            referrerpolicy="no-referrer"
+            [src]="icon"
+            [title]="siteName($any(newGift))"
+            alt=""
+            (error)="$any($event.target).hidden = true">
+        }
       }
     </div>
 
@@ -437,8 +447,11 @@
 
     <div class="form-row">
       <div class="form-group">
-        <label for="gift-price">Prix (€)</label>
-        <input id="gift-price" type="number" [(ngModel)]="newGift.price" placeholder="0.00">
+        <label for="gift-price">Prix</label>
+        <div class="input-suffix">
+          <input id="gift-price" type="number" min="0" step="0.01" inputmode="decimal" [(ngModel)]="newGift.price" placeholder="0.00">
+          <span aria-hidden="true">€</span>
+        </div>
       </div>
       <div class="form-group quantity-group">
         <label for="gift-quantity">Quantité</label>
@@ -494,7 +507,7 @@
       <div class="details-info-grid">
         @if (gift.price) {
           <div class="detail-item">
-            <span class="detail-label">Prix (€)</span>
+            <span class="detail-label">Prix</span>
             <span class="price-value">{{ gift.price }}€</span>
           </div>
         }
