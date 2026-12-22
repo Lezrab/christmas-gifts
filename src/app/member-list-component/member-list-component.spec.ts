@@ -387,15 +387,15 @@ describe('MemberListComponent', () => {
     });
 
     it("pas de case « Remboursé » pour qui avance l'argent : c'est lui qu'on rembourse", () => {
-      component.advances.set([{ gift_id: 'g1', advancer_name: 'Zoé', is_mine: false }]);
+      component.advances.set([{ gift_id: 'g1', advancer_name: 'Zoé', is_mine: false, user_id: 'u-zoe' }]);
       expect(component.canBeReimbursed(gifts[0], contribution())).toBe(false);
-      expect(component.canBeReimbursed(gifts[0], contribution({ contributor_name: 'Léo' }))).toBe(true);
+      expect(component.canBeReimbursed(gifts[0], contribution({ contributor_name: 'Léo', user_id: 'u-leo' }))).toBe(true);
     });
 
     const group = async () => {
       supabaseMock['getProfiles'].mockResolvedValue([
-        { id: 'p-leo', name: 'Léo' },
-        { id: 'p-ana', name: 'Ana' },
+        { id: 'p-leo', name: 'Léo', user_id: 'u-leo' },
+        { id: 'p-ana', name: 'Ana', user_id: 'u-ana' },
         { id: 'p-dehors', name: 'Inconnu' }, // Pas dans les groupes de la liste
         { id: component.memberId, name: 'Titulaire' },
       ]);
@@ -411,7 +411,7 @@ describe('MemberListComponent', () => {
     it('propose les membres du groupe en un clic, jamais le titulaire de la liste', async () => {
       await group();
       expect(component.potPeople().map((p) => p.name)).toEqual(['Léo', 'Ana']);
-      component.contributions.set([contribution({ contributor_name: 'Ana' })]);
+      component.contributions.set([contribution({ contributor_name: 'Ana', user_id: 'u-ana' })]);
       expect(component.missingPeople(gifts[0]).map((p) => p.name)).toEqual(['Léo']); // Ana y est déjà
 
       await component.addPerson(gifts[0], { id: 'p-leo', name: 'Léo', userId: null, label: 'Léo' });
