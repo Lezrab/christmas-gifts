@@ -831,7 +831,7 @@ test('ajouter une idée déjà achetée, avec le jour où elle sera offerte', as
   await page.getByRole('button', { name: 'Ajouter une idée' }).click();
   const dialog = page.locator('dialog[open]');
   await dialog.getByLabel('Titre').fill('Gourde');
-  await dialog.getByLabel('🛒 Je l\'ai acheté').check();
+  await dialog.getByLabel('Oui, par moi').check();
   await dialog.getByLabel('🎁 Offert le').fill('2026-12-30');
 
   const bought = page.waitForRequest(/rpc\/change_my_purchase/);
