@@ -307,8 +307,8 @@ test.describe('Liste de cadeaux', () => {
     await openAs('membre', '/list/p-hugo');
     await openPot(page, 'Casque de vélo');
     const dialog = page.locator('dialog[open]');
-    await dialog.getByLabel('Montant de ma participation en euros').fill('-1');
-    await dialog.getByRole('button', { name: 'Je participe' }).click();
+    await dialog.getByLabel('Montant (Camille)').fill('-1');
+    await dialog.getByLabel('Montant (Camille)').blur();
     const toast = page.locator('.toast');
     await expect(toast).toBeVisible();
     const onTop = await toast.evaluate((el) => {
@@ -344,6 +344,8 @@ test.describe('Liste de cadeaux', () => {
     await openPot(page, 'Casque de vélo');
 
     // Quelqu'un sans compte : son prénom puis Entrée, rien d'autre à enregistrer
+    await expect(dialog.getByLabel('Ajouter un participant par son prénom')).toHaveCount(0); // Replié
+    await dialog.getByRole('button', { name: "Ajouter quelqu'un" }).click();
     const added = page.waitForRequest(/rpc\/save_contribution/);
     await dialog.getByLabel('Ajouter un participant par son prénom').fill('Mamie');
     await dialog.getByLabel('Ajouter un participant par son prénom').press('Enter');
@@ -375,14 +377,25 @@ test.describe('Liste de cadeaux', () => {
     await expect(page).toHaveURL(/list\/p-hugo/);
   });
 
-  test('participer à une cagnotte', async ({ page, openAs }) => {
+  test('participer à une cagnotte : un clic, puis son montant sur sa ligne', async ({ page, openAs }) => {
     await openAs('membre', '/list/p-hugo');
     await openPot(page, 'Casque de vélo');
-    const details = page.locator('dialog[open]');
-    await details.getByLabel('Montant de ma participation en euros').fill('15');
-    const request = page.waitForRequest(/rpc\/contribute_to_gift/);
-    await details.getByRole('button', { name: 'Je participe' }).click();
-    expect((await request).postDataJSON()).toEqual({ p_gift_id: 'c-velo', p_amount: 15 });
+    const dialog = page.locator('dialog[open]');
+    const joined = page.waitForRequest(/rpc\/contribute_to_gift/);
+    await dialog.getByRole('button', { name: 'Je participe' }).click();
+    expect((await joined).postDataJSON()).toEqual({ p_gift_id: 'c-velo', p_amount: null });
+    await dialog.getByRole('button', { name: 'Fermer' }).click();
+
+    // Déjà participant : montant et × sur sa ligne, plus de « Je participe »
+    await openPot(page, 'Un très long titre');
+    await expect(dialog.getByRole('button', { name: 'Je participe' })).toHaveCount(0);
+    const edited = page.waitForRequest(/rpc\/contribute_to_gift/);
+    await dialog.getByLabel('Montant (toi)').fill('15');
+    await dialog.getByLabel('Montant (toi)').blur();
+    expect((await edited).postDataJSON()).toEqual({ p_gift_id: 'c-livre', p_amount: 15 });
+    const left = page.waitForRequest(/rpc\/withdraw_contribution/);
+    await dialog.getByRole('button', { name: 'Retirer ma participation' }).click();
+    expect((await left).postDataJSON()).toEqual({ p_gift_id: 'c-livre' });
   });
 
   test('marquer comme acheté, choisir la date, puis décocher', async ({ page, openAs }) => {
@@ -803,7 +816,7 @@ test('la carte et la fenêtre « Modifier » montrent le jour où c’est offert
   expect((await saved).postDataJSON()).toEqual({ p_id: 'l-tasse', p_reveal_on: '2026-12-30' });
 });
 
-test('cagnotte : dans « Modifier » (plus dans les détails), à parts égales ou montant libre', async ({ page, openAs }) => {
+test('cagnotte : dans « Modifier » (plus dans les détails), partage libre ou égal', async ({ page, openAs }) => {
   await openAs('membre', '/list/p-hugo');
   const dialog = page.locator('dialog[open]');
   await page.getByRole('button', { name: 'Casque de vélo' }).click();
@@ -814,10 +827,10 @@ test('cagnotte : dans « Modifier » (plus dans les détails), à parts égales 
 
   await openPot(page, 'Casque de vélo');
   await expect(dialog.getByText('Commentaires', { exact: true })).toHaveCount(0); // On commente dans la vue
-  await expect(dialog.getByRole('button', { name: 'Montant libre' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog.getByRole('button', { name: 'Libre', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
   const saved = page.waitForRequest(/rpc\/set_pot_split/);
-  await dialog.getByRole('button', { name: 'À parts égales' }).click();
+  await dialog.getByRole('button', { name: 'Égal', exact: true }).click();
   expect((await saved).postDataJSON()).toEqual({ p_gift_id: 'c-velo', p_equal: true });
   await dialog.getByRole('button', { name: 'Fermer' }).click();
 

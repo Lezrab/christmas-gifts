@@ -375,27 +375,14 @@ describe('MemberListComponent', () => {
       ...over,
     });
 
-    it('enregistre une participation avec un montant facultatif puis recharge la liste', async () => {
-      supabaseMock['getContributions'].mockResolvedValue([contribution()]);
-      component.contributionAmountDraft = 20;
+    it('participe en un clic, sans montant, puis recharge la cagnotte', async () => {
+      supabaseMock['getContributions'].mockResolvedValue([contribution({ amount: null })]);
 
       await component.contribute(gifts[0]);
 
-      expect(supabaseMock['contributeToGift']).toHaveBeenCalledWith('g1', 20);
-      expect(component.myContribution('g1')?.amount).toBe(20);
-      expect(component.contributionAmountDraft).toBeNull();
-    });
-
-    it('accepte une participation sans montant', async () => {
-      component.contributionAmountDraft = null;
-      await component.contribute(gifts[0]);
       expect(supabaseMock['contributeToGift']).toHaveBeenCalledWith('g1', null);
-    });
-
-    it('refuse un montant négatif', async () => {
-      component.contributionAmountDraft = -5;
-      await component.contribute(gifts[0]);
-      expect(supabaseMock['contributeToGift']).not.toHaveBeenCalled();
+      expect(component.myContribution('g1')).toBeTruthy();
+      expect(component.isSavingPot()).toBe(false);
     });
 
     it('calcule le total et retire sa participation', async () => {
@@ -486,6 +473,16 @@ describe('MemberListComponent', () => {
       expect(component.canBeReimbursed(gifts[0], contribution({ contributor_name: 'Léo', user_id: 'u-leo' }))).toBe(true);
     });
 
+    it('case « Remboursé » seulement quand quelqu’un a payé', () => {
+      component.advances.set([]);
+      component.lots.set([]);
+      expect(component.showReimbursed(gifts[0], contribution())).toBe(false);
+      expect(component.showReimbursed(gifts[0], contribution({ is_reimbursed: true }))).toBe(true); // Déjà noté : reste modifiable
+
+      component.advances.set([{ gift_id: 'g1', advancer_name: 'Léo', is_mine: false, user_id: 'u-leo' }]);
+      expect(component.showReimbursed(gifts[0], contribution())).toBe(true);
+    });
+
     const group = async () => {
       supabaseMock['getProfiles'].mockResolvedValue([
         { id: 'p-leo', name: 'Léo', user_id: 'u-leo' },
@@ -529,7 +526,9 @@ describe('MemberListComponent', () => {
     it('« Tout le groupe » ajoute tout le monde, soi compris, d’un coup', async () => {
       await group();
       component.contributions.set([]);
+      component.potAddOpen.set(true);
       await component.addWholeGroup(gifts[0]);
+      expect(component.potAddOpen()).toBe(false); // Plus personne à ajouter : replié
       expect(supabaseMock['contributeToGift']).toHaveBeenCalledWith('g1', null);
       expect(supabaseMock['saveContribution']).toHaveBeenCalledTimes(2); // Léo et Ana, pas le titulaire
       expect(supabaseMock['getContributions']).toHaveBeenCalled(); // Relue une seule fois à la fin

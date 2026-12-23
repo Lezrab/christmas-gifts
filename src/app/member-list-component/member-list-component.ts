@@ -122,7 +122,6 @@ export class MemberListComponent implements OnInit {
   potSplits = signal<Set<string>>(new Set());
   isSavingPot = signal(false); // Enregistrement en cours (avance ou remboursement)
   protected readonly euros = euros;
-  contributionAmountDraft: number | null = null;
   private readonly contributionsByGift = computed(() => {
     const map = new Map<string, GiftContribution[]>();
     for (const c of this.contributions()) {
@@ -502,8 +501,8 @@ export class MemberListComponent implements OnInit {
     };
     // La cagnotte est tenue dans cette fenêtre (plus dans les détails)
     this.potNameDraft = '';
+    this.potAddOpen.set(false);
     if (this.showPotChoice()) void this.loadPotPeople();
-    this.contributionAmountDraft = null;
     // Lien déjà enregistré : pas de nouvel aperçu tant qu'on ne le change pas
     this.lastPreviewedUrl = gift.url?.trim() ?? '';
     this.giftError.set('');
@@ -581,7 +580,6 @@ export class MemberListComponent implements OnInit {
 
   openDetailsModal(gift: Gift) {
     this.selectedGift.set(gift);
-    this.contributionAmountDraft = null;
     this.unitsDraft = 1;
     this.revealDraft = '';
     this.comments.set([]);
@@ -1295,12 +1293,19 @@ export class MemberListComponent implements OnInit {
     return !advance || !this.samePerson(c.user_id, c.contributor_name, advance.user_id, advance.advancer_name);
   }
 
+  // Case « Remboursé » : seulement quand il y a quelqu'un à rembourser (argent avancé ou cadeau acheté)
+  showReimbursed(gift: Gift, c: GiftContribution): boolean {
+    const paid = !!this.advanceFor(gift.id) || this.lotsFor(gift.id).length > 0 || !!c.is_reimbursed;
+    return paid && this.canBeReimbursed(gift, c);
+  }
+
   // --- Participants ajoutés par n'importe qui du groupe : en un clic, sans formulaire à enregistrer ---
 
-  // Membres des groupes de la liste (sauf son titulaire et soi), proposés en boutons « + Prénom ».
+  // Membres des groupes de la liste (sauf son titulaire et soi), proposés en boutons.
   // label : le prénom, suivi du groupe quand deux membres portent le même (« Léo (Amis) »)
   potPeople = signal<PotPerson[]>([]);
   potNameDraft = ''; // « Autre prénom » : quelqu'un sans compte
+  potAddOpen = signal(false); // « + Ajouter quelqu'un » déplié
 
   private potPeopleOf = ''; // Liste pour laquelle potPeople a été calculé (son titulaire en est exclu)
 
@@ -1406,7 +1411,7 @@ export class MemberListComponent implements OnInit {
     const giftId = gift.id;
     const missing = this.missingPeople(gift);
     const meToo = !this.myContribution(giftId);
-    await this.savePot(async () => {
+    const saved = await this.savePot(async () => {
       const failed: string[] = [];
       if (meToo) await this.supabaseSvc.contributeToGift(giftId, null).catch(() => failed.push('toi'));
       for (const person of missing) {
@@ -1414,7 +1419,9 @@ export class MemberListComponent implements OnInit {
       }
       if (failed.length) throw new Error(`Pas pu ajouter : ${failed.join(', ')}`);
     }, 'Tout le groupe participe 👥');
+    if (saved) this.potAddOpen.set(false);
   }
+
   // Montant modifié sur la ligne d'un participant (vide : sans montant)
   async setContributionAmount(gift: Gift, c: GiftContribution, input: HTMLInputElement) {
     const raw = input.value.trim();
@@ -1469,38 +1476,23 @@ export class MemberListComponent implements OnInit {
     this.advances.set(advances);
   }
 
+  // Rejoindre la cagnotte, sans montant : le curseur va ensuite sur sa ligne pour l'indiquer
   async contribute(gift: Gift) {
     if (!gift.id) return;
-    const raw = this.contributionAmountDraft;
-    const amount =
-      raw === null || raw === undefined || (raw as unknown) === '' ? null : Number(raw);
-    if (amount !== null && (!Number.isFinite(amount) || amount <= 0)) {
-      this.toastSvc.show('Montant invalide', 'error');
-      return;
-    }
-    const isUpdate = !!this.myContribution(gift.id);
-    try {
-      await this.supabaseSvc.contributeToGift(gift.id, amount);
-      this.contributions.set(await this.supabaseSvc.getContributions(this.memberId));
-      this.contributionAmountDraft = null;
-      this.toastSvc.show(isUpdate ? 'Participation modifiée' : 'Participation enregistrée 👥');
-    } catch (err: any) {
-      console.error(err);
-      this.toastSvc.show(err?.message ?? "Impossible d'enregistrer la participation", 'error');
-    }
+    const giftId = gift.id;
+    const saved = await this.savePot(() => this.supabaseSvc.contributeToGift(giftId, null), 'Tu participes 👥');
+    if (!saved) return;
+    afterNextRender(
+      () => this.giftModal?.nativeElement.querySelector<HTMLInputElement>('.contribution-mine .contribution-amount input')?.focus(),
+      { injector: this.injector },
+    );
   }
 
+  // Relu plutôt que retiré localement : à parts égales, la part des autres change
   async withdrawContribution(gift: Gift) {
     if (!gift.id) return;
-    try {
-      await this.supabaseSvc.withdrawContribution(gift.id);
-      // Relu plutôt que retiré localement : à parts égales, la part des autres change
-      this.contributions.set(await this.supabaseSvc.getContributions(this.memberId));
-      this.toastSvc.show('Participation retirée');
-    } catch (err) {
-      console.error(err);
-      this.toastSvc.show('Impossible de retirer la participation', 'error');
-    }
+    const giftId = gift.id;
+    await this.savePot(() => this.supabaseSvc.withdrawContribution(giftId), 'Participation retirée');
   }
 
   // Met à jour un cadeau localement (liste + modale de détails si ouverte) sans tout recharger

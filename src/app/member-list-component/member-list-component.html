@@ -492,37 +492,73 @@
     @if (showPotChoice()) {
       @if (editedGift(); as gift) {
       <div class="detail-item full-width pot-section">
-        <span class="detail-label">👥 Cagnotte</span>
-        <!-- Répartition : à parts égales (la base calcule la part de chacun) ou montant libre -->
-        <div class="pot-split" role="group" aria-label="Répartition de la cagnotte">
-          <button
-            type="button"
-            [class.active]="isEqualSplit(gift.id)"
-            [attr.aria-pressed]="isEqualSplit(gift.id)"
-            [disabled]="isSavingPot()"
-            (click)="setPotSplit(gift, true)">À parts égales</button>
-          <button
-            type="button"
-            [class.active]="!isEqualSplit(gift.id)"
-            [attr.aria-pressed]="!isEqualSplit(gift.id)"
-            [disabled]="isSavingPot()"
-            (click)="setPotSplit(gift, false)">Montant libre</button>
-        </div>
-        @if (isEqualSplit(gift.id)) {
-          <p class="pot-split-hint">
-            @if (potGoal(gift)) {
-              Le prix est partagé entre les participants{{ equalShare(gift) ? ' : ' + euros(equalShare(gift)!) + ' chacun' + (myContribution(gift.id) ? '' : ' en comptant ta part') : '' }}.
+        <span class="detail-label">👥 Cadeau à plusieurs</span>
+        @if (contributionsFor(gift.id).length === 0) {
+          <!-- Vide : juste de quoi commencer -->
+          <p class="pot-intro">
+            @if (potGoal(gift); as goal) {
+              Partagez les {{ euros(goal) }} à plusieurs{{ isEqualSplit(gift.id) ? ', à parts égales' : '' }}.
             } @else {
-              Indique un prix à l'idée pour calculer la part de chacun.
+              Offrez ce cadeau à plusieurs{{ isEqualSplit(gift.id) ? ', à parts égales' : '' }}.
             }
           </p>
-        }
-        @if (contributionsFor(gift.id).length === 0) {
-          <p class="no-comments">Personne ne participe encore. Un cadeau à plusieurs ?</p>
         } @else {
+          <!-- Où en est la cagnotte -->
+          @if (potGoal(gift); as goal) {
+            <div
+              class="pot-bar"
+              role="progressbar"
+              aria-label="Cagnotte"
+              aria-valuemin="0"
+              aria-valuemax="100"
+              [attr.aria-valuenow]="potPercent(gift)">
+              <span [style.width.%]="potPercent(gift)"></span>
+            </div>
+            <p class="contribution-total">
+              <strong>{{ euros(contributionTotal(gift.id)) }}</strong> sur {{ euros(goal) }} ·
+              @if (potRemaining(gift); as remaining) {
+                reste <strong>{{ euros(remaining) }}</strong>
+              } @else {
+                cagnotte complète 🎉
+              }
+            </p>
+          } @else if (contributionTotal(gift.id) > 0) {
+            <p class="contribution-total">Total : <strong>{{ euros(contributionTotal(gift.id)) }}</strong></p>
+          }
+
+          <!-- Qui participe, et le partage : libre, ou égal (la base calcule la part de chacun) -->
+          <div class="pot-head">
+            <strong>Participants</strong>
+            <div class="pot-split-choice">
+              <span id="pot-split-label">Partage :</span>
+              <div class="pot-split" role="group" aria-labelledby="pot-split-label">
+                <button
+                  type="button"
+                  [class.active]="!isEqualSplit(gift.id)"
+                  [attr.aria-pressed]="!isEqualSplit(gift.id)"
+                  [disabled]="isSavingPot()"
+                  (click)="setPotSplit(gift, false)">Libre</button>
+                <button
+                  type="button"
+                  [class.active]="isEqualSplit(gift.id)"
+                  [attr.aria-pressed]="isEqualSplit(gift.id)"
+                  [disabled]="isSavingPot()"
+                  (click)="setPotSplit(gift, true)">Égal</button>
+              </div>
+            </div>
+          </div>
+          @if (isEqualSplit(gift.id)) {
+            <p class="pot-split-hint">
+              @if (potGoal(gift)) {
+                Le prix est partagé entre les participants{{ equalShare(gift) ? ' : ' + euros(equalShare(gift)!) + ' chacun' + (myContribution(gift.id) ? '' : ' en comptant ta part') : '' }}.
+              } @else {
+                Indique un prix à l'idée pour calculer la part de chacun.
+              }
+            </p>
+          }
           <ul class="contribution-list">
             @for (c of contributionsFor(gift.id); track c.id) {
-              <li>
+              <li [class.contribution-mine]="c.is_mine">
                 <strong>{{ contributorLabel(c) }}</strong>
                 <span class="contribution-state">
                   @if (isEqualSplit(gift.id)) {
@@ -537,7 +573,7 @@
                         min="1"
                         step="1"
                         inputmode="decimal"
-                        placeholder="Montant"
+                        placeholder="0"
                         [value]="c.amount ?? ''"
                         [disabled]="isSavingPot()"
                         [attr.aria-label]="'Montant (' + (c.is_mine ? 'toi' : contributorLabel(c)) + ')'"
@@ -550,7 +586,7 @@
                       <small>À rembourser à {{ advance.advancer_name }}</small>
                     }
                   }
-                  @if (canBeReimbursed(gift, c)) {
+                  @if (showReimbursed(gift, c)) {
                     <label>
                       <input
                         #paid
@@ -561,97 +597,73 @@
                       Remboursé
                     </label>
                   }
-                  @if (!c.is_mine) {
-                    <button
-                      type="button"
-                      class="contribution-btn"
-                      [disabled]="isSavingPot()"
-                      [attr.aria-label]="'Retirer la participation de ' + contributorLabel(c)"
-                      (click)="removeContribution(c)">×</button>
-                  }
+                  <button
+                    type="button"
+                    class="contribution-btn"
+                    [disabled]="isSavingPot()"
+                    [attr.aria-label]="c.is_mine ? 'Retirer ma participation' : 'Retirer la participation de ' + contributorLabel(c)"
+                    (click)="c.is_mine ? withdrawContribution(gift) : removeContribution(c)">×</button>
                 </span>
               </li>
             }
           </ul>
         }
 
-        <!-- Ajout en un clic : un membre du groupe, tout le groupe, ou un prénom (quelqu'un sans compte) ;
-             le montant se met ensuite sur sa ligne -->
-        <div class="pot-add">
-          @for (p of missingPeople(gift); track p.id) {
-            <button type="button" class="pot-chip" [disabled]="isSavingPot()" (click)="addPerson(gift, p)">+ {{ p.label }}</button>
+        <!-- Participer (le montant se met ensuite sur sa ligne), ou ajouter quelqu'un -->
+        <div class="pot-actions">
+          @if (!myContribution(gift.id)) {
+            <button type="button" class="btn-save" [disabled]="isSavingPot()" (click)="contribute(gift)">Je participe</button>
           }
-          @if (missingPeople(gift).length + (myContribution(gift.id) ? 0 : 1) > 1) {
-            <button type="button" class="pot-chip pot-chip-all" [disabled]="isSavingPot()" (click)="addWholeGroup(gift)">
-              + Tout le groupe
-            </button>
-          }
-          <form class="pot-add-name" (ngSubmit)="addName(gift)">
-            <input
-              name="potName"
-              [(ngModel)]="potNameDraft"
-              maxlength="60"
-              autocomplete="off"
-              placeholder="Autre prénom, puis Entrée"
-              aria-label="Ajouter un participant par son prénom">
-            <button type="submit" class="btn-link" [disabled]="isSavingPot() || !potNameDraft.trim()">Ajouter</button>
-          </form>
+          <button
+            type="button"
+            class="btn-link"
+            [attr.aria-expanded]="potAddOpen()"
+            (click)="potAddOpen.set(!potAddOpen())">{{ contributionsFor(gift.id).length ? "+ Ajouter quelqu'un" : "Ajouter quelqu'un d'autre" }}</button>
         </div>
-        @if (potGoal(gift); as goal) {
-          <div
-            class="pot-bar"
-            role="progressbar"
-            aria-label="Cagnotte"
-            aria-valuemin="0"
-            aria-valuemax="100"
-            [attr.aria-valuenow]="potPercent(gift)">
-            <span [style.width.%]="potPercent(gift)"></span>
-          </div>
-          <p class="contribution-total">
-            <strong>{{ euros(contributionTotal(gift.id)) }}</strong> sur {{ euros(goal) }} ·
-            @if (potRemaining(gift); as remaining) {
-              reste <strong>{{ euros(remaining) }}</strong>
-            } @else {
-              cagnotte complète 🎉
+
+        <!-- Ajout en un clic : un membre du groupe, tout le groupe, ou un prénom (quelqu'un sans compte) -->
+        @if (potAddOpen()) {
+          <div class="pot-add" role="group" aria-labelledby="pot-add-label">
+            <p class="pot-add-title">
+              <strong id="pot-add-label">Qui participe aussi ?</strong>
+              <small>Ajouté dès que tu cliques ; × sur sa ligne pour le retirer.</small>
+            </p>
+            @for (p of missingPeople(gift); track p.id) {
+              <button type="button" class="pot-chip" [disabled]="isSavingPot()" (click)="addPerson(gift, p)">{{ p.label }}</button>
             }
-          </p>
-        } @else if (contributionTotal(gift.id) > 0) {
-          <p class="contribution-total">Total : <strong>{{ euros(contributionTotal(gift.id)) }}</strong></p>
+            @if (missingPeople(gift).length + (myContribution(gift.id) ? 0 : 1) > 1) {
+              <button type="button" class="pot-chip pot-chip-all" [disabled]="isSavingPot()" (click)="addWholeGroup(gift)">
+                Tout le groupe
+              </button>
+            }
+            <form class="pot-add-name" (ngSubmit)="addName(gift)">
+              <input
+                name="potName"
+                [(ngModel)]="potNameDraft"
+                maxlength="60"
+                autocomplete="off"
+                placeholder="Autre prénom"
+                aria-label="Ajouter un participant par son prénom">
+              <button type="submit" class="btn-link" [disabled]="isSavingPot() || !potNameDraft.trim()">Ajouter</button>
+            </form>
+          </div>
         }
 
         @if (advanceFor(gift.id); as advance) {
           <div class="advance">
             @if (advance.is_mine) {
               <span>💳 <strong>Tu avances l'argent.</strong> Coche les participants qui t'ont remboursé.</span>
-              <button class="btn-link" [disabled]="isSavingPot()" (click)="setAdvance(gift, false)">Ne plus avancer</button>
+              <button type="button" class="btn-link" [disabled]="isSavingPot()" (click)="setAdvance(gift, false)">Ne plus avancer</button>
             } @else {
               <span>💳 <strong>{{ advance.advancer_name }}</strong> avance l'argent.</span>
             }
           </div>
         } @else if (contributionsFor(gift.id).length) {
           <div class="advance">
-            <span>💳 Personne n'avance encore l'argent.</span>
-            <button class="btn-cancel" [disabled]="isSavingPot()" (click)="setAdvance(gift, true)">J'avance l'argent</button>
+            <span>💳 Qui paie en magasin ?</span>
+            <button type="button" class="btn-cancel" [disabled]="isSavingPot()" (click)="setAdvance(gift, true)">J'avance l'argent</button>
           </div>
         }
-
-        <!-- Rejoindre ou quitter la cagnotte (son montant se modifie ensuite sur sa ligne) -->
-        <div class="contribution-form">
-          @if (myContribution(gift.id)) {
-            <button class="btn-cancel" (click)="withdrawContribution(gift)">Je ne participe plus</button>
-          } @else {
-            @if (!isEqualSplit(gift.id)) {
-              <input
-                type="number"
-                min="1"
-                step="1"
-                [(ngModel)]="contributionAmountDraft"
-                placeholder="Montant (facultatif)"
-                aria-label="Montant de ma participation en euros">
-            }
-            <button class="btn-save" (click)="contribute(gift)">Je participe</button>
-          }
-        </div>
       </div>
       } @else {
         <div class="form-group">

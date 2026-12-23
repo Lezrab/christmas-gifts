@@ -142,22 +142,24 @@ C'est le jour où le cadeau est offert, donc celui où son destinataire le déco
 Dans la fenêtre **Modifier** de l'idée (plus dans la vue). À l'ajout d'une idée sur la liste de quelqu'un d'autre,
 on choisit déjà la répartition :
 
-- **Répartition**, au choix :
-  - **Montant libre** (par défaut) : chacun indique sa participation ;
-  - **À parts égales** : le prix est partagé entre les participants, au centime près. Les parts se recalculent
+- **Vide**, la section « Cadeau à plusieurs » ne propose que **Je participe** et **Ajouter quelqu'un d'autre**. Dès
+  qu'il y a un participant : la barre et le reste à payer, puis les participants, puis qui avance l'argent.
+- **Partage**, au choix, à côté des participants :
+  - **Libre** (« Montant libre » à l'ajout, par défaut) : chacun indique sa participation ;
+  - **Égal** (« À parts égales » à l'ajout) : le prix est partagé entre les participants, au centime près. Les parts se recalculent
     quand quelqu'un rejoint ou quitte la cagnotte. Les montants libres déjà saisis sont gardés et reviennent si
     on repasse en montant libre.
 
-- **Je participe** : on indique son montant (modifiable, ou « Retirer »).
-- **Ajouter des participants en un clic** : un bouton « + Prénom » par membre du groupe (il retrouvera la participation
-  dans « Mes achats »), **+ Tout le groupe** (tout le monde d'un coup, soi compris, jamais le titulaire de la liste),
+- **Je participe** : un clic suffit ; on indique ensuite son montant sur sa ligne, et × pour se retirer.
+- **+ Ajouter quelqu'un** déplie « Qui participe aussi ? », où chaque clic ajoute aussitôt : un bouton par membre du groupe (il retrouvera la participation
+  dans « Mes achats »), **Tout le groupe** (tout le monde d'un coup, soi compris, jamais le titulaire de la liste),
   ou un autre prénom suivi d'Entrée (quelqu'un sans compte). On retire ensuite qui ne participe pas avec ×.
 - **Prénoms identiques** : deux membres du même prénom sont deux personnes (rapprochées par leur compte), affichées
   avec leur groupe : « Léo (Famille) », « Léo (Amis) ». Un prénom tapé qui en désigne plusieurs n'ajoute personne :
   on choisit avec les boutons. Deux personnes sans compte ne peuvent pas avoir le même prénom dans une cagnotte.
 - **Montant** : modifiable directement sur la ligne de chacun (montant libre), enregistré en quittant le champ.
 - **J'avance l'argent** : une personne paie le cadeau et note qui l'a **remboursée** (case « Remboursé », que tout
-  le groupe peut cocher).
+  le groupe peut cocher). La case n'apparaît qu'une fois l'argent avancé ou le cadeau acheté.
 - **Objectif** : le prix × les exemplaires, moins ceux achetés séparément par des personnes hors de la cagnotte.
 - Rien de tout cela n'est visible du titulaire.
 

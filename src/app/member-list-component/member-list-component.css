@@ -1081,6 +1081,7 @@ span.favorite-toggle {
 
 .contribution-list li {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 10px;
   padding: 6px 10px;
@@ -1098,11 +1099,12 @@ span.favorite-toggle {
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 2px 12px;
+  gap: 2px 8px;
 }
 
 .contribution-state label {
   display: inline-flex;
+  font-size: 0.85rem;
   align-items: center;
   gap: 6px;
   cursor: pointer;
@@ -1223,18 +1225,59 @@ span.favorite-toggle {
   }
 }
 
-/* Ajout en un clic : « + Prénom » par membre du groupe, « + Tout le groupe », ou un autre prénom */
+.pot-intro {
+  margin: 0 0 10px;
+}
+
+/* « Participants » à gauche, le partage à droite */
+.pot-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-bottom: 8px;
+}
+
+.pot-split-choice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+
+.pot-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+/* « + Ajouter quelqu'un », déplié : un membre du groupe, tout le groupe, ou un autre prénom */
 .pot-add {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  margin: 4px 0 10px;
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--color-bg);
+}
+
+.pot-add-title {
+  flex-basis: 100%;
+  margin: 0 0 4px;
+}
+
+.pot-add-title small {
+  display: block;
+  color: var(--color-muted);
 }
 
 .pot-chip {
   padding: 6px 12px;
-  border: 1px dashed var(--color-line);
+  border: 1px solid var(--color-line);
   border-radius: 999px;
   background: var(--color-surface);
   color: var(--color-ink);
@@ -1244,7 +1287,6 @@ span.favorite-toggle {
 }
 
 .pot-chip-all {
-  border-style: solid;
   font-weight: bold;
 }
 
@@ -1297,24 +1339,10 @@ span.favorite-toggle {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin: 0 0 12px;
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-line);
   font-size: 0.9rem;
-}
-
-.contribution-form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-}
-
-.contribution-form input {
-  flex: 1;
-  min-width: 140px;
-  padding: 8px 10px;
-  border: 1px solid var(--color-line);
-  border-radius: 8px;
-  font-family: var(--font-body);
 }
 
 @media print {
@@ -1336,10 +1364,9 @@ span.favorite-toggle {
   text-decoration: none;
 }
 
-/* Répartition de la cagnotte : à parts égales ou montant libre */
+/* Partage de la cagnotte : libre ou égal */
 .pot-split {
   display: inline-flex;
-  margin: 6px 0 4px;
   border: 1px solid var(--color-line);
   border-radius: 999px;
   overflow: hidden;
