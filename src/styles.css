@@ -1018,7 +1018,8 @@ textarea {
   text-transform: none;
 }
 
-.modal .form-group input[type='checkbox'] {
+.modal .form-group input[type='checkbox'],
+.modal .form-group input[type='radio'] {
   width: auto;
 }
 

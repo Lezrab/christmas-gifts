@@ -1202,7 +1202,7 @@ describe('MemberListComponent', () => {
     });
   });
 
-  describe('« Je l’ai acheté » dans la fenêtre d’ajout / modification', () => {
+  describe('« Déjà acheté ? » dans la fenêtre d’ajout / modification', () => {
     const later = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(
       new Date(Date.now() + 9 * 86_400_000),
     );
@@ -1264,10 +1264,29 @@ describe('MemberListComponent', () => {
       expect(component.canBuyInModal()).toBe(false); // Sa date se change avec le champ « Offert le »
     });
 
+    it('la date n’apparaît qu’après « Oui, par moi »', async () => {
+      const el = fixture.nativeElement as HTMLElement;
+      component.openGiftModal();
+      fixture.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const [no, yes] = el.querySelectorAll<HTMLInputElement>('input[name="giftBought"]');
+      expect(no.checked).toBe(true);
+      expect(el.querySelector('#gift-buy-reveal')).toBeNull();
+
+      yes.click();
+      fixture.detectChanges();
+      expect(component.buyDraft.on).toBe(true);
+      expect(el.querySelector('#gift-buy-reveal')).not.toBeNull();
+    });
+
     it('jamais sur sa propre liste', () => {
       vi.spyOn(component, 'showPotChoice').mockReturnValue(false);
       component.openGiftModal();
+      fixture.changeDetectorRef.markForCheck();
+      fixture.detectChanges();
       expect(component.canBuyInModal()).toBe(false);
+      expect((fixture.nativeElement as HTMLElement).querySelector('.buy-now')).toBeNull();
     });
   });
 

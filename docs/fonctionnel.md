@@ -108,8 +108,9 @@ Pour une idée en plusieurs exemplaires (ex. 3 verres), chacun en prend quelques
 
 ### 6.3 Ajouter une idée déjà achetée
 
-Dans la fenêtre d'ajout ou de modification, sur la liste de quelqu'un d'autre : **🛒 Je l'ai acheté**, avec le nombre
-d'exemplaires et le jour où ce sera offert. Tout est enregistré d'un coup, sans repasser par « Marquer comme acheté ».
+Dans la fenêtre d'ajout ou de modification, sur la liste de quelqu'un d'autre : bloc **🛒 Déjà acheté ?**
+(« Non » par défaut). Avec « Oui, par moi », on indique le nombre d'exemplaires et le jour où ce sera offert.
+Ce bloc n'existe jamais sur sa propre liste. Tout est enregistré d'un coup, sans repasser par « Marquer comme acheté ».
 
 ### 6.4 La date de remise
 
@@ -119,7 +120,7 @@ C'est le jour où le cadeau est offert, donc celui où son destinataire le déco
 - Par défaut : le **prochain Noël ou anniversaire**, le plus proche (date « habituelle »).
 - Elle s'affiche sur la carte (« 🎁 25 déc. », toutes les dates si plusieurs achats).
 - Elle se choisit au moment de l'achat et se change ensuite : dans les détails (🛒 Achats), dans la fenêtre
-  « Modifier » de l'idée, ou dans « Mes achats ». À l'ajout d'une idée, il n'y en a pas : elle n'est pas encore achetée.
+  « Modifier » de l'idée, ou dans « Mes achats ». À l'ajout d'une idée, elle n'est demandée que si on l'a déjà achetée (6.3).
   « Date habituelle » revient au calcul par défaut. Pas de date passée, pas plus de deux ans à l'avance.
 - La changer : la personne qui a acheté, qui participe à la cagnotte ou qui avance l'argent. La voir : tout le groupe.
 - **Jamais visible par le titulaire de la liste.** Une idée qu'on ajoute à sa propre liste n'a pas de date.

@@ -470,7 +470,7 @@ export class MemberListComponent implements OnInit {
     return this.newGift.id ? (this.gifts().find((g) => g.id === this.newGift.id) ?? null) : null;
   }
 
-  // « Je l'ai acheté » dans la fenêtre d'ajout / modification, avec le jour où ce sera offert :
+  // « Déjà acheté ? » dans la fenêtre d'ajout / modification, avec le jour où ce sera offert :
   // évite d'ajouter l'idée, puis de la marquer comme achetée, puis de choisir la date
   buyDraft = { on: false, units: 1, revealOn: '' };
 

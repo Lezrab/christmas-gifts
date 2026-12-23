@@ -667,10 +667,18 @@
     <!-- Déjà acheté : on le note tout de suite, avec le jour où ce sera offert -->
     @if (canBuyInModal()) {
       <div class="form-group buy-now">
-        <label class="checkbox-line">
-          <input type="checkbox" [(ngModel)]="buyDraft.on">
-          🛒 Je l'ai acheté
-        </label>
+        <div class="buy-now-choice" role="radiogroup" aria-labelledby="gift-buy-title">
+          <span id="gift-buy-title" class="buy-now-title">🛒 Déjà acheté ?</span>
+          <label class="checkbox-line">
+            <input type="radio" name="giftBought" [value]="false" [(ngModel)]="buyDraft.on">
+            Non
+          </label>
+          <label class="checkbox-line">
+            <input type="radio" name="giftBought" [value]="true" [(ngModel)]="buyDraft.on">
+            Oui, par moi
+          </label>
+        </div>
+        <small class="reveal-hint">{{ memberName() }} ne verra pas cette réponse.</small>
         @if (buyDraft.on) {
           <div class="form-row">
             @if ((newGift.quantity ?? 1) > 1) {
