@@ -30,6 +30,10 @@ interface ProfileSection {
 
 type GroupChoice = 'none' | GroupRole;
 
+// « Chloé » → « chloe »
+const searchable = (text: string) =>
+  text.normalize('NFD').replace(/\p{Diacritic}/gu, '').trim().toLowerCase();
+
 @Component({
   selector: 'app-landing',
   standalone: true,
@@ -112,6 +116,24 @@ export class LandingComponent implements OnInit {
   });
 
   readonly showSectionTitles = computed(() => this.sections().length > 1);
+
+  // Recherche d'un profil par son prénom, sans tenir compte des accents ni des majuscules
+  readonly searchQuery = signal('');
+  readonly isSearching = computed(() => !!searchable(this.searchQuery()));
+
+  // Inutile avec un seul profil à l'écran (mais jamais retirée pendant une recherche)
+  readonly showSearch = computed(
+    () => this.isSearching() || new Set(this.sections().flatMap((s) => s.members.map((m) => m.id))).size > 1,
+  );
+
+  // Sections affichées : pendant une recherche, seulement les profils trouvés (sans « Ajouter »)
+  readonly visibleSections = computed<ProfileSection[]>(() => {
+    const query = searchable(this.searchQuery());
+    if (!query) return this.sections();
+    return this.sections()
+      .map((s) => ({ ...s, canAdd: false, members: s.members.filter((m) => searchable(m.name).includes(query)) }))
+      .filter((s) => s.members.length > 0);
+  });
 
   // Connecté sans aucun groupe : il faut qu'un admin l'ajoute
   readonly hasNoGroup = computed(

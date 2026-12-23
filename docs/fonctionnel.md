@@ -46,6 +46,7 @@ quand c'est accepté). En attendant : « Vérifier si c'est validé » ou « Ann
 ## 4. L'accueil
 
 - Les profils de ses groupes, avec leur photo (ou une initiale colorée) ; un clic ouvre la liste.
+- **Recherche** d'un profil par son prénom, sans tenir compte des accents ni des majuscules (dès deux profils affichés).
 - Pour les admins :
   - **Demandes de profil en attente** : Accepter / Refuser ;
   - ajout, modification (prénom, photo, anniversaire, groupes) et suppression de profils ;

@@ -281,6 +281,31 @@ describe('Landing', () => {
       ]);
     });
 
+    it('recherche un profil sans accents ni majuscules, dans tous ses groupes', () => {
+      logInAs('2', { admin: true });
+      const found = () => component.visibleSections().map((s) => [s.name, s.members.map((m) => m.name)]);
+
+      component.searchQuery.set(' CHLOE ');
+      expect(found()).toEqual([['Sans groupe', ['Chloé']]]);
+      component.searchQuery.set('ali');
+      expect(found()).toEqual([['Famille', ['Alice']], ['Amis', ['Alice']]]);
+      expect(component.visibleSections().some((s) => s.canAdd)).toBe(false);
+
+      component.searchQuery.set('zzz');
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('.search-empty')?.textContent).toContain('Aucun profil');
+      el.querySelector<HTMLButtonElement>('.search-empty button')!.click();
+      expect(component.visibleSections()).toEqual(component.sections());
+    });
+
+    it('pas de recherche quand on ne voit que sa propre carte', () => {
+      logInAs('3');
+      expect(component.showSearch()).toBe(false);
+      logInAs('2'); // Famille : Alice et Bob
+      expect(component.showSearch()).toBe(true);
+    });
+
     it('en vue membre, le super-admin voit le site comme un membre simple', () => {
       logInAs('2', { admin: true }); // Bob : Famille seulement
       auth.setViewAsMember(true);

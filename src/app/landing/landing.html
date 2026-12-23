@@ -44,13 +44,29 @@
       <p>Chargement des profils...</p>
     </div>
   } @else {
-    @for (section of sections(); track section.id ?? section.name) {
+    @if (showSearch()) {
+      <input
+        type="search"
+        class="profile-search"
+        aria-label="Rechercher un profil"
+        placeholder="🔍 Rechercher un profil..."
+        autocomplete="off"
+        [ngModel]="searchQuery()"
+        (ngModelChange)="searchQuery.set($event)">
+    }
+    @if (isSearching() && !visibleSections().length) {
+      <div class="search-empty">
+        <p role="status">Aucun profil ne correspond à ta recherche.</p>
+        <button type="button" class="btn-reset" (click)="searchQuery.set('')">Effacer la recherche</button>
+      </div>
+    }
+    @for (section of visibleSections(); track section.id ?? section.name) {
       <section class="profile-section">
         @if (showSectionTitles() && section.name) {
           <h2 class="section-title">{{ section.name }}</h2>
         }
 
-        <div class="grid-container">
+        <div class="grid-container" [class.searching]="isSearching()">
           @for (member of section.members; track member.id) {
             <div class="card profile">
               @if (canEditMember(member)) {

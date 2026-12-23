@@ -59,6 +59,38 @@
   margin-top: 40px;
 }
 
+/* Un seul profil trouvé : sa carte garde sa taille au lieu de prendre toute la largeur */
+@media (min-width: 601px) {
+  .grid-container.searching {
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  }
+}
+
+/* Recherche d'un profil */
+.profile-search {
+  width: 100%;
+  max-width: 420px;
+  box-sizing: border-box;
+  margin-top: 20px;
+  padding: 10px 16px;
+  border: 1px solid var(--color-line);
+  border-radius: 20px;
+  font-family: var(--font-body);
+  font-size: 16px; /* Pas de zoom automatique sur iPhone */
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+.profile-search:focus {
+  outline: none;
+  border-color: var(--color-teal);
+}
+
+.search-empty {
+  padding: 40px 20px;
+  color: var(--color-muted);
+}
+
 /* Base des carrés */
 .card {
   /* On enlève l'aspect-ratio fixe pour laisser la carte s'adapter au contenu */
