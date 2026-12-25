@@ -207,6 +207,10 @@ jamais les événements de sa propre liste.
 Chaque personne n'apparaît qu'une fois dans les filtres, sous son nom actuel, même si elle a agi avant d'avoir un
 profil (mail) ou sous un ancien nom.
 
+**Effacer une liste** (par exemple une liste de test) : une fois son profil supprimé définitivement (accueil,
+🗑️ Corbeille), la choisir dans le filtre par liste puis « Effacer cette liste de l'historique ». Irréversible.
+Une liste dont le profil existe encore ne peut pas être effacée.
+
 ## 13. Thèmes
 
 En mode automatique, selon la date : Nouvel An (1er–6 janvier), Saint-Valentin (1er–14 février), Pâques

@@ -12,6 +12,7 @@ import { GiftEvent, GiftEventAction } from '../models/gift/gift';
 import { Group } from '../models/group/group';
 import { euros } from '../models/purchase/purchase';
 import { GiftEventChoice, Supabase } from '../services/supabase';
+import { ConfirmService } from '../services/confirm';
 import { Toast } from '../services/toast';
 
 // Nombre d'événements chargés à la fois
@@ -31,6 +32,7 @@ export class HistoryComponent implements OnInit {
   private supabaseSvc = inject(Supabase);
   private router = inject(Router);
   private toastSvc = inject(Toast);
+  private confirmSvc = inject(ConfirmService);
 
   events = signal<GiftEvent[]>([]);
   groups = signal<Group[]>([]);
@@ -219,6 +221,33 @@ export class HistoryComponent implements OnInit {
     () =>
       !!(this.groupFilter() || this.memberFilter() || this.actorFilter() || this.actionFilter()),
   );
+
+  readonly selectedList = computed(() => this.members().find((m) => m.id === this.memberFilter()));
+  isDeletingList = signal(false);
+
+  // Liste d'un profil déjà supprimé définitivement : efface aussi ses événements
+  async deleteListHistory() {
+    const list = this.selectedList();
+    if (!list?.deleted || this.isDeletingList()) return;
+    const confirmed = await this.confirmSvc.ask(
+      `Effacer de l'historique toutes les actions de la liste de ${list.name} ? Cette action est irréversible.`,
+      'Effacer',
+    );
+    if (!confirmed) return;
+
+    this.isDeletingList.set(true);
+    try {
+      await this.supabaseSvc.deleteListHistory(list.id);
+    } catch (err) {
+      console.error(err);
+      this.toastSvc.show("Erreur lors de la suppression de l'historique", 'error');
+      return;
+    } finally {
+      this.isDeletingList.set(false);
+    }
+    this.toastSvc.show(`Liste de ${list.name} effacée de l'historique`);
+    await this.resetFilters();
+  }
 
   async ngOnInit() {
     const [groups] = await Promise.all([

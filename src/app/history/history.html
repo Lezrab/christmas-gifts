@@ -26,7 +26,7 @@
     <select [ngModel]="memberFilter()" (ngModelChange)="setMemberFilter($event)" aria-label="Filtrer par liste">
       <option value="">Toutes les listes</option>
       @for (member of members(); track member.id) {
-        <option [value]="member.id">Liste de {{ member.name }}</option>
+        <option [value]="member.id">Liste de {{ member.name }}{{ member.deleted ? ' (supprimée)' : '' }}</option>
       }
     </select>
     <select [ngModel]="actionFilter()" (ngModelChange)="setActionFilter($event)" aria-label="Filtrer par action">
@@ -43,6 +43,20 @@
       <button class="btn-link" (click)="resetFilters()">Réinitialiser</button>
     }
   </div>
+
+  @if (selectedList(); as list) {
+    @if (list.deleted) {
+      <p class="history-list-note">
+        Ce profil a été supprimé définitivement.
+        <button class="btn-link" [disabled]="isDeletingList()" (click)="deleteListHistory()">🗑️ Effacer cette liste de l'historique</button>
+      </p>
+    } @else if (list.deleted === false) {
+      <p class="history-list-note">
+        Pour effacer cette liste, supprime d'abord son profil : sur l'accueil, mets-le à la corbeille, puis
+        🗑️ Corbeille → « Supprimer déf. ».
+      </p>
+    }
+  }
 
   @if (isLoading()) {
     <div class="spinner"></div>

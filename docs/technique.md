@@ -158,7 +158,7 @@ les boutiques). Envoi réservé aux comptes associés à un profil, 5 Mo, images
 | Commentaires | RLS : pas sur sa propre liste |
 | Idées proposées | RLS : `proposed_by` non nul invisible pour le titulaire |
 | Corbeille vidée | `purge_trash` garde les idées payées avec `hidden_from_owner` (RLS : invisibles pour le titulaire) |
-| Historique | Pas de lecture directe ; les fonctions excluent sa propre liste |
+| Historique | Pas de lecture directe ; les fonctions excluent sa propre liste. `delete_list_history` (super-admin) n'efface que les événements d'un profil qui n'existe plus |
 | Mails | Le titulaire n'est jamais destinataire |
 | Cadeaux reçus | `get_received_gifts` : seulement les achats dont la date de remise est passée |
 

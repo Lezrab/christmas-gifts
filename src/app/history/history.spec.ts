@@ -33,6 +33,7 @@ describe('HistoryComponent', () => {
   let component: HistoryComponent;
   let getPage: ReturnType<typeof vi.fn>;
   let getFilters: ReturnType<typeof vi.fn>;
+  let deleteListHistory: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
     getPage = vi.fn(async (limit: number, filters: GiftEventFilters, beforeId: number | null) =>
@@ -47,6 +48,7 @@ describe('HistoryComponent', () => {
         ? { members: [ZOE, BOB], actors: [PAPA] }
         : { members: [ZOE, BOB, ALICE], actors: [PAPA, MAMAN] },
     );
+    deleteListHistory = vi.fn().mockResolvedValue(undefined);
     await TestBed.configureTestingModule({
       imports: [HistoryComponent],
       providers: [
@@ -56,6 +58,7 @@ describe('HistoryComponent', () => {
           useValue: {
             getGiftEventsPage: getPage,
             getGiftEventFilters: getFilters,
+            deleteListHistory,
             getGroups: vi.fn().mockResolvedValue([
               { id: 'fam', name: 'Famille' },
               { id: 'amis', name: 'Amis' },
@@ -205,6 +208,54 @@ describe('HistoryComponent', () => {
 
     await component.loadMore();
     expect(component.events()).toHaveLength(100);
+  });
+
+  describe('effacer une liste supprimée', () => {
+    const note = () => (fixture.nativeElement as HTMLElement).querySelector('.history-list-note');
+    const choose = async (deleted: boolean) => {
+      getFilters.mockResolvedValue({ members: [{ ...BOB, deleted }], actors: [PAPA] });
+      await component.setGroupFilter('');
+      await component.setMemberFilter('bob');
+      await fixture.whenStable();
+    };
+    afterEach(() => vi.restoreAllMocks());
+
+    it('efface après confirmation, puis réinitialise les filtres', async () => {
+      const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      await choose(true);
+      note()!.querySelector('button')!.click();
+      await fixture.whenStable();
+
+      expect(confirm).toHaveBeenCalledOnce();
+      expect(deleteListHistory).toHaveBeenCalledWith('bob');
+      await vi.waitFor(() => expect(component.memberFilter()).toBe(''));
+    });
+
+    it('ne touche à rien sans confirmation', async () => {
+      vi.spyOn(window, 'confirm').mockReturnValue(false);
+      await choose(true);
+      await component.deleteListHistory();
+      expect(deleteListHistory).not.toHaveBeenCalled();
+      expect(component.memberFilter()).toBe('bob');
+    });
+
+    it('garde le filtre si la base refuse', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      vi.spyOn(window, 'confirm').mockReturnValue(true);
+      deleteListHistory.mockRejectedValueOnce(new Error('refus'));
+      await choose(true);
+      await component.deleteListHistory();
+      expect(component.memberFilter()).toBe('bob');
+      expect(component.isDeletingList()).toBe(false);
+    });
+
+    it('profil encore là : explique, sans bouton', async () => {
+      await choose(false);
+      expect(note()!.textContent).toContain('Corbeille');
+      expect(note()!.querySelector('button')).toBeNull();
+      await component.deleteListHistory();
+      expect(deleteListHistory).not.toHaveBeenCalled();
+    });
   });
 
   it("distingue le type d'événement", () => {

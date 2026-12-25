@@ -127,9 +127,13 @@ function rpc(name, args, user) {
         .slice(0, args.p_limit);
     case 'get_gift_event_filters':
       return {
-        member_choices: choices(db.events.filter((e) => e.member_id).map((e) => [e.member_id, e.member_name])),
+        member_choices: choices(db.events.filter((e) => e.member_id).map((e) => [e.member_id, e.member_name])).map((c) => ({
+          ...c,
+          deleted: !db.profiles.some((p) => p.id === c.id),
+        })),
         actor_choices: choices(db.events.map((e) => [e.actor_profile_id ?? e.actor_name, e.actor_name])),
       };
+    case 'delete_list_history':
     case 'contribute_to_gift':
     case 'withdraw_contribution':
     case 'set_site_theme':

@@ -61,6 +61,7 @@ export interface GiftEventFilters {
 export interface GiftEventChoice {
   id: string;
   name: string;
+  deleted?: boolean; // Liste dont le profil a été supprimé définitivement
 }
 
 // Client Supabase, remplaçable dans les tests
@@ -207,6 +208,12 @@ export class Supabase {
     });
     if (error) throw error;
     return { members: data?.member_choices ?? [], actors: data?.actor_choices ?? [] };
+  }
+
+  // Efface de l'historique une liste dont le profil n'existe plus (super-admin, vérifié côté base)
+  async deleteListHistory(memberId: string) {
+    const { error } = await this.supabase.rpc('delete_list_history', { p_member_id: memberId });
+    if (error) throw error;
   }
 
   // --- Groupes ---
