@@ -81,10 +81,16 @@ describe('Mes achats', () => {
   });
 
   describe('date de remise', () => {
+    // Horloge figée : le soir du 25 décembre, « le prochain Noël » est déjà révélé
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-10T12:00:00+01:00') });
+    });
+    afterEach(() => vi.useRealTimers());
+
     // Dates relatives à aujourd'hui (AAAA-MM-JJ, heure de Paris)
     const day = (offset: number) =>
       new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(Date.now() + offset * 86_400_000));
-    const nextChristmas = `${day(0) > `${day(0).slice(0, 4)}-12-25` ? Number(day(0).slice(0, 4)) + 1 : day(0).slice(0, 4)}-12-25`;
+    const nextChristmas = '2026-12-25';
 
     it('propose la date habituelle, modifiable, pour un cadeau acheté pas encore révélé', async () => {
       const fixture = await render(async () => [
@@ -135,6 +141,19 @@ describe('Mes achats', () => {
       expect(fixture.nativeElement.textContent).toContain('Tu en as acheté 2 sur 3.');
       expect(fixture.nativeElement.querySelectorAll('input[type="date"]')).toHaveLength(1);
       expect(fixture.nativeElement.textContent).toContain('🎁 Offert le');
+    });
+
+    it('le jour de Noël : modifiable jusqu’à 20 h, révélé ensuite', async () => {
+      const christmasGift = async () => [purchase({ is_buyer: true, reveal_on: nextChristmas, purchase_id: 'lot1' })];
+      vi.setSystemTime(new Date('2026-12-25T19:59:00+01:00'));
+      const before = await render(christmasGift);
+      expect(before.nativeElement.querySelector('input[type="date"]')).not.toBeNull();
+
+      TestBed.resetTestingModule();
+      vi.setSystemTime(new Date('2026-12-25T20:01:00+01:00'));
+      const after = await render(christmasGift);
+      expect(after.nativeElement.querySelector('input[type="date"]')).toBeNull();
+      expect(after.nativeElement.textContent).toContain('Révélé à Hugo le');
     });
 
     it('cadeau déjà révélé : la date est juste rappelée', async () => {
