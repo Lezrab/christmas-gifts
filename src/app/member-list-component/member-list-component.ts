@@ -278,6 +278,7 @@ export class MemberListComponent implements OnInit {
         if (stale()) return;
         // Idée en plusieurs exemplaires : elle reste dans la liste tant qu'il en manque
         const quantities = new Map(data.map((g) => [g.id, g.quantity ?? 1]));
+        const icons = new Map(data.map((g) => [g.id, g.site_icon])); // Pas renvoyés avec les cadeaux reçus
         const receivedIds = new Set(
           received.filter((r) => (r.quantity ?? 1) >= (quantities.get(r.gift_id) ?? 1)).map((r) => r.gift_id),
         );
@@ -296,6 +297,7 @@ export class MemberListComponent implements OnInit {
             proposed_by: r.proposed_by,
             is_important: false,
             image_from_link_preview: false,
+            site_icon: icons.get(r.gift_id) ?? null,
             is_purchased: true,
             received: r,
           })),
@@ -345,7 +347,7 @@ export class MemberListComponent implements OnInit {
       }
 
       this.gifts.set(this.sortGifts(data));
-      void this.loadSiteIcons(data);
+      void this.loadSiteIcons([...data, ...this.receivedGifts()]);
     } catch (err) {
       if (stale()) return;
       console.error(err);

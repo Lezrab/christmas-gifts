@@ -194,6 +194,7 @@
   .favorite-toggle,
   .empty-state,
   .gift-card.purchased,
+  .received-section,
   dialog {
     display: none !important;
   }
@@ -849,6 +850,7 @@ span.favorite-toggle {
 
 /* --- Cadeaux reçus (sa propre liste, après Noël / l'anniversaire) --- */
 .received-section {
+  width: 100%; /* Sinon réduite à la largeur de son texte (conteneur centré) : moins de colonnes */
   margin-top: 40px;
   padding-top: 20px;
   border-top: 2px dashed var(--color-line);
@@ -864,11 +866,16 @@ span.favorite-toggle {
   font-size: 0.9rem;
 }
 
-.gift-card.received {
-  border-top: 4px solid var(--color-mustard);
+.received-bar {
+  box-sizing: border-box;
+  text-align: center;
+  pointer-events: none; /* Le clic va à la carte */
 }
 
-.received-meta {
+/* Tous les noms d'une cagnotte, sans coupure à deux lignes */
+.gift-card .received-meta {
+  display: block;
+  overflow: visible;
   font-size: 0.85rem;
   color: var(--color-muted);
 }

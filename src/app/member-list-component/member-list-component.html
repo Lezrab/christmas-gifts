@@ -359,7 +359,7 @@
       </p>
       <div class="gift-grid">
         @for (gift of receivedGifts(); track gift.id) {
-          <div class="gift-card received" (click)="openDetailsModal(gift)">
+          <div class="gift-card purchased received" (click)="openDetailsModal(gift)">
             <div class="gift-image-preview">
               @if (gift.image_url) {
                 <img loading="lazy" [src]="gift.image_url" alt="">
@@ -368,9 +368,22 @@
                   <span>🎁</span>
                 </div>
               }
+              @if (siteIcon(gift); as icon) {
+                <img
+                  class="site-icon"
+                  loading="lazy"
+                  referrerpolicy="no-referrer"
+                  [src]="icon"
+                  [title]="siteName(gift)"
+                  alt=""
+                  (load)="$any($event.target).hidden = false"
+                  (error)="$any($event.target).hidden = true">
+              }
             </div>
+            <!-- Même barre que « ✓ Acheté », sans rien à cliquer -->
+            <div class="found-toggle active received-bar">✓ Reçu</div>
             <div class="gift-info">
-              <h3>
+              <h3 class="done">
                 <span
                   class="card-open"
                   role="button"

@@ -133,7 +133,8 @@ C'est le jour où le cadeau est offert, donc celui où son destinataire le déco
 - Tant que rien n'est révélé, l'idée reste dans sa liste, comme si de rien n'était (il ne peut pas toucher à « acheté »
   sur sa propre liste : décocher effacerait en secret les achats des autres).
 - Le jour venu, l'idée passe dans **🎉 Cadeaux reçus**, avec « Offert par… » (acheteurs, et participants une fois
-  tous les exemplaires révélés). Pour plusieurs exemplaires : « 2 déjà reçus » tant que tout n'est pas révélé.
+  tous les exemplaires révélés). Même carte qu'une idée achetée (photo en noir et blanc, titre barré, logo du site),
+  avec une barre « ✓ Reçu ». Pour plusieurs exemplaires : « 2 déjà reçus » tant que tout n'est pas révélé.
 - Une idée proposée par quelqu'un d'autre y arrive **sans son prix** (la base ne l'envoie pas) ; le lien reste.
   Ses propres idées gardent le leur. La cagnotte n'y montre que des prénoms, jamais de montant.
 

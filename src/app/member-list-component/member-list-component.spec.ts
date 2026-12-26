@@ -839,6 +839,38 @@ describe('MemberListComponent', () => {
     expect(component.gifts().map((g) => g.id)).toEqual(['g2']);
   });
 
+  it('cadeaux reçus : même style que « acheté », avec le logo du site et qui l’a offert', async () => {
+    logInAs('member-1', 'Alice', [{ profile_id: 'member-1', group_id: 'fam', role: 'member' }]);
+    const received = { purchased_at: '2026-12-02T10:00:00Z', revealed_on: '2026-12-25', offered_by: 'Maman, Paul', comment: null, price: null, image_url: null, quantity: 1, proposed_by: null, created_at: '2026-01-01T00:00:00.000Z' };
+    supabaseMock['getGiftsByMember'].mockResolvedValue([
+      { ...gifts[0], url: 'https://a.fr/x', site_icon: 'https://a.fr/exact.png' },
+      gifts[1],
+    ]);
+    supabaseMock['getReceivedGifts'].mockResolvedValue([
+      { ...received, gift_id: 'g1', title: 'Zebre en peluche', url: 'https://a.fr/x' },
+      // Idée d'un autre, cachée jusque-là : le logo gardé pour son site
+      { ...received, gift_id: 'g-secret', title: 'Vélo', url: 'https://www.shop.fr/velo', proposed_by: 'Maman' },
+    ]);
+    supabaseMock['getSiteIcons'].mockResolvedValue({ 'shop.fr': 'https://cdn.shop.fr/logo.png' });
+
+    await component.loadMemberData();
+    await vi.waitFor(() =>
+      expect(component.receivedGifts().map((g) => component.siteIcon(g))).toEqual([
+        'https://a.fr/exact.png',
+        'https://cdn.shop.fr/logo.png',
+      ]),
+    );
+    fixture.detectChanges();
+
+    const cards = [
+      ...fixture.nativeElement.querySelectorAll('.received-section .gift-card.purchased'),
+    ] as HTMLElement[];
+    expect(cards).toHaveLength(2);
+    expect(cards[0].querySelector('.site-icon')).not.toBeNull();
+    expect(cards[0].textContent).toContain('✓ Reçu');
+    expect(cards[0].textContent).toContain('Offert par Maman, Paul');
+  });
+
   it('sur sa liste, une idée en plusieurs exemplaires reste tant qu’ils ne sont pas tous reçus', async () => {
     logInAs('member-1', 'Alice', [{ profile_id: 'member-1', group_id: 'fam', role: 'member' }]);
     supabaseMock['getGiftsByMember'].mockResolvedValue([{ ...gifts[0], quantity: 3 }, gifts[1]]);
