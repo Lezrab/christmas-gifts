@@ -28,7 +28,7 @@
     "@angular/platform-browser": "^22.3.4",
     "@angular/router": "^22.3.4",
     "@fontsource-variable/karla": "^5.3.1",
-    "@fontsource-variable/schibsted-grotesk": "^5.3.1",
+    "@fontsource-variable/schibsted-grotesk": "^6.0.1",
     "@supabase/auth-js": "^2.120.1",
     "@supabase/postgrest-js": "^2.120.1",
     "@supabase/storage-js": "^2.120.1",
